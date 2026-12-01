@@ -5,15 +5,33 @@ import { renderWorld, CAM_SPAN, type Cam } from "./render";
 import { clearRun, flushCloud, loadRun, saveRun } from "./save";
 import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
-import type { WeaponId } from "./types";
+import type { RunStats, WeaponId } from "./types";
 import { Sim, unlocksFromRun } from "./world";
 import { STAGE_COUNT, stageDef } from "./stages";
 import { liveText } from "./copy";
 import { lightningAt, weatherAt } from "./weather";
 import { ytSendScore } from "./yt";
 import { perkMul, tokensFor } from "./perks";
+import { THREATS, freshDaily } from "./runmods";
 
 const STEP = 1 / 60;
+
+// Защита от редкого сбоя: в анимациях радиус эллипса иногда на долю пикселя уходит в минус,
+// браузер бросает исключение и кадр обрывается. Отрицательный радиус приравниваем к нулю.
+(() => {
+  if (typeof CanvasRenderingContext2D === "undefined") return;
+  const proto = CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & { __safeEllipse?: boolean };
+  if (proto.__safeEllipse) return;
+  proto.__safeEllipse = true;
+  const raw = proto.ellipse;
+  proto.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
+    raw.call(this, x, y, rx > 0 ? rx : 0, ry > 0 ? ry : 0, rot, a0, a1, ccw);
+  };
+  const arc = proto.arc;
+  proto.arc = function (x, y, r, a0, a1, ccw) {
+    arc.call(this, x, y, r > 0 ? r : 0, a0, a1, ccw);
+  };
+})();
 /** Ступени серии убийств (совпадают с надписями в HUD). */
 const COMBO_STEPS = [5, 10, 20, 35, 50, 80];
 const MAX_FRAME = 0.1;
@@ -98,6 +116,8 @@ export class PulsarEngine {
           }
         }
       }
+      // На паузе симуляция стоит, но Esc / P должны её снимать.
+      if (this.mode === "play" && screen === "paused" && !useGameStore.getState().achieveOpen && this.input.poll().pause) this.pauseToggle();
       this.followCam(dt, settings.reducedMotion);
       this.stepAtmosphere(now, screen !== "paused" && !this.sim.frozen);
       if (screen !== "paused") {
@@ -204,6 +224,10 @@ export class PulsarEngine {
     this.audio.unlock();
     this.audio.startMusic();
     const metaNow = useGameStore.getState().meta;
+    const saved = fresh ? null : loadRun();
+    // Угроза: у сохранённого забега — своя, у нового — выбранная в меню.
+    this.sim.threat = saved ? (saved.threat ?? 0) : Math.min(metaNow.threat, metaNow.threatMax);
+    this.sim.kit = saved ? null : metaNow.kit;
     this.sim.perks = { ...metaNow.perks };
     this.sim.perkReach = perkMul(metaNow.perks).reach;
     this.sim.reset({ starter: "pulse", attract: false, mobile: this.isMobile() });
@@ -212,7 +236,6 @@ export class PulsarEngine {
     this.sim.setupHero(0);
     this.sim.savePulse = 0;
     this.lastPulse = 0;
-    const saved = fresh ? null : loadRun();
     if (saved) {
       this.sim.restore(saved);
       this.sim.banner = stageDef(this.sim.stageN).name.ru;
@@ -231,6 +254,7 @@ export class PulsarEngine {
     this.bankStage = this.sim.stageN;
     this.bankBosses = this.sim.bossKills;
     this.attemptKills = this.sim.player.kills;
+    this.snapDaily();
     this.cam.x = this.sim.player.x;
     this.cam.y = this.sim.player.y;
     this.cam.trauma = 0;
@@ -267,12 +291,58 @@ export class PulsarEngine {
     this.bankKills = this.sim.player.kills;
     this.bankStage = this.sim.stageN;
     this.bankBosses = this.sim.bossKills;
-    const gain = tokensFor(kills, stages, bosses, cleared);
+    const gain = Math.round(tokensFor(kills, stages, bosses, cleared) * this.sim.runMul().tokens);
     if (gain <= 0) return 0;
     const store = useGameStore.getState();
     const meta = store.meta;
     store.setMeta({ ...meta, tokens: meta.tokens + gain, tokensEarned: meta.tokensEarned + gain });
     return gain;
+  }
+
+  /** Снимок счётчиков: прогресс ежедневных заданий считается от него. */
+  private dl = { kills: 0, bosses: 0, stage: 1, skill: 0, prize: 0, mod: null as string | null };
+
+  private snapDaily() {
+    const s = this.sim;
+    this.dl = { kills: s.player.kills, bosses: s.bossKills, stage: s.stageN, skill: s.skillShots, prize: s.prizeKills, mod: s.mod };
+  }
+
+  /** Ежедневные задания: прибавляем прогресс и сообщаем о выполненных. */
+  private trackDaily() {
+    if (this.mode !== "play" || this.sim.attract) return;
+    const s = this.sim;
+    const d = this.dl;
+    const stages = Math.max(0, s.stageN - d.stage);
+    const add: Record<string, number> = {
+      kills: Math.max(0, s.player.kills - d.kills),
+      bosses: Math.max(0, s.bossKills - d.bosses),
+      stages,
+      skill: Math.max(0, s.skillShots - d.skill),
+      prize: Math.max(0, s.prizeKills - d.prize),
+      mods: stages > 0 && d.mod ? 1 : 0,
+    };
+    const combo = s.player.combo;
+    const store = useGameStore.getState();
+    const meta = store.meta;
+    const daily = freshDaily(meta.daily, meta.threatMax);
+    let changed = daily !== meta.daily;
+    const done: string[] = [];
+    const tasks = daily.tasks.map((t) => {
+      const before = t.prog;
+      const prog = Math.min(t.goal, t.kind === "combo" ? Math.max(t.prog, combo) : t.prog + (add[t.kind] ?? 0));
+      if (prog !== before) {
+        changed = true;
+        if (prog >= t.goal && before < t.goal) done.push("task:" + t.kind);
+      }
+      return prog === before ? t : { ...t, prog };
+    });
+    this.snapDaily();
+    if (!changed) return;
+    store.setMeta({ ...meta, daily: { ...daily, tasks } });
+    if (done.length) {
+      store.pushToasts(done);
+      this.audio.uiBuy();
+    }
   }
 
   backToMenu() {
@@ -415,7 +485,22 @@ export class PulsarEngine {
         });
       } else if (ev.type === "gameover") {
         this.note({ bankKills: true, cleared: ev.stats.cleared });
+        this.trackDaily();
         const earned = this.bankTokens(ev.stats.cleared);
+        const recMeta = useGameStore.getState().meta;
+        const threat = this.sim.threat;
+        const recs = recMeta.records.map((r) => ({ ...r }));
+        const rec = recs[threat]!;
+        const broke: NonNullable<RunStats["records"]> = [];
+        const sc = Math.floor(ev.stats.score);
+        if (sc > rec.score && sc > 0) { rec.score = sc; broke.push("score"); }
+        if (ev.stats.wave > rec.stage) { rec.stage = ev.stats.wave; if (rec.stage > 1) broke.push("stage"); }
+        if (ev.stats.combo > rec.combo) { rec.combo = ev.stats.combo; if (rec.combo >= 10) broke.push("combo"); }
+        const runKills = Math.max(0, ev.stats.kills - this.attemptKills);
+        if (runKills > rec.kills) rec.kills = runKills;
+        if (ev.stats.cleared && (rec.winTime === 0 || ev.stats.time < rec.winTime)) { rec.winTime = ev.stats.time; broke.push("winTime"); }
+        const threatUp = ev.stats.cleared && threat >= recMeta.threatMax && recMeta.threatMax < THREATS.length - 1;
+        store.setMeta({ ...recMeta, records: recs, threatMax: threatUp ? recMeta.threatMax + 1 : recMeta.threatMax, threat: threatUp ? recMeta.threatMax + 1 : recMeta.threat });
         const meta = useGameStore.getState().meta;
         const unlocked = unlocksFromRun(ev.stats.time, ev.stats.kills).filter((id) => !meta.unlocked.includes(id));
         const newBest = ev.stats.score > 0 && ev.stats.score > meta.bestScore;
@@ -430,7 +515,7 @@ export class PulsarEngine {
         };
         store.setMeta(next);
         if (next.bestScore > meta.bestScore) ytSendScore(next.bestScore);
-        store.setRun({ ...ev.stats, newBest, unlocked, tokens: earned });
+        store.setRun({ ...ev.stats, newBest, unlocked, tokens: earned, threat, records: broke, threatUp });
         if (ev.stats.cleared) {
           clearRun();
           this.sim.checkpoint = null;
@@ -467,6 +552,7 @@ export class PulsarEngine {
     if (this.achAcc > 0.45 && this.mode === "play" && useGameStore.getState().screen === "playing") {
       this.achAcc = 0;
       this.note({});
+      this.trackDaily();
     }
     this.hudAcc += dt;
     if (this.hudAcc > 0.08 && this.mode === "play") {
@@ -551,6 +637,8 @@ export class PulsarEngine {
       kills: meta.kills,
       combo: meta.combo,
       comboT: Math.max(0, meta.comboT),
+      mod: this.sim.mod,
+      threat: this.sim.threat,
       score: meta.score | 0,
       weapons: this.sim.loadout(),
       bossName: liveText(this.sim.bossName, lang),

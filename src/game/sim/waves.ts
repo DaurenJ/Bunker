@@ -1,5 +1,6 @@
 import { stageDef, STAGE_COUNT } from "../stages";
 import { waveBudget } from "../upgrades";
+import { rollMod } from "../runmods";
 import { PLAYER_R, type Ally, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { EnemyKind } from "../types";
@@ -14,7 +15,9 @@ export const wavesMethods = {
     this.biome = stageDef(n).biome;
     this.phase = "wave";
     this.stageT = 0;
-    this.waveBudget = waveBudget(n);
+    if (!this.attract) this.mod = rollMod(n, this.threat, this.rng, this.mod);
+    this.revUsed = false;
+    this.waveBudget = Math.round(waveBudget(n) * this.runMul().budget);
     this.waveSpawned = 0;
     this.spawnAcc = n === 1 ? 0.5 : 0.62;
     const title = this.waveTitle(n);

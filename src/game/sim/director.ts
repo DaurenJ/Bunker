@@ -91,7 +91,7 @@ export const directorMethods = {
     this.nextHeart -= dt;
     if (this.nextHeart <= 0 && this.phase === "wave") {
       this.spawnHeart();
-      this.nextHeart = 52 + this.rng() * 36;
+      this.nextHeart = (52 + this.rng() * 36) * this.runMul().heart;
     }
     this.nextMg -= dt;
     if (this.nextMg <= 0 && this.phase === "wave") {
@@ -108,7 +108,7 @@ export const directorMethods = {
         }
       }
       if (!hasPrize && this.waveSpawned < this.waveBudget - 2) this.spawnPrize();
-      this.nextPrize = 24 + this.rng() * 16;
+      this.nextPrize = (24 + this.rng() * 16) * this.runMul().prize;
     }
 
     if (this.phase !== "wave") return;

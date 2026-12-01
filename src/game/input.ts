@@ -151,6 +151,9 @@ export class Input {
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.repeat) return;
     this.keys.add(e.code);
+    // Короткое нажатие могло уйти между кадрами — запоминаем его.
+    if (e.code === "Escape" || e.code === "KeyP") this.pauseQueued = true;
+    if (e.code === "KeyF") this.skillQueued = true;
     if (GAME_CODES.has(e.code)) e.preventDefault();
   };
 

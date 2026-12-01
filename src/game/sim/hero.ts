@@ -1,5 +1,6 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
+import { modDef, threatDef } from "../runmods";
 import { inCinemaZone, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
@@ -100,6 +101,7 @@ export const heroMethods = {
     this.skillLeft[slot] = 0;
     if (slot <= 0) {
       arm();
+      if (this.kit && !this.attract) this.addWeapon(this.kit);
       return;
     }
     this.ensureAlly(slot);
@@ -123,8 +125,28 @@ export const heroMethods = {
   },
 
 
+  /** Общие множители забега: уровень угрозы × событие уровня. */
+  runMul(this: Sim): { hp: number; dmg: number; speed: number; budget: number; xp: number; skill: number; prize: number; heart: number; tokens: number; score: number; combo: number } {
+    const t = threatDef(this.attract ? 0 : this.threat);
+    const m = this.attract ? null : modDef(this.mod);
+    return {
+      hp: t.hp * (m?.hp ?? 1),
+      dmg: t.dmg * (m?.dmg ?? 1),
+      speed: t.speed * (m?.speed ?? 1),
+      budget: t.budget * (m?.budget ?? 1),
+      xp: m?.xp ?? 1,
+      skill: m?.skill ?? 1,
+      prize: m?.prize ?? 1,
+      heart: m?.heart ?? 1,
+      tokens: t.tokens * (m?.tokens ?? 1),
+      score: t.score * (m?.score ?? 1),
+      combo: m?.combo ?? 1,
+    };
+  },
+
+
   skillMax(this: Sim, _slot: number): number {
-    return SKILL_CD * perkMul(this.perks).skill;
+    return SKILL_CD * perkMul(this.perks).skill * this.runMul().skill;
   },
 
 
@@ -134,6 +156,7 @@ export const heroMethods = {
     if (!body || !body.alive || body.dying || body.away) return;
     this.skillCd[slot] = this.skillMax(slot);
     this.skillLeft[slot] = 0;
+    this.skillShots += 1;
     this.asActor(slot, () => {
       this.fireBuck(events);
     });

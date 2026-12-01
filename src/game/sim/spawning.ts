@@ -476,6 +476,14 @@ export const spawningMethods = {
       slot.boss = false;
     }
     if (!boss && slot.kind !== "block") slot.r = Math.max(slot.r, MIN_ZOMBIE_R);
+    // Уровень угрозы и событие уровня.
+    if (!this.attract) {
+      const rm = this.runMul();
+      slot.hp *= rm.hp;
+      slot.maxHp = slot.hp;
+      slot.dmg *= rm.dmg;
+      if (!boss && slot.kind !== "ape") slot.speed *= rm.speed;
+    }
     if (!loose && !boss && kind !== "ape" && !this.attract && this.phase === "wave") this.waveSpawned += 1;
     return slot;
   },

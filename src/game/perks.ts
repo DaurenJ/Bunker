@@ -1,7 +1,7 @@
 // Постоянные улучшения между забегами. Покупаются за жетоны, которые даются за убийства, уровни и боссов.
 type L = { ru: string; en: string };
 
-export type PerkId = "vit" | "dmg" | "rof" | "spd" | "mag" | "xp" | "skl";
+export type PerkId = "vit" | "dmg" | "rof" | "spd" | "mag" | "xp" | "skl" | "rev";
 
 export type PerkDef = {
   id: PerkId;
@@ -11,6 +11,8 @@ export type PerkDef = {
   step: number;
   max: number;
   color: string;
+  /** Своя цена по уровням (иначе общая таблица). */
+  cost?: number[];
 };
 
 export const PERKS: PerkDef[] = [
@@ -21,7 +23,14 @@ export const PERKS: PerkDef[] = [
   { id: "mag", name: { ru: "Магнит", en: "Magnet" }, desc: { ru: "+20% радиуса сбора", en: "+20% pickup reach" }, step: 0.2, max: 5, color: "#38bdf8" },
   { id: "xp", name: { ru: "Смекалка", en: "Insight" }, desc: { ru: "+8% опыта", en: "+8% experience" }, step: 0.08, max: 5, color: "#a78bfa" },
   { id: "skl", name: { ru: "Дробь", en: "Buckshot" }, desc: { ru: "−8% перезарядки дроби", en: "−8% buckshot cooldown" }, step: 0.08, max: 5, color: "#f472b6" },
+  { id: "rev", name: { ru: "Второе дыхание", en: "Second Wind" }, desc: { ru: "Раз за уровень встаёте с 40% здоровья", en: "Once per stage, get back up with 40% life" }, step: 0, max: 1, color: "#fb7185", cost: [600] },
 ];
+
+export function perkCostFor(id: PerkId, level: number) {
+  const def = PERKS.find((d) => d.id === id);
+  if (def?.cost) return def.cost[Math.min(def.cost.length - 1, level)] ?? 999;
+  return perkCost(level);
+}
 
 export const PERK_COST = [40, 90, 160, 260, 400];
 
@@ -32,7 +41,8 @@ export function perkCost(level: number) {
 export type PerkLevels = Partial<Record<PerkId, number>>;
 
 export function perkLv(p: PerkLevels | undefined, id: PerkId) {
-  return Math.max(0, Math.min(5, Math.floor(p?.[id] ?? 0)));
+  const max = PERKS.find((d) => d.id === id)?.max ?? 5;
+  return Math.max(0, Math.min(max, Math.floor(p?.[id] ?? 0)));
 }
 
 function step(id: PerkId) {

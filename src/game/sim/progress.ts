@@ -11,7 +11,7 @@ export const progressMethods = {
     if (this.attract) return;
     const body = this.coop && slot > 0 ? this.allies.find((a) => a.slot === slot) : this.player;
     if (!body) return;
-    body.xp += val * perkMul(this.perks).xp;
+    body.xp += val * perkMul(this.perks).xp * this.runMul().xp;
     this.pumpOffers(events);
   },
 
@@ -19,7 +19,7 @@ export const progressMethods = {
   gainXp(this: Sim, slot: number, val: number, events: SimEvent[]): void {
     const body = slot === 0 ? this.player : this.allies.find((a) => a.slot === slot);
     if (!body) return;
-    body.xp += val * perkMul(this.perks).xp;
+    body.xp += val * perkMul(this.perks).xp * this.runMul().xp;
     this.pumpOffers(events);
   },
 

@@ -12,6 +12,8 @@ import {
   SettingsOverlay,
 } from "@/components/overlays";
 import type { Screen } from "@/game/types";
+import { DailyOverlay } from "@/components/game/meta";
+import { freshDaily, loginOffer } from "@/game/runmods";
 import { PulsarEngine } from "@/game/engine";
 import { hydrateStore, useGameStore } from "@/game/store";
 import { bootSave, clearRun, flushCloud, loadRun } from "@/game/save";
@@ -164,9 +166,29 @@ export function GameApp() {
 
   const [back, setBack] = useState<Screen>("menu");
   const [saveStage, setSaveStage] = useState<number | null>(null);
+  const [saveThreat, setSaveThreat] = useState(0);
   useEffect(() => {
-    if (screen === "menu" && ready) setSaveStage(loadRun()?.stageN ?? null);
+    if (screen !== "menu" || !ready) return;
+    const run = loadRun();
+    setSaveStage(run?.stageN ?? null);
+    setSaveThreat(run?.threat ?? 0);
   }, [screen, ready]);
+  // Первый заход в меню за день: сразу показываем награду за вход.
+  const dailyShown = useRef(false);
+  useEffect(() => {
+    if (!mounted || !ready || screen !== "menu" || dailyShown.current) return;
+    dailyShown.current = true;
+    const meta = useGameStore.getState().meta;
+    if (loginOffer(freshDaily(meta.daily, meta.threatMax))) {
+      const id = window.setTimeout(() => {
+        if (useGameStore.getState().screen === "menu") {
+          setBack("menu");
+          useGameStore.getState().setScreen("daily");
+        }
+      }, 900);
+      return () => window.clearTimeout(id);
+    }
+  }, [mounted, ready, screen]);
 
   const sfx = {
     click: () => {
@@ -217,6 +239,8 @@ export function GameApp() {
           {screen === "menu" && !achieveOpen ? (
             <MainMenu
               saveStage={saveStage}
+              saveThreat={saveThreat}
+              onDaily={() => go("daily", "menu")}
               onContinue={play}
               onNew={freshRun}
               onPerks={() => go("perks", "menu")}
@@ -232,6 +256,7 @@ export function GameApp() {
             />
           ) : null}
           {screen === "perks" ? <PerksOverlay sfx={sfx} onBack={() => go(back)} /> : null}
+          {screen === "daily" ? <DailyOverlay sfx={sfx} onBack={() => go(back)} /> : null}
           {screen === "howto" ? <HowToOverlay coarse={coarse} onBack={() => go(back)} /> : null}
           {screen === "settings" ? <SettingsOverlay onBack={() => go(back)} /> : null}
           {(screen === "paused" || screen === "menu") && achieveOpen ? (

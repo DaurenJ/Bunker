@@ -12,6 +12,8 @@ const EMPTY_HUD: HudSnapshot = {
   kills: 0,
   combo: 0,
   comboT: 0,
+  mod: null,
+  threat: 0,
   score: 0,
   weapons: [],
   bossName: null,

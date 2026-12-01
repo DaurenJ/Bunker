@@ -185,8 +185,9 @@ export const combatMethods = {
     p.kills += 1;
     p.combo += 1;
     if (p.combo > this.maxCombo) this.maxCombo = p.combo;
+    const rm = this.runMul();
     p.comboT = 2.7;
-    p.score += e.xp * 8 + p.combo;
+    p.score += (e.xp * 8 + p.combo) * rm.score;
     if (!e.boss && p.combo > 0 && p.combo % 8 === 0) {
       this.vacuum(p.x, p.y, 380 + Math.min(260, p.combo * 8));
       this.ringBurst(p.x, p.y, 40);
@@ -195,6 +196,7 @@ export const combatMethods = {
     if (!e.boss && !e.prize) this.ripple(e.x, e.y);
     this.burst(e.x, e.y, e.boss ? 18 : e.prize ? 12 : 6, e.prize ? 255 : 120, e.prize ? 200 : 90, e.prize ? 60 : 70, 0.35, e.prize ? 180 : 120);
     if (e.prize) {
+      this.prizeKills += 1;
       this.rush = 6.5;
       this.vacuum(e.x, e.y, 520);
       this.ringBurst(e.x, e.y, 64);

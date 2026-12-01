@@ -6,6 +6,7 @@ import { t, WEAPON_COPY, type Lang } from "@/game/copy";
 import { STAGE_COUNT } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
+import { ModChip, ModReveal, ThreatSkulls } from "./meta";
 import type { WeaponLoadout } from "@/game/types";
 
 export const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
@@ -86,6 +87,7 @@ export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill
 
       <BossBar lang={lang} />
       <Banner />
+      <ModReveal />
       <ComboMeter lang={lang} />
       <RewardPop lang={lang} />
 
@@ -153,6 +155,11 @@ function StageBlock({ lang }: { lang: Lang }) {
           </span>
         </div>
         <div className="mt-1 max-w-[60vw] truncate font-display text-[13px] leading-tight text-accent-2 sm:max-w-none sm:text-base">{hud.stageName}</div>
+        {hud.threat > 0 ? (
+          <div className="mt-1">
+            <ThreatSkulls t={hud.threat} size={9} />
+          </div>
+        ) : null}
         <div className="mt-1.5 flex gap-[3px]">
           {Array.from({ length: STAGE_COUNT }, (_, i) => (
             <span
@@ -177,6 +184,7 @@ function StageBlock({ lang }: { lang: Lang }) {
       {hud.goal ? (
         <div className="hud-chip mt-1.5 max-w-[60vw] truncate rounded-full px-3 py-1 text-[11px] font-medium text-accent-2">{hud.goal}</div>
       ) : null}
+      <ModChip lang={lang} />
     </div>
   );
 }

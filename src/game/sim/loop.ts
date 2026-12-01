@@ -37,7 +37,7 @@ export const loopMethods = {
 
     p.time += dt;
     this.wave = this.stageN;
-    p.comboT -= dt;
+    p.comboT -= dt / (this.mod === "frenzy" ? this.runMul().combo : 1);
     if (p.comboT <= 0) p.combo = 0;
     p.novaFlash = Math.max(0, p.novaFlash - dt);
     if (p.alive && !p.dying) {
@@ -192,6 +192,30 @@ export const loopMethods = {
     this.rumble = 0;
 
     if (!this.coop) {
+      if (p.hp <= 0 && !p.dying && !this.attract && (this.perks.rev ?? 0) > 0 && !this.revUsed) {
+        // «Второе дыхание»: раз за уровень герой встаёт и отбрасывает всех вокруг.
+        this.revUsed = true;
+        p.hp = Math.round(p.maxHp * 0.4);
+        p.iframes = 2.5;
+        this.banner = "ВТОРОЕ ДЫХАНИЕ";
+        this.bannerT = 2.2;
+        this.flash = Math.min(0.5, this.flash + 0.4);
+        this.punch = 1;
+        this.kick(3, 4);
+        for (const e of this.enemies) {
+          if (!e.alive || e.boss) continue;
+          const dx = e.x - p.x;
+          const dy = e.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > 260) continue;
+          const k = 1 - d / 260;
+          e.kx += (dx / d) * 760 * k;
+          e.ky += (dy / d) * 760 * k;
+        }
+        this.ringBurst(p.x, p.y, 160);
+        this.burst(p.x, p.y, 28, 255, 140, 160, 0.6, 320);
+        events.push({ type: "sfx", name: "levelup" });
+      }
       if (p.hp <= 0 && !p.dying) {
         p.hp = 0;
         p.dying = true;

@@ -3,6 +3,7 @@ import type { Biome, StagePhase } from "./stages";
 import { cleanAchievements, cleanLife, EMPTY_LIFE } from "./achievements";
 import { ytCloud, ytLanguage } from "./yt";
 import { cleanPerks } from "./perks";
+import { cleanDaily, cleanRecords, KITS, THREATS } from "./runmods";
 
 const KEY = "pulsar-save-v1";
 const RUN_KEY = "zachistka-run-v1";
@@ -32,6 +33,10 @@ export const DEFAULT_META: Meta = {
   tokensEarned: 0,
   perks: {},
   tutorial: false,
+  threat: 0,
+  threatMax: 0,
+  records: cleanRecords(undefined),
+  kit: null,
 };
 
 function migrate(raw: Partial<Meta>): Meta {
@@ -51,6 +56,11 @@ function migrate(raw: Partial<Meta>): Meta {
     tokensEarned: Math.max(0, Math.floor(Number(raw.tokensEarned) || 0)),
     perks: cleanPerks(raw.perks),
     tutorial: !!raw.tutorial || (raw.bestTime ?? 0) > 30,
+    threatMax: Math.max(0, Math.min(THREATS.length - 1, Math.floor(Number(raw.threatMax) || 0))),
+    threat: Math.max(0, Math.min(Math.floor(Number(raw.threatMax) || 0), Math.floor(Number(raw.threat) || 0))),
+    records: cleanRecords(raw.records),
+    daily: cleanDaily(raw.daily),
+    kit: KITS.some((k) => k.id === raw.kit) ? (raw.kit as Meta["kit"]) : null,
   };
 }
 
@@ -112,6 +122,9 @@ export type RunSave = {
   offer?: DraftCard[];
   /** Перки, уже учтённые в характеристиках сохранения. */
   perks?: Record<string, number>;
+  /** Уровень угрозы забега и событие текущего уровня. */
+  threat?: number;
+  mod?: string | null;
   turret?: { alive: boolean; x: number; y: number; ang: number; hp: number; maxHp: number; level: number } | null;
 };
 
@@ -237,6 +250,8 @@ function parseRun(data: Partial<RunSave> | null | undefined): RunSave | null {
       gems,
       offer: cleanOffer(data.offer),
       perks: cleanPerks(data.perks),
+      threat: Math.max(0, Math.min(THREATS.length - 1, Math.floor(Number(data.threat) || 0))),
+      mod: typeof data.mod === "string" ? data.mod : null,
       turret:
         data.turret && typeof data.turret === "object"
           ? {

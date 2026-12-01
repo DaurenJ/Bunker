@@ -281,6 +281,16 @@ export class Sim {
   /** Постоянные улучшения игрока (из меты). */
   perks: Record<string, number> = {};
   perkReach = 1;
+  /** Уровень угрозы забега (0..4) и событие текущего уровня. */
+  threat = 0;
+  mod: import("../runmods").ModId | null = null;
+  /** Стартовое снаряжение. */
+  kit: import("../runmods").KitId | null = null;
+  /** «Второе дыхание» уже сработало на этом уровне. */
+  revUsed = false;
+  /** Счётчики для ежедневных заданий. */
+  skillShots = 0;
+  prizeKills = 0;
 
   flash = 0;
 

@@ -36,7 +36,8 @@ export type Screen =
   | "gameover"
   | "settings"
   | "howto"
-  | "perks";
+  | "perks"
+  | "daily";
 
 export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
 
@@ -51,6 +52,9 @@ export type HudSnapshot = {
   combo: number;
   /** Сколько секунд ещё держится серия (из 2.7). */
   comboT: number;
+  /** Событие текущего уровня и уровень угрозы забега. */
+  mod: string | null;
+  threat: number;
   score: number;
   weapons: WeaponLoadout[];
   bossName: string | null;
@@ -90,6 +94,11 @@ export type RunStats = {
   bosses: number;
   combo: number;
   tokens?: number;
+  threat?: number;
+  /** Какие рекорды побиты в этом забеге. */
+  records?: ("score" | "stage" | "combo" | "kills" | "winTime")[];
+  /** Победа открыла новый уровень угрозы. */
+  threatUp?: boolean;
 };
 
 export type DraftCard = {
@@ -138,6 +147,15 @@ export type Meta = {
   perks: Partial<Record<"vit" | "dmg" | "rof" | "spd" | "mag" | "xp" | "skl", number>>;
   /** Видел ли игрок обучение. */
   tutorial: boolean;
+  /** Выбранный уровень угрозы (0..4) и максимальный открытый. */
+  threat: number;
+  threatMax: number;
+  /** Личные рекорды по каждому уровню угрозы. */
+  records: import("./runmods").Record1[];
+  /** Ежедневные задания и серия входов. */
+  daily?: import("./runmods").Daily;
+  /** Стартовое снаряжение (второе оружие) или null. */
+  kit: import("./runmods").KitId | null;
 };
 
 export type Actions = {

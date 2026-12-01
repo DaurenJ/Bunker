@@ -1,6 +1,6 @@
 // Экраны поверх игры: главное меню, улучшения, обучение, настройки, пауза, достижения, выбор карты, итоги.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarCheck, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
 import { PASSIVE_COPY, WEAPON_COPY, soft, t, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { clipSize } from "@/game/world";
@@ -9,8 +9,10 @@ import type { DraftCard } from "@/game/types";
 import { cn } from "@/lib/utils";
 import { CARD, cardLabel } from "@/game/upgrades";
 import { STAGE_COUNT, stageDef } from "@/game/stages";
-import { PERKS, perkCost, perkLv, runRank } from "@/game/perks";
+import { PERKS, perkCostFor, perkLv, runRank } from "@/game/perks";
 import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
+import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls, taskText, useDailyBadge } from "./game/meta";
+import { modDef, threatDef, type TaskKind } from "@/game/runmods";
 
 export { Hud } from "./game/hud";
 
@@ -92,7 +94,9 @@ export function MainMenu({
   onAchieve,
   onSettings,
   onHowTo,
+  onDaily,
   saveStage,
+  saveThreat,
   fullscreen,
   onFullscreen,
   sfx,
@@ -103,7 +107,9 @@ export function MainMenu({
   onAchieve: () => void;
   onSettings: () => void;
   onHowTo: () => void;
+  onDaily: () => void;
   saveStage: number | null;
+  saveThreat: number;
   fullscreen?: boolean;
   onFullscreen?: () => void;
   sfx: Sfx;
@@ -112,7 +118,9 @@ export function MainMenu({
   const patch = useGameStore((s) => s.patchSettings);
   const lang = meta.settings.lang;
   const ru = lang === "ru";
-  const canBuy = PERKS.some((p) => perkLv(meta.perks, p.id) < p.max && meta.tokens >= perkCost(perkLv(meta.perks, p.id)));
+  const dailyBadge = useDailyBadge();
+  const rec = meta.records[Math.min(meta.threat, meta.threatMax)];
+  const canBuy = PERKS.some((p) => perkLv(meta.perks, p.id) < p.max && meta.tokens >= perkCostFor(p.id, perkLv(meta.perks, p.id)));
   const click = (f: () => void) => () => {
     sfx.click?.();
     f();
@@ -162,26 +170,36 @@ export function MainMenu({
                 <Play className="size-5 fill-current" />
                 {ru ? "Продолжить" : "Continue"}
               </button>
-              <div className="-mt-1 font-cond text-xs uppercase tracking-[0.18em] text-muted">
+              <div className="-mt-1 flex items-center justify-center gap-2 font-cond text-xs uppercase tracking-[0.18em] text-muted">
                 {ru ? "Уровень" : "Stage"} {saveStage}/{STAGE_COUNT} · {stageDef(saveStage).name[lang]}
+                {saveThreat > 0 ? <ThreatSkulls t={saveThreat} size={10} /> : null}
               </div>
+              <ThreatPicker sfx={sfx} />
               <button type="button" className="btn-ghost w-full" onClick={click(onNew)}>
                 <RotateCcw className="size-4" />
                 {ru ? "Новая игра" : "New game"}
               </button>
             </>
           ) : (
-            <button type="button" className="btn-game w-full" onClick={click(onNew)}>
-              <Play className="size-5 fill-current" />
-              {t("play", lang)}
-            </button>
+            <>
+              <ThreatPicker sfx={sfx} />
+              <button type="button" className="btn-game w-full" onClick={click(onNew)}>
+                <Play className="size-5 fill-current" />
+                {t("play", lang)}
+              </button>
+            </>
           )}
           <button type="button" className={cn("btn-ghost relative w-full", canBuy ? "border-accent-2/60" : "")} onClick={click(onPerks)}>
             <Wrench className="size-4" />
             {ru ? "Улучшения" : "Upgrades"}
             {canBuy ? <span className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-accent-2 shadow-[0_0_10px_#ffc247] pulse-soft" /> : null}
           </button>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
+            <button type="button" className={cn("btn-ghost relative !h-12 !px-0 flex-col !gap-0.5 !text-[10px]", dailyBadge ? "border-accent-2/60" : "")} onClick={click(onDaily)}>
+              <CalendarCheck className="size-4" />
+              {ru ? "Задания" : "Daily"}
+              {dailyBadge ? <span className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-accent-2 shadow-[0_0_10px_#ffc247] pulse-soft" /> : null}
+            </button>
             <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onAchieve)}>
               <Trophy className="size-4" />
               {ru ? "Награды" : "Awards"}
@@ -200,8 +218,8 @@ export function MainMenu({
 
       {/* Рекорды */}
       <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2 short:hidden" style={{ animationDelay: "260ms" }}>
-        <MiniStat label={ru ? "Рекорд" : "Best"} value={meta.bestScore.toLocaleString()} />
-        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, meta.life.stage)}/${STAGE_COUNT}`} />
+        <MiniStat label={ru ? "Рекорд" : "Best"} value={(rec?.score ?? 0).toLocaleString()} />
+        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, rec?.stage ?? 1)}/${STAGE_COUNT}`} />
         <MiniStat label={ru ? "Убито" : "Killed"} value={meta.life.kills.toLocaleString()} />
       </div>
     </div>
@@ -229,7 +247,7 @@ export function PerksOverlay({ onBack, sfx }: { onBack: () => void; sfx: Sfx }) 
     const lv = perkLv(meta.perks, id);
     const def = PERKS.find((p) => p.id === id)!;
     if (lv >= def.max) return;
-    const cost = perkCost(lv);
+    const cost = perkCostFor(id, lv);
     if (meta.tokens < cost) return;
     sfx.buy?.();
     setMeta({ ...meta, tokens: meta.tokens - cost, perks: { ...meta.perks, [id]: lv + 1 } });
@@ -239,11 +257,14 @@ export function PerksOverlay({ onBack, sfx }: { onBack: () => void; sfx: Sfx }) 
     <Panel wide>
       <Title sub={ru ? "Навсегда — для всех забегов" : "Permanent — for every run"}>{ru ? "Улучшения" : "Upgrades"}</Title>
       <TokenBalance n={meta.tokens} className="rise-in mb-4" />
+      <div className="mb-2.5 w-full">
+        <KitPicker sfx={sfx} />
+      </div>
       <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
         {PERKS.map((p, i) => {
           const lv = perkLv(meta.perks, p.id);
           const maxed = lv >= p.max;
-          const cost = perkCost(lv);
+          const cost = perkCostFor(p.id, lv);
           const afford = !maxed && meta.tokens >= cost;
           return (
             <div
@@ -314,6 +335,8 @@ function PerkGlyph({ id, color }: { id: string; color: string }) {
         <path d="M6 4 V12 A6 6 0 0 0 18 12 V4 M6 4 H10 V12 M14 4 H18 V12" {...s} />
       ) : id === "xp" ? (
         <path d="M12 3 L14.6 9 L21 9.4 L16 13.6 L17.6 20 L12 16.4 L6.4 20 L8 13.6 L3 9.4 L9.4 9 Z" {...s} />
+      ) : id === "rev" ? (
+        <path d="M12 21 C12 21 3 15 3 8.8 A4.8 4.8 0 0 1 12 6.4 A4.8 4.8 0 0 1 21 8.8 C21 15 12 21 12 21 Z M12 9.5 V15.5 M9 12.5 H15" {...s} />
       ) : (
         <>
           <circle cx="7" cy="12" r="2.2" {...s} />
@@ -352,6 +375,9 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
         "Призовой зомби светится золотом: убейте его, чтобы войти в раж.",
         "Погибли — не беда: забег продолжится с начала уровня, оружие сохранится.",
         "Тратьте жетоны в «Улучшениях» — они делают каждый следующий забег сильнее.",
+        "С 2-го уровня бывают события: «Кровавая луна», «Орда», «Золотая лихорадка» — каждый забег не похож на прошлый.",
+        "Победа открывает новую угрозу: зомби сильнее, но жетонов и очков больше.",
+        "Заходите каждый день: награда за вход растёт, а три задания и сундук дают много жетонов.",
       ]
     : [
         "Shooting is automatic — focus on where to stand, not where to aim.",
@@ -360,6 +386,9 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
         "The golden prize zombie sends you into a frenzy when killed.",
         "Died? The run resumes from the stage start with your weapons intact.",
         "Spend tokens on Upgrades — they make every next run stronger.",
+        "From stage 2, events like Blood Moon, The Horde or Gold Rush make every run different.",
+        "A win unlocks a new threat: tougher zombies, but more tokens and score.",
+        "Come back daily: the login reward grows, and three tasks plus a chest pay out lots of tokens.",
       ];
   return (
     <Panel>
@@ -483,6 +512,17 @@ export function PauseOverlay({
   return (
     <Panel dim>
       <Title sub={`${ru ? "Уровень" : "Stage"} ${hud.stage}/${STAGE_COUNT} · ${hud.stageName}`}>{t("pause", lang)}</Title>
+      {modDef(hud.mod) ? (
+        <div className="glass -mt-2 mb-4 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left">
+          <span className="text-xl">{modDef(hud.mod)!.icon}</span>
+          <div>
+            <div className="font-display text-sm" style={{ color: modDef(hud.mod)!.color }}>
+              {modDef(hud.mod)!.name[lang]}
+            </div>
+            <div className="text-xs text-muted">{modDef(hud.mod)!.desc[lang]}</div>
+          </div>
+        </div>
+      ) : null}
       <div className="mb-5 grid w-full max-w-xs grid-cols-3 gap-2">
         <MiniStat label={t("score", lang)} value={hud.score.toLocaleString()} />
         <MiniStat label={t("kills", lang)} value={String(hud.kills)} />
@@ -536,13 +576,33 @@ export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const have = useGameStore((s) => s.meta.achievements);
   const pct = Math.round((have.length / ACHIEVEMENTS.length) * 100);
+  const [tab, setTab] = useState<"ach" | "rec">("ach");
+  const ru = lang === "ru";
   return (
     <Panel dim wide>
-      <Title sub={`${have.length}/${ACHIEVEMENTS.length} · ${pct}%`}>{t("achievements", lang)}</Title>
-      <div className="bar-track mb-4 h-2 w-full max-w-sm rounded-full">
+      <Title sub={tab === "ach" ? `${have.length}/${ACHIEVEMENTS.length} · ${pct}%` : ru ? "Лучшие результаты" : "Personal bests"}>{tab === "ach" ? t("achievements", lang) : ru ? "Рекорды" : "Records"}</Title>
+      <div className="mb-4 flex rounded-xl bg-black/40 p-1">
+        {(["ach", "rec"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={cn("h-9 rounded-lg px-5 font-cond text-xs font-bold uppercase tracking-wider transition-colors", tab === k ? "bg-accent text-accent-fg" : "text-muted")}
+          >
+            {k === "ach" ? (ru ? "Награды" : "Awards") : ru ? "Рекорды" : "Records"}
+          </button>
+        ))}
+      </div>
+      {tab === "rec" ? (
+        <>
+          <RecordsPanel />
+          <BackButton onClick={onBack} lang={lang} />
+        </>
+      ) : null}
+      <div className={cn("bar-track mb-4 h-2 w-full max-w-sm rounded-full", tab === "rec" ? "hidden" : "")}>
         <div className="bar-fill rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#ff8a2a,#ffd25a)" }} />
       </div>
-      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className={cn("grid w-full grid-cols-1 gap-2 sm:grid-cols-2", tab === "rec" ? "hidden" : "")}>
         {ACHIEVEMENTS.map((a, i) => {
           const on = have.includes(a.id);
           return (
@@ -565,7 +625,7 @@ export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
           );
         })}
       </div>
-      <BackButton onClick={onBack} lang={lang} />
+      {tab === "ach" ? <BackButton onClick={onBack} lang={lang} /> : null}
     </Panel>
   );
 }
@@ -574,7 +634,12 @@ export function AchievementToast() {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const toast = useGameStore((s) => s.toast);
   const cardsOpen = useGameStore((s) => s.screen === "levelup");
-  const item = ACHIEVEMENTS.find((a) => a.id === toast);
+  const daily = useGameStore((s) => s.meta.daily);
+  const taskKind = toast?.startsWith("task:") ? (toast.slice(5) as TaskKind) : null;
+  const task = taskKind ? daily?.tasks.find((x) => x.kind === taskKind) : null;
+  const item = task
+    ? { id: toast!, icon: "flag" as const, name: { ru: taskText(task, "ru"), en: taskText(task, "en") }, task: true }
+    : ACHIEVEMENTS.find((a) => a.id === toast);
   if (!item) return null;
   return (
     <div
@@ -589,7 +654,9 @@ export function AchievementToast() {
           <AchGlyph icon={item.icon} size={20} />
         </div>
         <div className="text-left">
-          <div className="font-cond text-[10px] uppercase tracking-[0.2em] text-accent-2">{lang === "ru" ? "Достижение" : "Achievement"}</div>
+          <div className="font-cond text-[10px] uppercase tracking-[0.2em] text-accent-2">
+            {"task" in item ? (lang === "ru" ? "Задание выполнено" : "Task complete") : lang === "ru" ? "Достижение" : "Achievement"}
+          </div>
           <div className="font-display text-sm text-fg">{item.name[lang]}</div>
         </div>
       </div>
@@ -728,7 +795,34 @@ export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => v
 
       <div className="mt-3 font-cond text-xs uppercase tracking-[0.2em] text-muted">{t("score", lang)}</div>
       <div className="font-display text-4xl tabular-nums text-fg">{score.toLocaleString()}</div>
-      {run.newBest ? <div className="pop-in mt-1 rounded-full bg-ok/15 px-3 py-0.5 font-cond text-xs font-bold uppercase tracking-widest text-ok">{t("newBest", lang)}</div> : null}
+      {(run.threat ?? 0) > 0 ? (
+        <div className="mt-1 flex items-center gap-1.5 font-cond text-[11px] uppercase tracking-[0.16em]" style={{ color: threatDef(run.threat ?? 0).color }}>
+          <ThreatSkulls t={run.threat ?? 0} size={10} />
+          {threatDef(run.threat ?? 0).name[lang]}
+        </div>
+      ) : null}
+      {run.records?.length ? (
+        <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+          {run.records.map((k, i) => (
+            <span key={k} className="pop-in rounded-full bg-ok/15 px-2.5 py-0.5 font-cond text-[11px] font-bold uppercase tracking-wider text-ok" style={{ animationDelay: `${500 + i * 120}ms` }}>
+              {ru ? "Рекорд" : "Best"}:{" "}
+              {k === "score" ? (ru ? "счёт" : "score") : k === "stage" ? (ru ? "уровень" : "stage") : k === "combo" ? (ru ? "серия" : "streak") : k === "kills" ? (ru ? "убийства" : "kills") : ru ? "время победы" : "win time"}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {run.threatUp ? (
+        <div className="pop-in mt-3 w-full rounded-2xl border p-3" style={{ animationDelay: "900ms", borderColor: threatDef((run.threat ?? 0) + 1).color, background: threatDef((run.threat ?? 0) + 1).color + "1f" }}>
+          <div className="font-cond text-[10px] uppercase tracking-[0.24em] text-muted">{ru ? "Открыта новая угроза" : "New threat unlocked"}</div>
+          <div className="mt-1 flex items-center justify-center gap-2 font-display text-xl" style={{ color: threatDef((run.threat ?? 0) + 1).color }}>
+            <ThreatSkulls t={(run.threat ?? 0) + 1} size={13} />
+            {threatDef((run.threat ?? 0) + 1).name[lang]}
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            {ru ? `Зомби сильнее — жетонов ×${threatDef((run.threat ?? 0) + 1).tokens}, очков ×${threatDef((run.threat ?? 0) + 1).score}` : `Tougher zombies — ×${threatDef((run.threat ?? 0) + 1).tokens} tokens, ×${threatDef((run.threat ?? 0) + 1).score} score`}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-4 grid w-full grid-cols-3 gap-2">
         <MiniStat label={t("kills", lang)} value={String(run.kills)} />

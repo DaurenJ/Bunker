@@ -32,6 +32,8 @@ export const persistenceMethods = {
       v: 1,
       stageN: this.stageN,
       perks: { ...this.perks },
+      threat: this.threat,
+      mod: this.mod,
       wave: this.wave,
       stageT: this.stageT,
       phase: this.phase,
@@ -148,7 +150,10 @@ export const persistenceMethods = {
     this.bayonetReach = this.orbit.radius;
     this.stageN = Math.min(STAGE_COUNT, Math.max(1, data.stageN));
     this.wave = this.stageN;
-    this.waveBudget = waveBudget(this.stageN);
+    this.threat = data.threat ?? 0;
+    this.mod = (data.mod as typeof this.mod) ?? null;
+    this.revUsed = false;
+    this.waveBudget = Math.round(waveBudget(this.stageN) * this.runMul().budget);
     this.waveSpawned = 0;
     this.stageT = 0;
     this.phase = "wave";
