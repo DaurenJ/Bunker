@@ -89,7 +89,7 @@ export const movementMethods = {
     }
     const spd = Math.hypot(p.vx, p.vy);
     p.animT += dt * (spd > 18 ? Math.max(1.3, Math.min(2.8, spd / 100)) * 18 : 0);
-    const aim = this.closest(p.x, p.y, 520, false);
+    const aim = this.nearest() ?? this.closest(p.x, p.y, 520, false);
     const want = aim ? Math.atan2(aim.y - p.y, aim.x - p.x) : mx || my ? Math.atan2(my, mx) : p.facing;
     const turn = Math.atan2(Math.sin(want - p.facing), Math.cos(want - p.facing));
     const maxTurn = 7.2 * dt;

@@ -154,8 +154,59 @@ export const progressMethods = {
   },
 
 
+  /** Ближайший зомби, по которому можно стрелять: пули не летят сквозь машины и деревья. */
   nearest(this: Sim): Enemy | null {
-    return this.closest(this.player.x, this.player.y, 520, false);
+    const p = this.player;
+    const best = this.closest(p.x, p.y, 520, false);
+    if (!best || this.shotClear(p.x, p.y, best)) return best;
+    const list: { e: Enemy; d: number }[] = [];
+    const take = (e: Enemy) => {
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = dx * dx + dy * dy;
+      if (d < 520 * 520) list.push({ e, d });
+    };
+    if (this.gridReady) this.forNear(p.x, p.y, 520, take);
+    else for (const e of this.enemies) if (e.alive) take(e);
+    list.sort((a, b) => a.d - b.d);
+    const n = Math.min(list.length, 10);
+    for (let i = 0; i < n; i++) {
+      const hit = list[i]!;
+      if (hit.e !== best && this.shotClear(p.x, p.y, hit.e)) return hit.e;
+    }
+    return null;
+  },
+
+
+  /** Свободна ли линия выстрела до зомби (те же препятствия, что останавливают пули). */
+  shotClear(this: Sim, x: number, y: number, e: Enemy): boolean {
+    const dx = e.x - x;
+    const dy = e.y - y;
+    const len = Math.hypot(dx, dy);
+    if (len < 40) return true;
+    // конец отрезка чуть короче: зомби вплотную к препятствию остаётся досягаемым
+    const reach = Math.max(0, len - e.r * 0.7);
+    const ux = dx / len;
+    const uy = dy / len;
+    for (const c of this.covers) {
+      if (!c.alive || c.wall) continue;
+      const cx = c.x - x;
+      const cy = c.y - y;
+      const t = cx * ux + cy * uy;
+      if (t < 0 || t > reach + c.r) continue;
+      const tc = Math.min(t, reach);
+      const px = cx - ux * tc;
+      const py = cy - uy * tc;
+      if (px * px + py * py < c.r * c.r * 0.7) {
+        // сам стрелок или зомби внутри препятствия — это не преграда
+        if (cx * cx + cy * cy < c.r * c.r) continue;
+        const ex = c.x - e.x;
+        const ey = c.y - e.y;
+        if (ex * ex + ey * ey < c.r * c.r * 0.5) continue;
+        return false;
+      }
+    }
+    return true;
   },
 
 
