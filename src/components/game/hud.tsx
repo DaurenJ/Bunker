@@ -86,8 +86,12 @@ export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill
       </div>
 
       <BossBar lang={lang} />
-      <Banner />
-      <ModReveal />
+      {screen !== "levelup" ? (
+        <>
+          <Banner />
+          <ModReveal />
+        </>
+      ) : null}
       <ComboMeter lang={lang} />
       <RewardPop lang={lang} />
 

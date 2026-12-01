@@ -650,7 +650,7 @@ export function AchievementToast() {
         // Во время выбора карты низ занят карточками — уведомление поднимается под верхнюю панель.
         // В меню, на паузе и в итогах — сверху, чтобы не закрывать кнопки.
         cardsOpen
-          ? "top-[calc(max(10px,env(safe-area-inset-top))+128px)] sm:top-[92px]"
+          ? "top-[max(0.5rem,env(safe-area-inset-top))] sm:inset-x-auto sm:right-4 sm:justify-end"
           : inFight
             ? "bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))] sm:inset-x-auto sm:right-4 sm:bottom-[max(6rem,calc(env(safe-area-inset-bottom)+5.5rem))] sm:justify-end"
             : "top-[max(0.5rem,env(safe-area-inset-top))] sm:inset-x-auto sm:right-4 sm:justify-end",
@@ -694,15 +694,18 @@ export function LevelUpOverlay({ onPick }: { onPick: (i: number) => void }) {
     return () => window.clearTimeout(id);
   }, [cards]);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center p-2.5 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-4">
-      <div className="pop-in mb-2 text-center">
-        <div className="title-fire font-display text-2xl uppercase sm:text-3xl">{ru ? `Уровень ${level}!` : `Level ${level}!`}</div>
-        <div className="font-cond text-xs uppercase tracking-[0.24em] text-fg/80 text-stroke">{t("pick", lang)}</div>
-      </div>
-      <div className="pointer-events-auto grid w-full max-w-3xl grid-cols-3 gap-2 sm:gap-3" style={{ perspective: 900 }}>
-        {cards.map((c, i) => (
-          <UpgradeCard key={c.key} card={c} lang={lang} index={i} onPick={() => armed && onPick(i)} />
-        ))}
+    // Окно выбора — посередине экрана; карты — широкие строки, чтобы названия помещались целиком.
+    <div className="fade-in absolute inset-0 z-20 flex items-center justify-center bg-[rgba(8,6,10,0.45)] px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
+      <div className="flex max-h-full w-full max-w-lg flex-col items-center overflow-y-auto scroll-thin">
+        <div className="pop-in mb-3 text-center short:mb-1.5">
+          <div className="title-fire font-display text-3xl uppercase sm:text-4xl short:text-2xl">{ru ? `Уровень ${level}!` : `Level ${level}!`}</div>
+          <div className="font-cond text-xs uppercase tracking-[0.24em] text-fg/80 text-stroke">{t("pick", lang)}</div>
+        </div>
+        <div className="flex w-full flex-col gap-2.5 short:gap-1.5">
+          {cards.map((c, i) => (
+            <UpgradeCard key={c.key} card={c} lang={lang} index={i} onPick={() => armed && onPick(i)} />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -717,36 +720,36 @@ function UpgradeCard({ card, lang, index, onPick }: { card: DraftCard; lang: Lan
     <button
       type="button"
       onClick={onPick}
-      className="card-up group relative flex min-h-[148px] short:min-h-0 flex-col overflow-hidden rounded-[18px] p-2.5 text-left transition-transform duration-200 hover:-translate-y-1.5 active:scale-[0.97] sm:min-h-[176px] sm:p-3.5"
+      className="card-up group relative flex w-full items-center gap-3 overflow-hidden rounded-[18px] p-3 text-left transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98] sm:gap-4 sm:p-3.5 short:py-2"
       style={{ animationDelay: `${index * 70}ms`, background: r.bg, boxShadow: `0 0 0 1.5px ${r.c}88, 0 12px 30px -10px ${r.glow}, inset 0 1px 0 rgba(255,255,255,0.1)` }}
     >
-      <span className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-60 blur-2xl transition-opacity group-hover:opacity-100" style={{ background: r.glow }} />
-      <div className="relative flex items-center justify-between">
-        <span className="font-cond text-[9px] font-bold uppercase tracking-[0.16em] sm:text-[10px]" style={{ color: r.c }}>
-          {isNew ? (lang === "ru" ? "Новое" : "New") : t(card.rarity, lang)}
-        </span>
-        <span className="hidden size-5 place-items-center rounded-md bg-black/40 font-mono text-[10px] text-muted sm:grid">{index + 1}</span>
+      <span className="pointer-events-none absolute -left-8 -top-8 size-28 rounded-full opacity-50 blur-2xl transition-opacity group-hover:opacity-90" style={{ background: r.glow }} />
+      <div className="relative grid size-14 shrink-0 place-items-center rounded-xl short:size-11" style={{ color: r.c, background: `radial-gradient(circle at 40% 30%, ${r.c}40, transparent 70%)`, boxShadow: `inset 0 0 0 1px ${r.c}55` }}>
+        <UpgradeGlyph id={card.weaponId ?? card.passiveId ?? ""} size={32} className="" />
       </div>
-      <div className="relative mt-2 grid size-11 place-items-center rounded-xl sm:size-14" style={{ color: r.c, background: `radial-gradient(circle at 40% 30%, ${r.c}40, transparent 70%)`, boxShadow: `inset 0 0 0 1px ${r.c}55` }}>
-        <UpgradeGlyph id={card.weaponId ?? card.passiveId ?? ""} size={30} className="" />
-      </div>
-      <h3 className="relative mt-2 font-display text-[13px] leading-tight text-fg [overflow-wrap:anywhere] sm:text-base">
-        {soft(copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key))}
-      </h3>
-      <p className="relative mt-1 line-clamp-4 sm:line-clamp-3 short:line-clamp-2 text-[10.5px] leading-snug text-muted [overflow-wrap:anywhere] sm:text-xs">{soft(copy?.desc[lang] ?? "")}</p>
-      <div className="relative mt-auto pt-2">
-        {card.weaponId === "mg" || card.weaponId === "gl" ? (
-          <span className="font-mono text-[11px] text-accent-2">
-            {lang === "ru" ? "Ур." : "Lv"} {card.level} · {clipSize(card.weaponId, card.level ?? 1)}
+      <div className="relative min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="font-cond text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: r.c }}>
+            {isNew ? (lang === "ru" ? "Новое" : "New") : t(card.rarity, lang)}
           </span>
-        ) : card.level ? (
-          <div className="flex gap-0.5">
-            {Array.from({ length: 5 }, (_, k) => (
-              <span key={k} className="h-1 flex-1 rounded-full" style={{ background: k < (card.level ?? 0) ? r.c : "rgba(255,255,255,0.12)" }} />
-            ))}
-          </div>
-        ) : null}
+          {card.weaponId === "mg" || card.weaponId === "gl" ? (
+            <span className="font-mono text-[11px] text-accent-2">
+              {lang === "ru" ? "Ур." : "Lv"} {card.level} · {clipSize(card.weaponId, card.level ?? 1)}
+            </span>
+          ) : card.level ? (
+            <div className="flex w-16 gap-0.5">
+              {Array.from({ length: 5 }, (_, k) => (
+                <span key={k} className="h-1 flex-1 rounded-full" style={{ background: k < (card.level ?? 0) ? r.c : "rgba(255,255,255,0.12)" }} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <h3 className="mt-0.5 font-display text-base leading-tight text-fg sm:text-lg">
+          {copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key)}
+        </h3>
+        <p className="mt-0.5 text-xs leading-snug text-muted short:line-clamp-1 sm:text-[13px]">{copy?.desc[lang]}</p>
       </div>
+      <span className="relative hidden size-7 shrink-0 place-items-center rounded-lg bg-black/40 font-mono text-xs text-muted sm:grid">{index + 1}</span>
     </button>
   );
 }
