@@ -125,7 +125,14 @@ export const sceneryMethods = {
   },
 
 
+  /** Пруд виден только на открытой местности: на улице, в туннеле, бункере и на палубе его нет — и сталкиваться не с чем. */
+  pondsLive(this: Sim): boolean {
+    return !this.street && !this.tunnel && !this.ship && !this.indoors;
+  },
+
+
   shovePond(this: Sim, body: { x: number; y: number; vx: number; vy: number }, rad: number): void {
+    if (!this.pondsLive()) return;
     for (const p of this.ponds) {
       const dx = body.x - p.x;
       const dy = body.y - p.y;
@@ -363,6 +370,7 @@ export const sceneryMethods = {
 
 
   hitPond(this: Sim, x: number, y: number, rad: number): boolean {
+    if (!this.pondsLive()) return false;
     for (const p of this.ponds) {
       const dx = x - p.x;
       const dy = y - p.y;

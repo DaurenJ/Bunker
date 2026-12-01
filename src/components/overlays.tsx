@@ -1,7 +1,7 @@
 // Экраны поверх игры: главное меню, улучшения, обучение, настройки, пауза, достижения, выбор карты, итоги.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, BookOpen, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
-import { PASSIVE_COPY, WEAPON_COPY, t, type Lang } from "@/game/copy";
+import { PASSIVE_COPY, WEAPON_COPY, soft, t, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { clipSize } from "@/game/world";
 import { useGameStore } from "@/game/store";
@@ -211,7 +211,7 @@ export function MainMenu({
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="glass rounded-xl px-2 py-2 text-center">
-      <div className="font-cond text-[10px] uppercase tracking-[0.16em] text-muted">{label}</div>
+      <div className="truncate font-cond text-[10px] uppercase tracking-[0.12em] text-muted sm:tracking-[0.16em]">{label}</div>
       <div className="mt-0.5 font-display text-base tabular-nums text-fg sm:text-lg">{value}</div>
     </div>
   );
@@ -255,8 +255,8 @@ export function PerksOverlay({ onBack, sfx }: { onBack: () => void; sfx: Sfx }) 
                 <PerkGlyph id={p.id} color={p.color} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-display text-[15px] leading-tight text-fg">{p.name[lang]}</div>
-                <div className="text-xs text-muted">{p.desc[lang]}</div>
+                <div className="font-display text-[15px] leading-tight text-fg [overflow-wrap:anywhere]">{soft(p.name[lang])}</div>
+                <div className="text-xs text-muted">{soft(p.desc[lang])}</div>
                 <div className="mt-1.5 flex gap-1">
                   {Array.from({ length: p.max }, (_, k) => (
                     <span key={k} className="h-1.5 flex-1 rounded-full" style={{ background: k < lv ? p.color : "rgba(255,255,255,0.12)", boxShadow: k < lv ? `0 0 6px ${p.color}` : undefined }} />
@@ -558,8 +558,8 @@ export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
                 {on ? <AchGlyph icon={a.icon} /> : <Lock className="size-4" />}
               </div>
               <div className="min-w-0">
-                <p className={cn("font-display text-[15px] leading-tight", on ? "text-fg" : "text-muted")}>{a.name[lang]}</p>
-                <p className="text-xs text-muted">{a.hint[lang]}</p>
+                <p className={cn("font-display text-[15px] leading-tight [overflow-wrap:anywhere]", on ? "text-fg" : "text-muted")}>{soft(a.name[lang])}</p>
+                <p className="text-xs text-muted">{soft(a.hint[lang])}</p>
               </div>
             </div>
           );
@@ -656,10 +656,10 @@ function UpgradeCard({ card, lang, index, onPick }: { card: DraftCard; lang: Lan
       <div className="relative mt-2 grid size-11 place-items-center rounded-xl sm:size-14" style={{ color: r.c, background: `radial-gradient(circle at 40% 30%, ${r.c}40, transparent 70%)`, boxShadow: `inset 0 0 0 1px ${r.c}55` }}>
         <UpgradeGlyph id={card.weaponId ?? card.passiveId ?? ""} size={30} className="" />
       </div>
-      <h3 className="relative mt-2 font-display text-[13px] leading-tight text-fg sm:text-base">
-        {copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key)}
+      <h3 className="relative mt-2 font-display text-[13px] leading-tight text-fg [overflow-wrap:anywhere] sm:text-base">
+        {soft(copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key))}
       </h3>
-      <p className="relative mt-1 line-clamp-3 short:line-clamp-2 text-[10.5px] leading-snug text-muted sm:text-xs">{copy?.desc[lang]}</p>
+      <p className="relative mt-1 line-clamp-4 sm:line-clamp-3 short:line-clamp-2 text-[10.5px] leading-snug text-muted [overflow-wrap:anywhere] sm:text-xs">{soft(copy?.desc[lang] ?? "")}</p>
       <div className="relative mt-auto pt-2">
         {card.weaponId === "mg" || card.weaponId === "gl" ? (
           <span className="font-mono text-[11px] text-accent-2">

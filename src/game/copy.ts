@@ -193,3 +193,37 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (m) return `Objective: ${LIVE_EN[m[1]!] ?? m[1]} ${m[2]}/${m[3]}${m[4] ? " s" : ""}`;
   return text;
 }
+
+const VOWELS = "аеёиоуыэюяaeiouy";
+const SONOR = "лмнрй";
+
+/**
+ * Мягкие переносы в длинных словах: браузер переносит «Скоро-стрель-ность», а не обрезает слово.
+ * Упрощённые правила русских переносов: гласная | согласная+гласная, «ь»/«й» | согласная,
+ * сонорная после гласной | согласная. По обе стороны переноса остаётся хотя бы по 3 буквы с гласной.
+ */
+export function soft(text: string): string {
+  const vowel = (c: string | undefined) => !!c && VOWELS.includes(c);
+  const cons = (c: string | undefined) => !!c && !vowel(c) && c !== "ь" && c !== "ъ";
+  return text.replace(/[A-Za-zА-Яа-яЁё]{8,}/g, (word) => {
+    const low = word.toLowerCase();
+    let out = "";
+    let last = 0;
+    for (let i = 1; i < word.length - 3; i++) {
+      const c = low[i]!;
+      const n = low[i + 1];
+      const ok =
+        (vowel(c) && cons(n) && n !== "й" && vowel(low[i + 2])) ||
+        ((c === "ь" || c === "й") && cons(n)) ||
+        (SONOR.includes(c) && vowel(low[i - 1]) && cons(n) && n !== "й");
+      if (!ok) continue;
+      const left = low.slice(last, i + 1);
+      const right = low.slice(i + 1);
+      if (left.length < 3 || right.length < 3) continue;
+      if (![...left].some(vowel) || ![...right].some(vowel)) continue;
+      out += word.slice(last, i + 1) + "\u00AD";
+      last = i + 1;
+    }
+    return out + word.slice(last);
+  });
+}

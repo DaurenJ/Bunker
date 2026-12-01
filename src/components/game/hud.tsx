@@ -25,6 +25,7 @@ export function comboTier(n: number) {
 
 export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill?: () => void; coarse?: boolean }) {
   const hud = useGameStore((s) => s.hud);
+  const screen = useGameStore((s) => s.screen);
   const lang = useGameStore((s) => s.meta.settings.lang);
   const ru = lang === "ru";
   const hp = Math.max(0, Math.min(1, hud.hp / Math.max(1, hud.maxHp)));
@@ -88,7 +89,7 @@ export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill
       <ComboMeter lang={lang} />
       <RewardPop lang={lang} />
 
-      {hud.nudge ? <MoveHint lang={lang} coarse={!!coarse} /> : null}
+      {hud.nudge && screen === "playing" ? <MoveHint lang={lang} coarse={!!coarse} /> : null}
 
       {hud.ghost ? (
         <p className="absolute inset-x-0 top-[38%] text-center font-display text-lg text-muted text-stroke">
@@ -258,7 +259,7 @@ function RewardPop({ lang }: { lang: Lang }) {
   const reward = useGameStore((s) => s.reward);
   if (!reward) return null;
   return (
-    <div key={reward.at} className="float-up absolute left-1/2 top-[22%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/60 px-4 py-1.5 backdrop-blur">
+    <div key={reward.at} className="float-up absolute left-1/2 top-[56%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/60 px-4 py-1.5 backdrop-blur">
       <TokenIcon size={20} />
       <span className="font-display text-lg text-accent-2">+{reward.n}</span>
       <span className="font-cond text-xs uppercase tracking-widest text-muted">{lang === "ru" ? "жетонов" : "tokens"}</span>
