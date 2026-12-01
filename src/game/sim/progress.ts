@@ -2,6 +2,7 @@ import type { DraftCard, WeaponId } from "../types";
 import { STEP_XP, magFor, type Enemy, type Ally, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 import { CARD_CAP } from "../upgrades";
+import { perkMul } from "../perks";
 
 // Опыт, карты прокачки, оружие и пассивки
 export const progressMethods = {
@@ -10,7 +11,7 @@ export const progressMethods = {
     if (this.attract) return;
     const body = this.coop && slot > 0 ? this.allies.find((a) => a.slot === slot) : this.player;
     if (!body) return;
-    body.xp += val;
+    body.xp += val * perkMul(this.perks).xp;
     this.pumpOffers(events);
   },
 
@@ -18,7 +19,7 @@ export const progressMethods = {
   gainXp(this: Sim, slot: number, val: number, events: SimEvent[]): void {
     const body = slot === 0 ? this.player : this.allies.find((a) => a.slot === slot);
     if (!body) return;
-    body.xp += val;
+    body.xp += val * perkMul(this.perks).xp;
     this.pumpOffers(events);
   },
 
@@ -44,6 +45,20 @@ export const progressMethods = {
       if (slot === 0) {
         this.kick(1.8, 3);
         this.flash = Math.min(0.28, this.flash + 0.12);
+        this.punch = Math.max(this.punch, 0.5);
+        // Ударная волна нового уровня: отбрасывает ближних зомби, чтобы выбор карты не стоил здоровья.
+        for (const e of this.enemies) {
+          if (!e.alive || e.boss) continue;
+          const dx = e.x - body.x;
+          const dy = e.y - body.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > 190) continue;
+          const k = 1 - d / 190;
+          e.kx += (dx / d) * 520 * k;
+          e.ky += (dy / d) * 520 * k;
+        }
+        this.ringBurst(body.x, body.y, 120);
+        this.burst(body.x, body.y, 18, 120, 200, 255, 0.5, 260);
       }
       this.openSlotOffer(slot, events);
     }

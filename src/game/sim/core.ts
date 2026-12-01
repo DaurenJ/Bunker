@@ -278,6 +278,9 @@ export class Sim {
   shake = 0;
 
   punch = 0;
+  /** Постоянные улучшения игрока (из меты). */
+  perks: Record<string, number> = {};
+  perkReach = 1;
 
   flash = 0;
 

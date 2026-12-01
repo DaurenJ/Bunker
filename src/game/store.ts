@@ -11,6 +11,7 @@ const EMPTY_HUD: HudSnapshot = {
   time: 0,
   kills: 0,
   combo: 0,
+  comboT: 0,
   score: 0,
   weapons: [],
   bossName: null,
@@ -47,6 +48,9 @@ type GameStore = {
   achieveOpen: boolean;
   toast: string | null;
   toastQueue: string[];
+  /** Всплывающая награда жетонами в HUD. */
+  reward: { n: number; at: number } | null;
+  pushReward: (n: number) => void;
   setReady: (v: boolean) => void;
   setScreen: (s: Screen) => void;
   setHud: (h: HudSnapshot) => void;
@@ -72,6 +76,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
   achieveOpen: false,
   toast: null,
   toastQueue: [] as string[],
+  reward: null,
+  pushReward: (n) => {
+    const at = Date.now();
+    set({ reward: { n, at } });
+    window.setTimeout(() => {
+      if (get().reward?.at === at) set({ reward: null });
+    }, 2600);
+  },
   setReady: (ready) => set({ ready }),
   setScreen: (screen) => set({ screen }),
   setHud: (hud) => set({ hud }),

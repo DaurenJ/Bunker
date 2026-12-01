@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { Bomb, Crosshair, Flame, Heart, Orbit, Pause, Rocket, RotateCcw, Skull, Star, Swords, Target, TowerControl, Trophy, Volume2, Zap } from "lucide-react";
-import { Button } from "@/components/ui/button";
+// Экраны поверх игры: главное меню, улучшения, обучение, настройки, пауза, достижения, выбор карты, итоги.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, BookOpen, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
 import { PASSIVE_COPY, WEAPON_COPY, t, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { clipSize } from "@/game/world";
@@ -8,187 +8,413 @@ import { useGameStore } from "@/game/store";
 import type { DraftCard } from "@/game/types";
 import { cn } from "@/lib/utils";
 import { CARD, cardLabel } from "@/game/upgrades";
-import { STAGE_COUNT } from "@/game/stages";
+import { STAGE_COUNT, stageDef } from "@/game/stages";
+import { PERKS, perkCost, perkLv, runRank } from "@/game/perks";
+import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
 
-const WEAPON_ICON: Record<string, typeof Crosshair> = {
-  pulse: Crosshair,
-  mg: Target,
-  bazooka: Rocket,
-  orbit: Orbit,
-  nova: Bomb,
-  lance: Swords,
-  well: Flame,
-  arc: Zap,
-  gl: Bomb,
-  turret: TowerControl,
-};
+export { Hud } from "./game/hud";
 
-export function Hud({ onPause, onAchieve, onSkill }: { onPause: () => void; onAchieve: () => void; onSkill?: () => void; coarse?: boolean }) {
-  const hud = useGameStore((s) => s.hud);
-  const lang = useGameStore((s) => s.meta.settings.lang);
-  const skillReady = hud.skillCd <= 0;
-  const skillPct = hud.skillMax > 0 ? Math.max(0, Math.min(1, 1 - hud.skillCd / hud.skillMax)) : 1;
-  const hp = Math.max(0, hud.hp / hud.maxHp);
-  const xp = hud.xpNext > 0 ? hud.xp / hud.xpNext : 0;
+type Sfx = { click?: () => void; buy?: () => void };
 
+/* ───────────────────────── Общие элементы ───────────────────────── */
+
+function Panel({ children, dim, wide }: { children: ReactNode; dim?: boolean; wide?: boolean }) {
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 p-3 pt-[max(12px,env(safe-area-inset-top))] pr-[max(12px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(12px,env(safe-area-inset-left))] sm:p-5 sm:pt-[max(20px,env(safe-area-inset-top))]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 w-[42%] max-w-xs space-y-2">
-          <div>
-            <div className="mb-1 flex items-center justify-between font-mono text-xs tabular-nums text-fg">
-              <Heart className="size-3.5 text-danger" strokeWidth={1.8} />
-              <span>
-                {Math.ceil(hud.hp)}/{hud.maxHp}
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-fg transition-[width] duration-150" style={{ width: `${hp * 100}%` }} />
-            </div>
-          </div>
-          <div>
-            <div className="mb-1 flex items-center justify-between font-mono text-xs tabular-nums text-fg">
-              <span className="flex items-center gap-1">
-                <Star className="size-3.5 text-accent" strokeWidth={1.8} />
-                {hud.level}
-              </span>
-            </div>
-            <div className="h-1 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-accent" style={{ width: `${xp * 100}%` }} />
-            </div>
-          </div>
-        </div>
+    <div
+      className={cn(
+        "fade-in absolute inset-0 z-20 flex justify-center overflow-y-auto scroll-thin pt-[max(1.25rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-center",
+        dim ? "bg-[rgba(8,6,10,0.78)] backdrop-blur-[3px]" : "menu-scrim",
+      )}
+    >
+      <div className={cn("my-auto flex w-full flex-col items-center py-2", wide ? "max-w-2xl" : "max-w-md")}>{children}</div>
+    </div>
+  );
+}
 
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-1 font-mono text-2xl tabular-nums tracking-tight text-fg sm:text-3xl">
-            {hud.bossName ? <Skull className="size-5 text-danger" strokeWidth={1.8} /> : null}
-            <span>
-              {hud.stage}
-              <span className="text-base text-muted">/{hud.wavesTotal}</span>
-            </span>
-          </div>
-          {hud.phase === "wave" && hud.left > 0 ? (
-            <div className="font-mono text-[11px] tabular-nums text-muted">{lang === "ru" ? "врагов" : "enemies"} {hud.left}</div>
+function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="rise-in mb-5">
+      <h2 className="title-fire font-display text-4xl uppercase tracking-wide sm:text-5xl">{children}</h2>
+      {sub ? <div className="mt-2 font-cond text-sm uppercase tracking-[0.2em] text-muted">{sub}</div> : null}
+    </div>
+  );
+}
+
+function BackButton({ onClick, lang }: { onClick: () => void; lang: Lang }) {
+  return (
+    <button type="button" className="btn-ghost mt-5 w-full max-w-xs" onClick={onClick}>
+      <ArrowLeft className="size-4" />
+      {t("back", lang)}
+    </button>
+  );
+}
+
+function TokenBalance({ n, className }: { n: number; className?: string }) {
+  return (
+    <div className={cn("glass inline-flex items-center gap-2 rounded-full py-1.5 pl-2 pr-4", className)}>
+      <TokenIcon size={22} />
+      <span className="font-display text-lg tabular-nums text-accent-2">{n.toLocaleString()}</span>
+    </div>
+  );
+}
+
+function Embers({ n = 22 }: { n?: number }) {
+  const list = useMemo(
+    () =>
+      Array.from({ length: n }, (_, i) => ({
+        left: (i * 37.3) % 100,
+        delay: (i * 0.73) % 9,
+        dur: 7 + ((i * 1.9) % 6),
+        dx: ((i * 53) % 120) - 60,
+        size: 2 + ((i * 7) % 4),
+      })),
+    [n],
+  );
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {list.map((e, i) => (
+        <span
+          key={i}
+          className="ember"
+          style={{ left: `${e.left}%`, width: e.size, height: e.size, animationDelay: `${e.delay}s`, animationDuration: `${e.dur}s`, ["--dx" as string]: `${e.dx}px` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ───────────────────────── Главное меню ───────────────────────── */
+
+export function MainMenu({
+  onContinue,
+  onNew,
+  onPerks,
+  onAchieve,
+  onSettings,
+  onHowTo,
+  saveStage,
+  fullscreen,
+  onFullscreen,
+  sfx,
+}: {
+  onContinue: () => void;
+  onNew: () => void;
+  onPerks: () => void;
+  onAchieve: () => void;
+  onSettings: () => void;
+  onHowTo: () => void;
+  saveStage: number | null;
+  fullscreen?: boolean;
+  onFullscreen?: () => void;
+  sfx: Sfx;
+}) {
+  const meta = useGameStore((s) => s.meta);
+  const patch = useGameStore((s) => s.patchSettings);
+  const lang = meta.settings.lang;
+  const ru = lang === "ru";
+  const canBuy = PERKS.some((p) => perkLv(meta.perks, p.id) < p.max && meta.tokens >= perkCost(perkLv(meta.perks, p.id)));
+  const click = (f: () => void) => () => {
+    sfx.click?.();
+    f();
+  };
+  return (
+    <div className="fade-in absolute inset-0 z-20 flex flex-col overflow-y-auto scroll-thin menu-scrim pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]">
+      <Embers />
+      {/* Верхняя строка: жетоны и язык */}
+      <div className="relative flex items-center justify-between">
+        <TokenBalance n={meta.tokens} />
+        <div className="flex gap-1.5">
+          {onFullscreen ? (
+            <button type="button" className="glass icon-btn" onClick={click(onFullscreen)} aria-label={fullscreen ? t("exitFull", lang) : t("fullscreen", lang)}>
+              {fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+            </button>
           ) : null}
-          {hud.stageName ? <div className="text-[10px] uppercase tracking-[0.18em] text-muted">{hud.stageName}</div> : null}
-        </div>
-
-        <div className="flex items-start gap-2">
-          <div className="text-right">
-            <div className="flex items-center justify-end gap-1 font-mono text-lg tabular-nums text-fg">
-              <Skull className="size-4 text-muted" strokeWidth={1.8} />
-              <span>{hud.kills}</span>
-              {hud.combo > 1 ? <span className="text-sm text-muted">×{hud.combo}</span> : null}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onAchieve}
-            className="pointer-events-auto flex size-12 items-center justify-center rounded-[14px] border border-border bg-surface text-fg"
-            aria-label="achievements"
-          >
-            <Trophy className="size-4" strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            onClick={onPause}
-            className="pointer-events-auto flex size-12 items-center justify-center rounded-[14px] border border-border bg-surface text-fg"
-            aria-label="pause"
-          >
-            <Pause className="size-4" strokeWidth={1.8} />
+          <button type="button" className="glass icon-btn font-cond text-sm font-bold uppercase" onClick={click(() => patch({ lang: ru ? "en" : "ru" }))}>
+            {ru ? "EN" : "RU"}
           </button>
         </div>
       </div>
 
-      {hud.nudge ? (
-        <div className="pointer-events-none absolute bottom-[22%] left-1/2 -translate-x-1/2 text-center">
-          <div className="relative mx-auto size-24 rounded-full border-2 border-fg/80 bg-fg/10">
-            <div className="nudge-knob absolute left-1/2 top-1/2 size-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-fg">{t("nudge", lang)}</p>
-        </div>
-      ) : null}
-      {hud.goal ? (
-        <p className="mt-1 text-center text-xs font-medium tracking-wide text-fg/80">{hud.goal}</p>
-      ) : null}
-
-      {hud.banner ? (
-        <p className="mt-4 text-center font-display text-xl font-semibold tracking-tight text-danger sm:text-2xl">
-          {hud.banner}
+      <div className="relative my-auto flex flex-col items-center py-6 text-center">
+        <div className="rise-in font-cond text-xs uppercase tracking-[0.5em] text-accent sm:text-sm">{ru ? "Выживание · 12 уровней" : "Survival · 12 stages"}</div>
+        <h1 className="title-fire rise-in mt-2 font-display text-[44px] uppercase leading-[0.95] sm:text-7xl" style={{ animationDelay: "60ms" }}>
+          {ru ? (
+            <>
+              Прорыв
+              <br />к бункеру
+            </>
+          ) : (
+            <>
+              Break for
+              <br />
+              the Bunker
+            </>
+          )}
+        </h1>
+        <p className="rise-in mt-3 max-w-sm text-sm text-muted sm:text-base" style={{ animationDelay: "120ms" }}>
+          {t("tagline", lang)}
         </p>
-      ) : null}
 
-      {hud.bossMax > 0 && hud.bossHp > 0 ? (
-        <div className="mx-auto mt-3 w-full max-w-md">
-          <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-danger">
-            <span className="flex items-center gap-1">
-              <Skull className="size-3.5" strokeWidth={1.8} />
-              {hud.bossName ?? (lang === "ru" ? "Босс" : "Boss")}
-            </span>
-            <span className="font-mono tabular-nums">{Math.ceil((hud.bossHp / hud.bossMax) * 100)}%</span>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-danger transition-[width] duration-150" style={{ width: `${Math.max(0, (hud.bossHp / hud.bossMax) * 100)}%` }} />
-          </div>
-        </div>
-      ) : null}
-
-      {hud.ghost ? (
-        <p className="mt-4 text-center font-display text-lg font-semibold text-muted">
-          {lang === "ru" ? "Вы погибли — наблюдаете за командой" : "You fell — spectating"}
-        </p>
-      ) : null}
-
-      {!hud.ghost ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] flex justify-center">
-          <button
-            type="button"
-            onClick={onSkill}
-            className="pointer-events-auto relative flex size-16 items-center justify-center overflow-hidden rounded-full border-2 border-accent font-mono text-sm tabular-nums text-fg"
-            style={{ background: skillReady ? "#3d7dff" : "rgba(20,24,32,0.8)" }}
-            aria-label="skill"
-          >
-            {!skillReady ? <span className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${skillPct * 100}%` }} /> : null}
-            <span className="relative">{hud.skillLeft > 0 ? Math.ceil(hud.skillLeft) : skillReady ? "★" : Math.ceil(hud.skillCd)}</span>
+        <div className="rise-in mt-8 flex w-full max-w-xs flex-col gap-3" style={{ animationDelay: "180ms" }}>
+          {saveStage ? (
+            <>
+              <button type="button" className="btn-game w-full" onClick={click(onContinue)}>
+                <Play className="size-5 fill-current" />
+                {ru ? "Продолжить" : "Continue"}
+              </button>
+              <div className="-mt-1 font-cond text-xs uppercase tracking-[0.18em] text-muted">
+                {ru ? "Уровень" : "Stage"} {saveStage}/{STAGE_COUNT} · {stageDef(saveStage).name[lang]}
+              </div>
+              <button type="button" className="btn-ghost w-full" onClick={click(onNew)}>
+                <RotateCcw className="size-4" />
+                {ru ? "Новая игра" : "New game"}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-game w-full" onClick={click(onNew)}>
+              <Play className="size-5 fill-current" />
+              {t("play", lang)}
+            </button>
+          )}
+          <button type="button" className={cn("btn-ghost relative w-full", canBuy ? "border-accent-2/60" : "")} onClick={click(onPerks)}>
+            <Wrench className="size-4" />
+            {ru ? "Улучшения" : "Upgrades"}
+            {canBuy ? <span className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-accent-2 shadow-[0_0_10px_#ffc247] pulse-soft" /> : null}
           </button>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onAchieve)}>
+              <Trophy className="size-4" />
+              {ru ? "Награды" : "Awards"}
+            </button>
+            <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onHowTo)}>
+              <BookOpen className="size-4" />
+              {ru ? "Как играть" : "How to"}
+            </button>
+            <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onSettings)}>
+              <Cog className="size-4" />
+              {ru ? "Опции" : "Options"}
+            </button>
+          </div>
         </div>
-      ) : null}
+      </div>
+
+      {/* Рекорды */}
+      <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2" style={{ animationDelay: "260ms" }}>
+        <MiniStat label={ru ? "Рекорд" : "Best"} value={meta.bestScore.toLocaleString()} />
+        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, meta.life.stage)}/${STAGE_COUNT}`} />
+        <MiniStat label={ru ? "Убито" : "Killed"} value={meta.life.kills.toLocaleString()} />
+      </div>
     </div>
   );
 }
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="glass rounded-xl px-2 py-2 text-center">
+      <div className="font-cond text-[10px] uppercase tracking-[0.16em] text-muted">{label}</div>
+      <div className="mt-0.5 font-display text-base tabular-nums text-fg sm:text-lg">{value}</div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Улучшения ───────────────────────── */
+
+export function PerksOverlay({ onBack, sfx }: { onBack: () => void; sfx: Sfx }) {
+  const meta = useGameStore((s) => s.meta);
+  const setMeta = useGameStore((s) => s.setMeta);
+  const lang = meta.settings.lang;
+  const ru = lang === "ru";
+  const [flash, setFlash] = useState<string | null>(null);
+  const buy = (id: (typeof PERKS)[number]["id"]) => {
+    const lv = perkLv(meta.perks, id);
+    const def = PERKS.find((p) => p.id === id)!;
+    if (lv >= def.max) return;
+    const cost = perkCost(lv);
+    if (meta.tokens < cost) return;
+    sfx.buy?.();
+    setMeta({ ...meta, tokens: meta.tokens - cost, perks: { ...meta.perks, [id]: lv + 1 } });
+    setFlash(id + (lv + 1));
+  };
+  return (
+    <Panel wide>
+      <Title sub={ru ? "Навсегда — для всех забегов" : "Permanent — for every run"}>{ru ? "Улучшения" : "Upgrades"}</Title>
+      <TokenBalance n={meta.tokens} className="rise-in mb-4" />
+      <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {PERKS.map((p, i) => {
+          const lv = perkLv(meta.perks, p.id);
+          const maxed = lv >= p.max;
+          const cost = perkCost(lv);
+          const afford = !maxed && meta.tokens >= cost;
+          return (
+            <div
+              key={p.id}
+              className={cn("glass card-up flex items-center gap-3 rounded-2xl p-3 text-left", flash?.startsWith(p.id) ? "ring-2 ring-accent-2/70" : "")}
+              style={{ animationDelay: `${i * 45}ms` }}
+            >
+              <div className="grid size-12 shrink-0 place-items-center rounded-xl" style={{ background: `radial-gradient(circle at 35% 30%, ${p.color}55, ${p.color}18 70%)`, boxShadow: `inset 0 0 0 1px ${p.color}66` }}>
+                <PerkGlyph id={p.id} color={p.color} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-[15px] leading-tight text-fg">{p.name[lang]}</div>
+                <div className="text-xs text-muted">{p.desc[lang]}</div>
+                <div className="mt-1.5 flex gap-1">
+                  {Array.from({ length: p.max }, (_, k) => (
+                    <span key={k} className="h-1.5 flex-1 rounded-full" style={{ background: k < lv ? p.color : "rgba(255,255,255,0.12)", boxShadow: k < lv ? `0 0 6px ${p.color}` : undefined }} />
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!afford}
+                onClick={() => buy(p.id)}
+                className={cn(
+                  "flex h-11 min-w-[74px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 font-display text-sm transition-transform active:scale-95",
+                  maxed ? "bg-white/5 text-ok" : afford ? "bg-gradient-to-b from-[#ffd27a] to-[#f2681c] text-accent-fg shadow-[0_3px_0_#8a3208]" : "bg-white/5 text-subtle",
+                )}
+              >
+                {maxed ? (
+                  "MAX"
+                ) : (
+                  <>
+                    <TokenIcon size={15} />
+                    {cost}
+                  </>
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 max-w-md text-xs text-muted">
+        {ru
+          ? "Жетоны дают за убийства, пройденные уровни, боссов и победу. Улучшения действуют сразу — даже в сохранённом забеге."
+          : "Tokens come from kills, cleared stages, bosses and victory. Upgrades apply at once — even to a saved run."}
+      </p>
+      <BackButton onClick={onBack} lang={lang} />
+    </Panel>
+  );
+}
+
+function PerkGlyph({ id, color }: { id: string; color: string }) {
+  const s = { fill: "none", stroke: color, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden>
+      {id === "vit" ? (
+        <path d="M12 21 C12 21 3 15 3 8.8 A4.8 4.8 0 0 1 12 6.4 A4.8 4.8 0 0 1 21 8.8 C21 15 12 21 12 21 Z M8 11 H10.5 L11.5 9 L13 13 L14 11 H16" {...s} />
+      ) : id === "dmg" ? (
+        <path d="M12 2 C12 7 17 8 17 14 A5 5 0 0 1 7 14 C7 11 9 10 9 7 C10.5 8.5 12 8 12 2 Z" {...s} />
+      ) : id === "rof" ? (
+        <>
+          <circle cx="12" cy="13" r="8" {...s} />
+          <path d="M12 9 V13 L15 15 M10 2 H14" {...s} />
+        </>
+      ) : id === "spd" ? (
+        <path d="M4 17 H14 L19 10 H9 Z M14 10 L19 5 M3 12 H7 M2 8 H6" {...s} />
+      ) : id === "mag" ? (
+        <path d="M6 4 V12 A6 6 0 0 0 18 12 V4 M6 4 H10 V12 M14 4 H18 V12" {...s} />
+      ) : id === "xp" ? (
+        <path d="M12 3 L14.6 9 L21 9.4 L16 13.6 L17.6 20 L12 16.4 L6.4 20 L8 13.6 L3 9.4 L9.4 9 Z" {...s} />
+      ) : (
+        <>
+          <circle cx="7" cy="12" r="2.2" {...s} />
+          <circle cx="13" cy="7" r="2" {...s} />
+          <circle cx="13" cy="17" r="2" {...s} />
+          <circle cx="19" cy="12" r="1.8" {...s} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/* ───────────────────────── Как играть ───────────────────────── */
+
+export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: boolean }) {
+  const lang = useGameStore((s) => s.meta.settings.lang);
+  const ru = lang === "ru";
+  const rows: { k: string; ru: string; en: string }[] = coarse
+    ? [
+        { k: "👆", ru: "Ведите пальцем по экрану — герой бежит. Стик появляется там, где вы коснулись.", en: "Drag anywhere to run. The stick appears where you touch." },
+        { k: "👆👆", ru: "Двойное касание — рывок-уворот сквозь толпу.", en: "Double-tap to dash through the crowd." },
+        { k: "💥", ru: "Круглая кнопка внизу — залп дроби. Перезаряжается сама.", en: "The round button fires a buckshot blast. It recharges." },
+      ]
+    : [
+        { k: "WASD", ru: "Движение (или стрелки, или геймпад).", en: "Move (or arrows, or a gamepad)." },
+        { k: "Space", ru: "Рывок-уворот сквозь толпу.", en: "Dash through the crowd." },
+        { k: "F", ru: "Залп дроби. Перезаряжается сама.", en: "Buckshot blast. It recharges." },
+        { k: "1 2 3", ru: "Выбор карты улучшения.", en: "Pick an upgrade card." },
+        { k: "Esc", ru: "Пауза.", en: "Pause." },
+      ];
+  const tips = ru
+    ? [
+        "Стрельба автоматическая — думайте о том, где стоять, а не куда целиться.",
+        "Собирайте кристаллы: каждый уровень героя — выбор нового оружия или усиления.",
+        "Серия убийств увеличивает очки, а каждая 8-я — притягивает добычу.",
+        "Призовой зомби светится золотом: убейте его, чтобы войти в раж.",
+        "Погибли — не беда: забег продолжится с начала уровня, оружие сохранится.",
+        "Тратьте жетоны в «Улучшениях» — они делают каждый следующий забег сильнее.",
+      ]
+    : [
+        "Shooting is automatic — focus on where to stand, not where to aim.",
+        "Collect crystals: each hero level lets you pick a new weapon or upgrade.",
+        "Kill streaks boost your score, and every 8th pulls in the loot.",
+        "The golden prize zombie sends you into a frenzy when killed.",
+        "Died? The run resumes from the stage start with your weapons intact.",
+        "Spend tokens on Upgrades — they make every next run stronger.",
+      ];
+  return (
+    <Panel>
+      <Title>{ru ? "Как играть" : "How to play"}</Title>
+      <div className="w-full space-y-2">
+        {rows.map((r, i) => (
+          <div key={i} className="glass card-up flex items-center gap-3 rounded-xl p-2.5 text-left" style={{ animationDelay: `${i * 40}ms` }}>
+            <span className="grid h-10 min-w-[58px] place-items-center rounded-lg border border-fg/25 bg-black/40 px-2 font-display text-sm text-accent-2 shadow-[0_3px_0_rgba(255,255,255,0.1)]">{r.k}</span>
+            <span className="text-sm text-fg">{ru ? r.ru : r.en}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 w-full rounded-2xl border border-accent/25 bg-accent/5 p-3 text-left">
+        <div className="mb-1.5 flex items-center gap-1.5 font-cond text-xs uppercase tracking-[0.2em] text-accent">
+          <Sparkles className="size-3.5" />
+          {ru ? "Советы" : "Tips"}
+        </div>
+        <ul className="space-y-1.5 text-[13px] leading-snug text-muted">
+          {tips.map((tip, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="mt-[7px] size-1 shrink-0 rounded-full bg-accent" />
+              {tip}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <BackButton onClick={onBack} lang={lang} />
+    </Panel>
+  );
+}
+
+/* ───────────────────────── Настройки ───────────────────────── */
 
 export function SettingsOverlay({ onBack }: { onBack: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const settings = useGameStore((s) => s.meta.settings);
   const patch = useGameStore((s) => s.patchSettings);
   return (
-    <Panel>
-      <h2 className="font-display text-3xl font-semibold tracking-tight">{t("settings", lang)}</h2>
-      <div className="mt-6 w-full max-w-sm space-y-5">
+    <Panel dim>
+      <Title>{t("settings", lang)}</Title>
+      <div className="glass w-full space-y-5 rounded-2xl p-4 text-left">
         <Slider label={t("master", lang)} value={settings.master} onChange={(v) => patch({ master: v })} />
         <Slider label={t("music", lang)} value={settings.music} onChange={(v) => patch({ music: v })} />
         <Slider label={t("sfx", lang)} value={settings.sfx} onChange={(v) => patch({ sfx: v })} />
-        <label className="flex items-center justify-between text-sm text-fg">
-          <span>{t("motion", lang)}</span>
-          <input
-            type="checkbox"
-            checked={settings.reducedMotion}
-            onChange={(e) => patch({ reducedMotion: e.target.checked })}
-            className="size-4 accent-fg"
-          />
-        </label>
-        <div className="flex items-center justify-between text-sm">
-          <span>{t("lang", lang)}</span>
-          <div className="flex gap-1">
+        <Slider label={t("shake", lang)} value={settings.shake} onChange={(v) => patch({ shake: v })} />
+        <Toggle label={t("motion", lang)} on={settings.reducedMotion} onChange={(v) => patch({ reducedMotion: v })} />
+        <div className="flex items-center justify-between">
+          <span className="font-cond text-sm uppercase tracking-wider text-fg">{t("lang", lang)}</span>
+          <div className="flex rounded-xl bg-black/40 p-1">
             {(["ru", "en"] as Lang[]).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => patch({ lang: l })}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs uppercase tracking-wider",
-                  settings.lang === l ? "bg-fg text-accent-fg" : "border border-border text-muted",
-                )}
+                className={cn("h-8 rounded-lg px-4 font-cond text-xs font-bold uppercase tracking-wider transition-colors", settings.lang === l ? "bg-accent text-accent-fg" : "text-muted")}
               >
                 {l}
               </button>
@@ -196,9 +422,7 @@ export function SettingsOverlay({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       </div>
-      <Button className="mt-8" variant="ghost" onClick={onBack}>
-        {t("back", lang)}
-      </Button>
+      <BackButton onClick={onBack} lang={lang} />
     </Panel>
   );
 }
@@ -206,12 +430,9 @@ export function SettingsOverlay({ onBack }: { onBack: () => void }) {
 function Slider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
     <label className="block">
-      <div className="mb-1.5 flex justify-between text-sm">
-        <span className="flex items-center gap-2 text-fg">
-          <Volume2 className="size-3.5 text-muted" strokeWidth={1.8} />
-          {label}
-        </span>
-        <span className="font-mono text-xs tabular-nums text-muted">{Math.round(value * 100)}</span>
+      <div className="mb-2 flex justify-between">
+        <span className="font-cond text-sm uppercase tracking-wider text-fg">{label}</span>
+        <span className="font-mono text-sm tabular-nums text-accent-2">{Math.round(value * 100)}</span>
       </div>
       <input
         type="range"
@@ -220,11 +441,25 @@ function Slider({ label, value, onChange }: { label: string; value: number; onCh
         step={0.01}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-fg"
+        className="range-game"
+        style={{ ["--v" as string]: `${value * 100}%` }}
       />
     </label>
   );
 }
+
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} className="flex w-full items-center justify-between">
+      <span className="font-cond text-sm uppercase tracking-wider text-fg">{label}</span>
+      <span className={cn("relative h-7 w-12 rounded-full transition-colors", on ? "bg-accent" : "bg-white/12")}>
+        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-[left] duration-200", on ? "left-6" : "left-1")} />
+      </span>
+    </button>
+  );
+}
+
+/* ───────────────────────── Пауза ───────────────────────── */
 
 export function PauseOverlay({
   onResume,
@@ -242,60 +477,95 @@ export function PauseOverlay({
   onFullscreen?: () => void;
 }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
+  const hud = useGameStore((s) => s.hud);
   const got = useGameStore((s) => s.meta.achievements.length);
+  const ru = lang === "ru";
   return (
     <Panel dim>
-      <h2 className="font-display text-3xl font-semibold tracking-tight">{t("pause", lang)}</h2>
-      <div className="mt-8 flex w-full max-w-xs flex-col gap-2">
-        <Button size="lg" onClick={onResume}>
-          {t("resume", lang)}
-        </Button>
-        <Button variant="ghost" onClick={onAchieve}>
-          <Trophy className="size-4" strokeWidth={1.8} />
-          {t("achievements", lang)} {got}/{ACHIEVEMENTS.length}
-        </Button>
-        <Button variant="ghost" onClick={onSettings}>
-          {t("settings", lang)}
-        </Button>
-        <Button variant="ghost" onClick={onMenu}>
-          {t("retry", lang)}
-        </Button>
+      <Title sub={`${ru ? "Уровень" : "Stage"} ${hud.stage}/${STAGE_COUNT} · ${hud.stageName}`}>{t("pause", lang)}</Title>
+      <div className="mb-5 grid w-full max-w-xs grid-cols-3 gap-2">
+        <MiniStat label={t("score", lang)} value={hud.score.toLocaleString()} />
+        <MiniStat label={t("kills", lang)} value={String(hud.kills)} />
+        <MiniStat label={t("level", lang)} value={String(hud.level)} />
       </div>
-      {onFullscreen ? (
-        <Button variant="ghost" className="mt-3 w-full max-w-xs" onClick={onFullscreen}>
-          {fullscreen ? t("exitFull", lang) : t("fullscreen", lang)}
-        </Button>
+      {hud.weapons.length ? (
+        <div className="mb-5 flex flex-wrap justify-center gap-1.5">
+          {hud.weapons.map((w) => (
+            <div key={w.id} className="glass flex items-center gap-1.5 rounded-lg py-1 pl-1.5 pr-2">
+              <UpgradeGlyph id={w.id} size={18} className="text-accent-2" />
+              <span className="font-cond text-xs text-fg">{WEAPON_COPY[w.id]?.name[lang]}</span>
+              <span className="font-mono text-[10px] text-accent">{w.level}</span>
+            </div>
+          ))}
+        </div>
       ) : null}
+      <div className="flex w-full max-w-xs flex-col gap-2.5">
+        <button type="button" className="btn-game w-full" onClick={onResume}>
+          <Play className="size-5 fill-current" />
+          {t("resume", lang)}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn-ghost" onClick={onSettings}>
+            <Cog className="size-4" />
+            {ru ? "Опции" : "Options"}
+          </button>
+          <button type="button" className="btn-ghost" onClick={onAchieve}>
+            <Trophy className="size-4" />
+            {got}/{ACHIEVEMENTS.length}
+          </button>
+        </div>
+        {onFullscreen ? (
+          <button type="button" className="btn-ghost" onClick={onFullscreen}>
+            {fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+            {fullscreen ? t("exitFull", lang) : ru ? "На весь экран" : "Full screen"}
+          </button>
+        ) : null}
+        <button type="button" className="btn-ghost" onClick={onMenu}>
+          <Home className="size-4" />
+          {ru ? "В главное меню" : "Main menu"}
+        </button>
+      </div>
+      <p className="mt-3 text-xs text-subtle">{ru ? "Прогресс сохраняется на начале каждого уровня." : "Progress is saved at the start of every stage."}</p>
     </Panel>
   );
 }
 
+/* ───────────────────────── Достижения ───────────────────────── */
+
 export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const have = useGameStore((s) => s.meta.achievements);
+  const pct = Math.round((have.length / ACHIEVEMENTS.length) * 100);
   return (
-    <Panel dim>
-      <h2 className="font-display text-3xl font-semibold tracking-tight">{t("achievements", lang)}</h2>
-      <p className="mt-2 font-mono text-xs tabular-nums text-muted">
-        {have.length}/{ACHIEVEMENTS.length}
-      </p>
-      <div className="mt-5 grid max-h-[58vh] w-full max-w-sm gap-2 overflow-y-auto pr-1 text-left">
-        {ACHIEVEMENTS.map((a) => {
+    <Panel dim wide>
+      <Title sub={`${have.length}/${ACHIEVEMENTS.length} · ${pct}%`}>{t("achievements", lang)}</Title>
+      <div className="bar-track mb-4 h-2 w-full max-w-sm rounded-full">
+        <div className="bar-fill rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#ff8a2a,#ffd25a)" }} />
+      </div>
+      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+        {ACHIEVEMENTS.map((a, i) => {
           const on = have.includes(a.id);
           return (
-            <div key={a.id} className={cn("flex items-center gap-3 rounded-[16px] border border-border bg-surface px-3 py-2", on ? "" : "opacity-45")}>
-              <Trophy className={cn("size-4 shrink-0", on ? "text-accent" : "text-muted")} strokeWidth={1.8} />
+            <div
+              key={a.id}
+              className={cn("card-up flex items-center gap-3 rounded-2xl border p-2.5 text-left", on ? "glass border-accent-2/35" : "border-white/5 bg-black/30")}
+              style={{ animationDelay: `${i * 25}ms` }}
+            >
+              <div
+                className={cn("grid size-11 shrink-0 place-items-center rounded-xl", on ? "text-accent-fg" : "text-subtle")}
+                style={{ background: on ? "linear-gradient(180deg,#ffe08a,#ff9a3c)" : "rgba(255,255,255,0.05)", boxShadow: on ? "0 0 16px rgba(255,170,60,0.35)" : undefined }}
+              >
+                {on ? <AchGlyph icon={a.icon} /> : <Lock className="size-4" />}
+              </div>
               <div className="min-w-0">
-                <p className="font-display text-base font-semibold text-fg">{a.name[lang]}</p>
+                <p className={cn("font-display text-[15px] leading-tight", on ? "text-fg" : "text-muted")}>{a.name[lang]}</p>
                 <p className="text-xs text-muted">{a.hint[lang]}</p>
               </div>
             </div>
           );
         })}
       </div>
-      <Button variant="ghost" className="mt-4" onClick={onBack}>
-        {t("back", lang)}
-      </Button>
+      <BackButton onClick={onBack} lang={lang} />
     </Panel>
   );
 }
@@ -306,27 +576,52 @@ export function AchievementToast() {
   const item = ACHIEVEMENTS.find((a) => a.id === toast);
   if (!item) return null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-[18%] z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/90 px-4 py-2 shadow-lg">
-      <Trophy className="size-4 text-accent" strokeWidth={1.8} />
-      <span className="font-display text-sm font-semibold text-fg">{item.name[lang]}</span>
+    <div className="pointer-events-none absolute inset-x-0 bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))] z-40 flex justify-center px-4">
+      <div key={item.id} className="pop-in glass flex items-center gap-3 rounded-2xl border-accent-2/40 py-2 pl-2 pr-5">
+        <div className="grid size-10 place-items-center rounded-xl text-accent-fg" style={{ background: "linear-gradient(180deg,#ffe08a,#ff9a3c)" }}>
+          <AchGlyph icon={item.icon} size={20} />
+        </div>
+        <div className="text-left">
+          <div className="font-cond text-[10px] uppercase tracking-[0.2em] text-accent-2">{lang === "ru" ? "Достижение" : "Achievement"}</div>
+          <div className="font-display text-sm text-fg">{item.name[lang]}</div>
+        </div>
+      </div>
     </div>
   );
 }
 
+/* ───────────────────────── Выбор карты ───────────────────────── */
+
+const RARITY: Record<DraftCard["rarity"], { c: string; glow: string; bg: string }> = {
+  common: { c: "#d8cfc2", glow: "rgba(255,255,255,0.12)", bg: "linear-gradient(180deg,rgba(46,42,50,0.96),rgba(20,18,24,0.96))" },
+  rare: { c: "#5cc8ff", glow: "rgba(92,200,255,0.35)", bg: "linear-gradient(180deg,rgba(22,48,72,0.96),rgba(14,20,32,0.96))" },
+  epic: { c: "#d08cff", glow: "rgba(192,132,252,0.45)", bg: "linear-gradient(180deg,rgba(56,26,78,0.96),rgba(22,14,32,0.96))" },
+};
+
+const NEW_WEAPON = { c: "#ffb347", glow: "rgba(255,150,50,0.45)", bg: "linear-gradient(180deg,rgba(84,44,14,0.96),rgba(30,16,8,0.96))" };
+
 export function LevelUpOverlay({ onPick }: { onPick: (i: number) => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const cards = useGameStore((s) => s.cards);
+  const level = useGameStore((s) => s.hud.level);
+  const ru = lang === "ru";
+  // Защита от случайного нажатия сразу после появления карт.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    setArmed(false);
+    const id = window.setTimeout(() => setArmed(true), 320);
+    return () => window.clearTimeout(id);
+  }, [cards]);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-      <div className="pointer-events-auto w-full max-w-3xl rounded-[26px] border border-border bg-bg/92 p-3 backdrop-blur-sm">
-        <p className="mb-2 text-center text-[11px] uppercase tracking-[0.24em] text-muted">
-          {t("pick", lang)}
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {cards.map((c, i) => (
-            <UpgradeCard key={c.key} card={c} lang={lang} index={i} onPick={() => onPick(i)} />
-          ))}
-        </div>
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center p-2.5 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-4">
+      <div className="pop-in mb-2 text-center">
+        <div className="title-fire font-display text-2xl uppercase sm:text-3xl">{ru ? `Уровень ${level}!` : `Level ${level}!`}</div>
+        <div className="font-cond text-xs uppercase tracking-[0.24em] text-fg/80 text-stroke">{t("pick", lang)}</div>
+      </div>
+      <div className="pointer-events-auto grid w-full max-w-3xl grid-cols-3 gap-2 sm:gap-3" style={{ perspective: 900 }}>
+        {cards.map((c, i) => (
+          <UpgradeCard key={c.key} card={c} lang={lang} index={i} onPick={() => armed && onPick(i)} />
+        ))}
       </div>
     </div>
   );
@@ -334,195 +629,143 @@ export function LevelUpOverlay({ onPick }: { onPick: (i: number) => void }) {
 
 function UpgradeCard({ card, lang, index, onPick }: { card: DraftCard; lang: Lang; index: number; onPick: () => void }) {
   const copy = card.passiveId && CARD[card.passiveId] ? CARD[card.passiveId] : card.weaponId ? WEAPON_COPY[card.weaponId] : card.passiveId ? PASSIVE_COPY[card.passiveId] : null;
-  const style = card.passiveId === "back" || card.passiveId === "boots" || card.passiveId === "focus";
+  const isWeapon = card.kind === "weapon";
+  const isNew = isWeapon && (card.level ?? 1) <= 1;
+  const r = isNew ? NEW_WEAPON : RARITY[card.rarity];
   return (
     <button
       type="button"
       onClick={onPick}
-      className={
-        style
-          ? "rounded-[18px] border border-accent bg-surface p-3 text-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
-          : "rounded-[18px] border border-border bg-surface p-3 text-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
-      }
+      className="card-up group relative flex min-h-[148px] flex-col overflow-hidden rounded-[18px] p-2.5 text-left transition-transform duration-200 hover:-translate-y-1.5 active:scale-[0.97] sm:min-h-[176px] sm:p-3.5"
+      style={{ animationDelay: `${index * 70}ms`, background: r.bg, boxShadow: `0 0 0 1.5px ${r.c}88, 0 12px 30px -10px ${r.glow}, inset 0 1px 0 rgba(255,255,255,0.1)` }}
     >
-      <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.16em] text-muted">
-        <span className="flex items-center gap-2">
-          {style && card.passiveId ? <StyleMark id={card.passiveId} /> : null}
-          {style ? t("style", lang) : t(card.rarity, lang)}
+      <span className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-60 blur-2xl transition-opacity group-hover:opacity-100" style={{ background: r.glow }} />
+      <div className="relative flex items-center justify-between">
+        <span className="font-cond text-[9px] font-bold uppercase tracking-[0.16em] sm:text-[10px]" style={{ color: r.c }}>
+          {isNew ? (lang === "ru" ? "Новое" : "New") : t(card.rarity, lang)}
         </span>
-        <span className="font-mono">{index + 1}</span>
+        <span className="hidden size-5 place-items-center rounded-md bg-black/40 font-mono text-[10px] text-muted sm:grid">{index + 1}</span>
       </div>
-      <div className="mt-2 flex items-start gap-2">
-        <UpgradeGlyph id={card.weaponId ?? card.passiveId ?? ""} />
-        <div className="min-w-0">
-          <h3 className="font-display text-sm font-semibold leading-tight tracking-tight text-fg">
-            {copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key)}
-          </h3>
-          <p className="mt-1 text-[11px] leading-snug text-muted">{copy?.desc[lang]}</p>
-        </div>
+      <div className="relative mt-2 grid size-11 place-items-center rounded-xl sm:size-14" style={{ color: r.c, background: `radial-gradient(circle at 40% 30%, ${r.c}40, transparent 70%)`, boxShadow: `inset 0 0 0 1px ${r.c}55` }}>
+        <UpgradeGlyph id={card.weaponId ?? card.passiveId ?? ""} size={30} className="" />
       </div>
-      {card.weaponId === "mg" || card.weaponId === "gl" ? (
-        <p className="mt-3 font-mono text-xs text-accent">
-          L{card.level} · {clipSize(card.weaponId, card.level ?? 1)}
-        </p>
-      ) : card.level ? (
-        <p className="mt-2 font-mono text-xs text-accent">{card.level} / 5</p>
-      ) : null}
+      <h3 className="relative mt-2 font-display text-[13px] leading-tight text-fg sm:text-base">
+        {copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key)}
+      </h3>
+      <p className="relative mt-1 line-clamp-3 text-[10.5px] leading-snug text-muted sm:text-xs">{copy?.desc[lang]}</p>
+      <div className="relative mt-auto pt-2">
+        {card.weaponId === "mg" || card.weaponId === "gl" ? (
+          <span className="font-mono text-[11px] text-accent-2">
+            {lang === "ru" ? "Ур." : "Lv"} {card.level} · {clipSize(card.weaponId, card.level ?? 1)}
+          </span>
+        ) : card.level ? (
+          <div className="flex gap-0.5">
+            {Array.from({ length: 5 }, (_, k) => (
+              <span key={k} className="h-1 flex-1 rounded-full" style={{ background: k < (card.level ?? 0) ? r.c : "rgba(255,255,255,0.12)" }} />
+            ))}
+          </div>
+        ) : null}
+      </div>
     </button>
   );
 }
 
-function UpgradeGlyph({ id }: { id: string }) {
-  const s = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  return (
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden className="mt-0.5 shrink-0 text-accent">
-      {id === "pulse" || id === "damage" || id === "c-sd" ? (
-        <>
-          <circle cx="12" cy="16" r="5.5" {...s} />
-          <path d="M17.5 16 H28" {...s} />
-        </>
-      ) : id === "mg" || id === "multi" || id === "c-sx" ? (
-        <path d="M5 9 H27 M5 16 H21 M5 23 H15" {...s} />
-      ) : id === "bazooka" || id === "gl" || id === "nova" ? (
-        <>
-          <path d="M4 16 H18" {...s} />
-          <path d="M16 10 L28 16 L16 22 Z" fill="currentColor" stroke="none" />
-        </>
-      ) : id === "orbit" ? (
-        <>
-          <circle cx="16" cy="16" r="4.5" {...s} />
-          <path d="M16 3 V8 M25.5 23 L21.5 19.5 M6.5 23 L10.5 19.5" {...s} />
-        </>
-      ) : id === "lance" || id === "c-sp" ? (
-        <>
-          <path d="M3 16 H29" {...s} />
-          <circle cx="11" cy="16" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="20" cy="16" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </>
-      ) : id === "well" ? (
-        <path d="M16 4 C16 11 23 13 23 19 A7 7 0 1 1 9 19 C9 13 16 11 16 4 Z" {...s} />
-      ) : id === "arc" ? (
-        <path d="M6 6 L13 15 H9 L16 26 L20 15 H16 L26 6" {...s} />
-      ) : id === "turret" ? (
-        <>
-          <path d="M5 24 H27 L23 15 H9 Z" {...s} />
-          <path d="M16 15 V8 H25" {...s} />
-        </>
-      ) : id === "c-sr" || id === "haste" ? (
-        <>
-          <circle cx="16" cy="16" r="9" {...s} />
-          <path d="M16 10 V16 L21 19" {...s} />
-        </>
-      ) : id === "c-ss" || id === "swift" ? (
-        <path d="M5 10 L13 16 L5 22 M13 10 L21 16 L13 22 M21 10 L29 16 L21 22" {...s} />
-      ) : id === "c-hp" || id === "hull" || id === "regen" ? (
-        <path d="M16 27 C16 27 5 19 5 12 A6 6 0 0 1 16 11 A6 6 0 0 1 27 12 C27 19 16 27 16 27 Z" {...s} />
-      ) : id === "c-sw" || id === "boots" ? (
-        <path d="M7 23 H18 L24 15 H12 Z M20 15 L26 9" {...s} />
-      ) : id === "magnet" ? (
-        <path d="M9 6 V16 A7 7 0 0 0 23 16 V6 M9 6 H13 V14 M19 6 H23 V14" {...s} />
-      ) : id === "back" ? (
-        <>
-          <circle cx="18" cy="16" r="5" {...s} />
-          <path d="M4 16 L10 12 V20 Z" fill="currentColor" stroke="none" />
-        </>
-      ) : id === "focus" ? (
-        <>
-          <path d="M16 4 L26 16 L16 28 L6 16 Z" {...s} />
-          <circle cx="16" cy="16" r="2" fill="currentColor" />
-        </>
-      ) : (
-        <circle cx="16" cy="16" r="6" {...s} />
-      )}
-    </svg>
-  );
+/* ───────────────────────── Итоги ───────────────────────── */
+
+function useCount(target: number, ms = 900, delay = 0) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const step = (now: number) => {
+      const k = Math.max(0, Math.min(1, (now - t0) / ms));
+      setV(Math.round(target * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms, delay]);
+  return v;
 }
 
-function StyleMark({ id }: { id: string }) {
-  if (id === "back") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-        <circle cx="9" cy="9" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M3 9 L6.5 7.2 L6.5 10.8 Z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (id === "boots") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-        <path d="M11 4 L6 9 L11 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M15 4 L10 9 L15 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-      <path d="M9 2 L14 9 L9 16 L4 9 Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="9" cy="9" r="1.6" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function GameOverOverlay({ onRetry }: { onRetry: () => void }) {
+export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => void; onMenu: () => void; onPerks: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const run = useGameStore((s) => s.run);
-  if (!run) return null;
+  const tokens = useGameStore((s) => s.meta.tokens);
   const ru = lang === "ru";
+  const score = useCount(run?.score ?? 0, 1100, 250);
+  const earned = useCount(run?.tokens ?? 0, 900, 700);
+  if (!run) return null;
   const mins = Math.floor(run.time / 60);
   const secs = String(Math.floor(run.time % 60)).padStart(2, "0");
+  const rank = runRank(run.wave, run.cleared, run.score);
+  const rankColor = rank.startsWith("S") ? "#ffd25a" : rank === "A" ? "#ff9a3c" : rank === "B" ? "#5cc8ff" : rank === "C" ? "#7ee081" : "#b4aa9c";
   return (
     <Panel>
-      <h2 className={cn("relative font-display text-5xl font-bold tracking-tight", run.cleared ? "text-ok" : "text-danger")}>
-        {run.cleared ? (ru ? "ПОБЕДА!" : "VICTORY!") : ru ? "ПОРАЖЕНИЕ" : "DEFEAT"}
-      </h2>
-      <p className="relative mt-2 text-sm text-muted">
-        {run.cleared
-          ? ru
-            ? "Палуба удержана."
-            : "The deck held."
-          : ru
-            ? `Волна ${run.wave} не зачтена — следующий заход с её начала. Оружие и уровень на месте.`
-            : `Wave ${run.wave} did not count. The next try starts at its beginning, with your weapons and level.`}
-      </p>
-      {run.newBest ? <p className="relative mt-2 text-sm text-ok">{t("newBest", lang)}</p> : null}
-      <div className="relative mt-6 grid w-full max-w-sm grid-cols-2 gap-3 text-sm">
-        <Stat label={ru ? "Время" : "Time"} value={`${mins}:${secs}`} />
-        <Stat label={t("score", lang)} value={run.score.toLocaleString()} />
-        <Stat label={t("kills", lang)} value={String(run.kills)} />
-        <Stat label={ru ? "Боссов побеждено" : "Bosses beaten"} value={`${run.bosses + (run.cleared ? 1 : 0)}`} />
-        <Stat label={ru ? "Лучшая серия" : "Best combo"} value={String(run.combo)} />
-        <Stat label={ru ? "Волна" : "Wave"} value={`${run.wave}/${STAGE_COUNT}`} />
-        <Stat label={t("dmg", lang)} value={run.damage.toLocaleString()} />
-        <Stat label={t("taken", lang)} value={run.taken.toLocaleString()} />
+      <div className="rise-in flex flex-col items-center">
+        <div className={cn("font-cond text-xs uppercase tracking-[0.4em]", run.cleared ? "text-ok" : "text-danger")}>
+          {run.cleared ? (ru ? "Бункер достигнут" : "Bunker reached") : `${ru ? "Уровень" : "Stage"} ${run.wave} · ${stageDef(run.wave).name[lang]}`}
+        </div>
+        <h2 className={cn("mt-1 font-display text-5xl uppercase sm:text-6xl", run.cleared ? "title-fire" : "text-danger")} style={run.cleared ? undefined : { textShadow: "0 4px 0 #3a0508, 0 0 30px rgba(255,60,60,0.35)" }}>
+          {run.cleared ? (ru ? "Победа!" : "Victory!") : ru ? "Погиб" : "You died"}
+        </h2>
       </div>
-      <div className="relative mt-8 flex w-full max-w-xs flex-col gap-2">
-        <Button size="lg" onClick={onRetry}>
-          <RotateCcw className="size-4" strokeWidth={1.8} />
-          {run.cleared ? (ru ? "Играть снова" : "Play again") : ru ? "С начала волны" : "Retry wave"}
-        </Button>
+
+      <div className="pop-in relative mt-3 grid size-20 place-items-center sm:mt-4 sm:size-24" style={{ animationDelay: "350ms" }}>
+        <div className="spin-slow absolute inset-0 rounded-full" style={{ background: `conic-gradient(from 0deg, transparent, ${rankColor}55, transparent 40%, ${rankColor}55, transparent 80%)` }} />
+        <div className="absolute inset-2 rounded-full border-2 bg-black/60" style={{ borderColor: rankColor, boxShadow: `0 0 26px ${rankColor}66` }} />
+        <span className="relative font-display text-4xl sm:text-5xl" style={{ color: rankColor }}>
+          {rank}
+        </span>
+      </div>
+
+      <div className="mt-3 font-cond text-xs uppercase tracking-[0.2em] text-muted">{t("score", lang)}</div>
+      <div className="font-display text-4xl tabular-nums text-fg">{score.toLocaleString()}</div>
+      {run.newBest ? <div className="pop-in mt-1 rounded-full bg-ok/15 px-3 py-0.5 font-cond text-xs font-bold uppercase tracking-widest text-ok">{t("newBest", lang)}</div> : null}
+
+      <div className="mt-4 grid w-full grid-cols-3 gap-2">
+        <MiniStat label={t("kills", lang)} value={String(run.kills)} />
+        <MiniStat label={ru ? "Время" : "Time"} value={`${mins}:${secs}`} />
+        <MiniStat label={ru ? "Серия" : "Combo"} value={`×${run.combo}`} />
+        <MiniStat label={ru ? "Боссы" : "Bosses"} value={String(run.bosses)} />
+        <MiniStat label={t("level", lang)} value={String(run.level)} />
+        <MiniStat label={t("dmg", lang)} value={run.damage >= 10000 ? `${Math.round(run.damage / 1000)}k` : String(run.damage)} />
+      </div>
+
+      {(run.tokens ?? 0) > 0 ? (
+        <div className="pop-in mt-4 flex items-center gap-3 rounded-2xl border border-accent-2/35 bg-accent-2/10 px-4 py-2" style={{ animationDelay: "600ms" }}>
+          <TokenIcon size={26} />
+          <div className="text-left">
+            <div className="font-display text-xl leading-none text-accent-2">+{earned}</div>
+            <div className="font-cond text-[10px] uppercase tracking-[0.18em] text-muted">
+              {ru ? "жетонов · всего" : "tokens · total"} {tokens}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {!run.cleared ? (
+        <p className="mt-3 max-w-sm text-[13px] text-muted">
+          {ru ? "Следующая попытка начнётся с начала этого уровня — оружие и прокачка сохранены." : "The next try starts at the beginning of this stage — weapons and levels are kept."}
+        </p>
+      ) : null}
+
+      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5">
+        <button type="button" className="btn-game w-full" onClick={onRetry}>
+          <RotateCcw className="size-5" />
+          {run.cleared ? (ru ? "Играть снова" : "Play again") : ru ? "Ещё раз" : "Try again"}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn-ghost" onClick={onPerks}>
+            <Wrench className="size-4" />
+            {ru ? "Улучшения" : "Upgrades"}
+          </button>
+          <button type="button" className="btn-ghost" onClick={onMenu}>
+            <Home className="size-4" />
+            {t("menu", lang)}
+          </button>
+        </div>
       </div>
     </Panel>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[16px] border border-border bg-surface-2 px-3 py-2">
-      <div className="text-[10px] uppercase tracking-[0.16em] text-muted">{label}</div>
-      <div className="mt-1 font-mono text-lg tabular-nums text-fg">{value}</div>
-    </div>
-  );
-}
-
-function Panel({ children, dim, clear }: { children: ReactNode; dim?: boolean; clear?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "absolute inset-0 z-20 flex items-center justify-center overflow-y-auto pt-[max(2rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(2rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] text-center",
-        clear ? "bg-transparent" : dim ? "bg-bg/88" : "bg-bg/82",
-      )}
-    >
-      <div className="my-auto flex w-full max-w-sm flex-col items-center">{children}</div>
-    </div>
   );
 }

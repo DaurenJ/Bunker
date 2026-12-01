@@ -172,6 +172,9 @@ export const combatMethods = {
       if (e.kind === "blob") this.dissolveRemains();
       if (e.skin < 9) {
         this.bossKills += 1;
+        this.punch = 1;
+        this.flash = Math.min(0.45, this.flash + 0.35);
+        this.kick(4, 5);
         this.banner = "БОСС ПОВЕРЖЕН";
         this.bannerT = 2.4;
         this.bossName = null;

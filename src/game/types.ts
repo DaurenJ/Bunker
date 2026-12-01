@@ -35,7 +35,8 @@ export type Screen =
   | "paused"
   | "gameover"
   | "settings"
-  | "howto";
+  | "howto"
+  | "perks";
 
 export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
 
@@ -48,6 +49,8 @@ export type HudSnapshot = {
   time: number;
   kills: number;
   combo: number;
+  /** Сколько секунд ещё держится серия (из 2.7). */
+  comboT: number;
   score: number;
   weapons: WeaponLoadout[];
   bossName: string | null;
@@ -86,6 +89,7 @@ export type RunStats = {
   wave: number;
   bosses: number;
   combo: number;
+  tokens?: number;
 };
 
 export type DraftCard = {
@@ -127,6 +131,13 @@ export type Meta = {
   settings: Settings;
   life: Life;
   achievements: string[];
+  /** Жетоны на постоянные улучшения. */
+  tokens: number;
+  /** Сколько жетонов заработано за всё время. */
+  tokensEarned: number;
+  perks: Partial<Record<"vit" | "dmg" | "rof" | "spd" | "mag" | "xp" | "skl", number>>;
+  /** Видел ли игрок обучение. */
+  tutorial: boolean;
 };
 
 export type Actions = {

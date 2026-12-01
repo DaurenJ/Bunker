@@ -49,10 +49,8 @@ export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; le
 export const PLAYER_R = 16;
 export const CULL_R = 3600;
 
-export const STEP_XP = (level: number) => {
-  if (level <= 4) return 52 + (level - 1) * 40;
-  return Math.floor(18 * level ** 1.48 + 36);
-};
+/** Опыт до следующего уровня: первый выбор карты — через полминуты, дальше кривая плавно растёт. */
+export const STEP_XP = (level: number) => Math.floor(16 + 16 * Math.max(0, level - 1) ** 1.42);
 
 export type Enemy = {
   alive: boolean;

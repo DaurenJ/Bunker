@@ -3,14 +3,18 @@ import {
   AchievementToast,
   AchievementsOverlay,
   GameOverOverlay,
+  HowToOverlay,
   Hud,
   LevelUpOverlay,
+  MainMenu,
   PauseOverlay,
+  PerksOverlay,
   SettingsOverlay,
 } from "@/components/overlays";
+import type { Screen } from "@/game/types";
 import { PulsarEngine } from "@/game/engine";
 import { hydrateStore, useGameStore } from "@/game/store";
-import { bootSave } from "@/game/save";
+import { bootSave, clearRun, loadRun } from "@/game/save";
 import { t } from "@/game/copy";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
 
@@ -54,7 +58,9 @@ export function GameApp() {
       const fonts = Promise.all([
         document.fonts.load("400 16px Roboto"),
         document.fonts.load("700 16px Roboto"),
-      ]);
+        document.fonts.load('400 16px "Russo One"'),
+        document.fonts.load("500 16px Oswald"),
+      ]).catch(() => undefined);
       await bootSave();
       await fonts;
       if (dead) return;
@@ -73,7 +79,7 @@ export function GameApp() {
           y.system.onAudioEnabledChange((on) => engineRef.current?.audio.setYoutubeAudio(on));
         }
         engine.start();
-        engine.startRun();
+        engine.backToMenu();
       }
       bootDone = true;
     })();
@@ -102,8 +108,11 @@ export function GameApp() {
     const vis = () => {
       const engine = engineRef.current;
       if (!engine || yt()) return;
-      if (document.hidden) engine.flushSave();
-      else engine.audio.resume();
+      if (document.hidden) {
+        engine.flushSave();
+        // Свернули вкладку посреди боя — ставим паузу, чтобы не погибнуть вслепую.
+        if (useGameStore.getState().screen === "playing") engine.pauseToggle();
+      } else engine.audio.resume();
     };
     document.addEventListener("visibilitychange", vis);
     if ("serviceWorker" in navigator && !yt() && !import.meta.env.VITE_PLAYABLES) {
@@ -152,6 +161,27 @@ export function GameApp() {
     engineRef.current?.applySettings();
   }, [settings.master, settings.music, settings.sfx]);
 
+  const [back, setBack] = useState<Screen>("menu");
+  const [saveStage, setSaveStage] = useState<number | null>(null);
+  useEffect(() => {
+    if (screen === "menu" && ready) setSaveStage(loadRun()?.stageN ?? null);
+  }, [screen, ready]);
+
+  const sfx = {
+    click: () => {
+      const a = engineRef.current?.audio;
+      a?.uiClick();
+      a?.startMusic();
+    },
+    buy: () => engineRef.current?.audio.uiBuy(),
+  };
+
+  const go = (to: Screen, from?: Screen) => {
+    sfx.click();
+    if (from) setBack(from);
+    useGameStore.getState().setScreen(to);
+  };
+
   const play = () => {
     engineRef.current?.audio.unlock();
     engineRef.current?.startRun();
@@ -159,8 +189,17 @@ export function GameApp() {
 
   const freshRun = () => {
     engineRef.current?.audio.unlock();
+    clearRun();
     engineRef.current?.startRun(true);
   };
+
+  const toMenu = () => {
+    sfx.click();
+    useGameStore.getState().setAchieve(false);
+    engineRef.current?.backToMenu();
+  };
+
+  const inRun = screen === "playing" || screen === "paused" || screen === "levelup";
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-bg touch-none">
@@ -169,59 +208,82 @@ export function GameApp() {
         className="absolute inset-0 z-0 h-full w-full touch-none"
         style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
       />
-        {!mounted || !ready ? (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-bg px-8" role="status" aria-live="polite">
-            <h1 className="text-center font-display text-4xl font-semibold tracking-tight text-fg">{t("title", lang)}</h1>
-            <p className="mt-3 text-sm text-muted">{t("loading", lang)}</p>
-            <div
-              className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-white/10"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(load * 100)}
-            >
-              <div className="h-full bg-accent" style={{ width: `${Math.round(load * 100)}%` }} />
-            </div>
-          </div>
-        ) : (
-          <>
-            {screen === "settings" ? (
-              <SettingsOverlay
-                onBack={() => {
-                  useGameStore.getState().setScreen("paused");
-                }}
-              />
-            ) : null}
-            {screen === "playing" || screen === "paused" || screen === "levelup" ? (
-              <Hud
-                onSkill={() => engineRef.current?.skill()}
-                onPause={() => engineRef.current?.pauseToggle()}
-                onAchieve={() => {
-                  const store = useGameStore.getState();
-                  if (store.screen === "playing") engineRef.current?.pauseToggle();
-                  store.setAchieve(true);
-                }}
-                coarse={coarse}
-              />
-            ) : null}
-            {screen === "paused" && achieveOpen ? (
-              <AchievementsOverlay onBack={() => useGameStore.getState().setAchieve(false)} />
-            ) : null}
-            {screen === "paused" && !achieveOpen ? (
-              <PauseOverlay
-                onResume={() => engineRef.current?.pauseToggle()}
-                onMenu={freshRun}
-                onSettings={() => useGameStore.getState().setScreen("settings")}
-                onAchieve={() => useGameStore.getState().setAchieve(true)}
-                fullscreen={fullscreen}
-                onFullscreen={yt() ? undefined : toggleFullscreen}
-              />
-            ) : null}
-            {screen === "levelup" ? <LevelUpOverlay onPick={(i) => engineRef.current?.pick(i)} /> : null}
-            {screen === "gameover" ? <GameOverOverlay onRetry={play} /> : null}
-            <AchievementToast />
-          </>
-        )}
+      {!mounted || !ready ? (
+        <Loader lang={lang} load={load} />
+      ) : (
+        <>
+          {inRun ? <Hud onSkill={() => engineRef.current?.skill()} onPause={() => engineRef.current?.pauseToggle()} coarse={coarse} /> : null}
+          {screen === "menu" && !achieveOpen ? (
+            <MainMenu
+              saveStage={saveStage}
+              onContinue={play}
+              onNew={freshRun}
+              onPerks={() => go("perks", "menu")}
+              onAchieve={() => {
+                sfx.click();
+                useGameStore.getState().setAchieve(true);
+              }}
+              onSettings={() => go("settings", "menu")}
+              onHowTo={() => go("howto", "menu")}
+              fullscreen={fullscreen}
+              onFullscreen={yt() ? undefined : toggleFullscreen}
+              sfx={sfx}
+            />
+          ) : null}
+          {screen === "perks" ? <PerksOverlay sfx={sfx} onBack={() => go(back)} /> : null}
+          {screen === "howto" ? <HowToOverlay coarse={coarse} onBack={() => go(back)} /> : null}
+          {screen === "settings" ? <SettingsOverlay onBack={() => go(back)} /> : null}
+          {(screen === "paused" || screen === "menu") && achieveOpen ? (
+            <AchievementsOverlay
+              onBack={() => {
+                sfx.click();
+                useGameStore.getState().setAchieve(false);
+              }}
+            />
+          ) : null}
+          {screen === "paused" && !achieveOpen ? (
+            <PauseOverlay
+              onResume={() => {
+                sfx.click();
+                engineRef.current?.pauseToggle();
+              }}
+              onMenu={toMenu}
+              onSettings={() => go("settings", "paused")}
+              onAchieve={() => {
+                sfx.click();
+                useGameStore.getState().setAchieve(true);
+              }}
+              fullscreen={fullscreen}
+              onFullscreen={yt() ? undefined : toggleFullscreen}
+            />
+          ) : null}
+          {screen === "levelup" ? <LevelUpOverlay onPick={(i) => engineRef.current?.pick(i)} /> : null}
+          {screen === "gameover" ? <GameOverOverlay onRetry={play} onMenu={toMenu} onPerks={() => go("perks", "gameover")} /> : null}
+          <AchievementToast />
+        </>
+      )}
     </main>
+  );
+}
+
+function Loader({ lang, load }: { lang: "ru" | "en"; load: number }) {
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-bg px-8" role="status" aria-live="polite">
+      <div
+        className="absolute inset-0"
+        style={{ background: "radial-gradient(60% 50% at 50% 45%, rgba(255,120,30,0.14), transparent 70%)" }}
+      />
+      <h1 className="title-fire relative text-center font-display text-4xl uppercase leading-none sm:text-6xl">{t("title", lang)}</h1>
+      <p className="relative mt-4 font-cond text-xs uppercase tracking-[0.4em] text-muted">{t("loading", lang)}</p>
+      <div
+        className="bar-track relative mt-4 h-2 w-56 rounded-full"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(load * 100)}
+      >
+        <div className="bar-fill rounded-full" style={{ width: `${Math.round(load * 100)}%`, background: "linear-gradient(90deg,#ff6a1a,#ffc247)" }} />
+      </div>
+    </div>
   );
 }

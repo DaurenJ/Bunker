@@ -4,7 +4,7 @@ import { drawWeather, lightningAt, weatherAt } from "./weather";
 import { setFloraMotion, setFloraWind, setPushers } from "./flora";
 import { type Cam } from "./render/common";
 import { drawIndoorMood, drawTunnelCar, drawHeli } from "./render/scene";
-import { drawVignette } from "./render/light";
+import { drawGrade, drawPointers, drawScreenFx, drawVignette } from "./render/light";
 import { drawField } from "./render/field";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
@@ -78,4 +78,7 @@ export function renderWorld(
   }
   if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
   else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced);
+  drawGrade(ctx, sim, cam, w, h, t, reduced);
+  drawScreenFx(ctx, sim, w, h, t, reduced);
+  drawPointers(ctx, sim, cam, w, h, t);
 }

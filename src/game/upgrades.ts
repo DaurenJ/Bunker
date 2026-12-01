@@ -24,7 +24,7 @@ export const CARD_CAP: Record<string, number> = {
   "c-sw": 3,
 };
 
-export const WAVE_BUDGET = [16, 22, 18, 18, 28, 44, 36, 40, 36, 32, 44];
+export const WAVE_BUDGET = [26, 30, 24, 26, 32, 46, 40, 44, 40, 38, 48, 44];
 
 export function waveBudget(stage: number) {
   return WAVE_BUDGET[Math.min(WAVE_BUDGET.length, Math.max(1, stage)) - 1] ?? 36;

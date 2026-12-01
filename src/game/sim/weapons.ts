@@ -176,12 +176,12 @@ export const weaponsMethods = {
       if (this.rush > 0) haste *= 0.48;
       if (w.id === "pulse") {
         const burst = (this.skillLeft[this.shotOwner] ?? 0) > 0;
-        const gap = 0.62 * (burst ? 0.55 : 1);
+        const gap = 0.52 * (burst ? 0.55 : 1);
         const vel = this.passives["c-ss"] ?? 0;
         const spd = 740 * (1 + 0.12 * vel);
         const pierce = (this.passives["c-sp"] ?? 0) + (burst ? 1 : 0);
         const count = 1 + p.extra + (burst ? 1 : 0);
-        const fired = this.fireAimed(spd, 11 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
+        const fired = this.fireAimed(spd, 13 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
         w.cd = fired ? gap * haste : 0.1;
       } else if (w.id === "mg") {
         if (w.ammo <= 0) continue;

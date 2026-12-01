@@ -7,12 +7,15 @@ import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
 import type { WeaponId } from "./types";
 import { Sim, unlocksFromRun } from "./world";
-import { STAGE_COUNT } from "./stages";
+import { STAGE_COUNT, stageDef } from "./stages";
 import { liveText } from "./copy";
 import { lightningAt, weatherAt } from "./weather";
 import { ytSendScore } from "./yt";
+import { perkMul, tokensFor } from "./perks";
 
 const STEP = 1 / 60;
+/** Ступени серии убийств (совпадают с надписями в HUD). */
+const COMBO_STEPS = [5, 10, 20, 35, 50, 80];
 const MAX_FRAME = 0.1;
 
 export class PulsarEngine {
@@ -115,6 +118,44 @@ export class PulsarEngine {
 
   ytHold = false;
 
+  /** Плавающий виртуальный стик под пальцем. */
+  private stickFade = 0;
+  private drawStick() {
+    const inp = this.input;
+    const on = inp.touching && inp.stickKind !== "mouse";
+    this.stickFade += ((on ? 1 : 0) - this.stickFade) * 0.25;
+    if (this.stickFade < 0.02) return;
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const o = inp.stickOrigin;
+    const n = inp.stickNow;
+    const max = 56;
+    let dx = n.x - o.x;
+    let dy = n.y - o.y;
+    const d = Math.hypot(dx, dy);
+    if (d > max) {
+      dx *= max / d;
+      dy *= max / d;
+    }
+    ctx.save();
+    ctx.globalAlpha = this.stickFade;
+    ctx.fillStyle = "rgba(10,8,12,0.35)";
+    ctx.strokeStyle = "rgba(255,240,220,0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, max + 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const g = ctx.createRadialGradient(o.x + dx - 8, o.y + dy - 8, 2, o.x + dx, o.y + dy, 26);
+    g.addColorStop(0, "rgba(255,236,200,0.95)");
+    g.addColorStop(1, "rgba(255,150,60,0.85)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(o.x + dx, o.y + dy, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   setYtHold(on: boolean) {
     this.ytHold = on;
     this.audio.setHeld(on);
@@ -157,24 +198,38 @@ export class PulsarEngine {
     this.mode = "play";
     this.audio.unlock();
     this.audio.startMusic();
+    const metaNow = useGameStore.getState().meta;
+    this.sim.perks = { ...metaNow.perks };
+    this.sim.perkReach = perkMul(metaNow.perks).reach;
     this.sim.reset({ starter: "pulse", attract: false, mobile: this.isMobile() });
+    this.sim.perks = { ...metaNow.perks };
+    this.sim.perkReach = perkMul(metaNow.perks).reach;
     this.sim.setupHero(0);
     this.sim.savePulse = 0;
     this.lastPulse = 0;
     const saved = fresh ? null : loadRun();
     if (saved) {
       this.sim.restore(saved);
+      this.sim.banner = stageDef(this.sim.stageN).name.ru;
+      this.sim.bannerT = 2.6;
       this.sim.checkpoint = saved;
       this.sim.savePulse = 1;
       this.lastPulse = 1;
     } else {
       this.sim.checkpoint = null;
       this.sim.stampRound();
+      this.sim.banner = stageDef(this.sim.stageN).name.ru;
+      this.sim.bannerT = 2.6;
     }
     this.taught = !!saved && (saved.stageN > 1 || saved.time > 2);
+    this.bankKills = this.sim.player.kills;
+    this.bankStage = this.sim.stageN;
+    this.bankBosses = this.sim.bossKills;
+    this.attemptKills = this.sim.player.kills;
     this.cam.x = this.sim.player.x;
     this.cam.y = this.sim.player.y;
     this.cam.trauma = 0;
+    this.camInit = false;
     const store = useGameStore.getState();
     const cards = this.sim.offers.get(0);
     store.setHint(false);
@@ -190,9 +245,40 @@ export class PulsarEngine {
     this.flushSave();
   }
 
+  /** Жетоны с последнего начисления: убийства, новые уровни, боссы. */
+  private bankKills = 0;
+  private bankStage = 1;
+  private bankBosses = 0;
+  /** Убийства на старте попытки: в общий счёт за всё время идёт только прирост. */
+  private attemptKills = 0;
+  private comboTier = -1;
+  private beatT = 0;
+
+  private bankTokens(cleared = false) {
+    if (this.mode !== "play" || this.sim.attract) return 0;
+    const kills = Math.max(0, this.sim.player.kills - this.bankKills);
+    const stages = Math.max(0, this.sim.stageN - this.bankStage);
+    const bosses = Math.max(0, this.sim.bossKills - this.bankBosses);
+    this.bankKills = this.sim.player.kills;
+    this.bankStage = this.sim.stageN;
+    this.bankBosses = this.sim.bossKills;
+    const gain = tokensFor(kills, stages, bosses, cleared);
+    if (gain <= 0) return 0;
+    const store = useGameStore.getState();
+    const meta = store.meta;
+    store.setMeta({ ...meta, tokens: meta.tokens + gain, tokensEarned: meta.tokensEarned + gain });
+    return gain;
+  }
+
   backToMenu() {
+    this.flushSave();
     this.mode = "attract";
+    this.audio.setBoss(false);
+    this.audio.intensity = 0;
+    this.sim.perks = {};
+    this.sim.perkReach = 1;
     this.sim.reset({ starter: "pulse", attract: true, mobile: this.isMobile() });
+    this.camInit = false;
     useGameStore.getState().setScreen("menu");
     useGameStore.getState().setRun(null);
     useGameStore.getState().setCards([]);
@@ -323,11 +409,13 @@ export class PulsarEngine {
         });
       } else if (ev.type === "gameover") {
         this.note({ bankKills: true, cleared: ev.stats.cleared });
+        const earned = this.bankTokens(ev.stats.cleared);
         const meta = useGameStore.getState().meta;
         const unlocked = unlocksFromRun(ev.stats.time, ev.stats.kills).filter((id) => !meta.unlocked.includes(id));
-        const newBest = ev.stats.score > meta.bestScore || ev.stats.time > meta.bestTime;
+        const newBest = ev.stats.score > 0 && ev.stats.score > meta.bestScore;
+        const metaNow = useGameStore.getState().meta;
         const next = {
-          ...meta,
+          ...metaNow,
           bestTime: Math.max(meta.bestTime, ev.stats.time),
           bestScore: Math.max(meta.bestScore, Math.floor(ev.stats.score)),
           bestKills: Math.max(meta.bestKills, ev.stats.kills),
@@ -336,7 +424,7 @@ export class PulsarEngine {
         };
         store.setMeta(next);
         if (next.bestScore > meta.bestScore) ytSendScore(next.bestScore);
-        store.setRun({ ...ev.stats, newBest, unlocked });
+        store.setRun({ ...ev.stats, newBest, unlocked, tokens: earned });
         if (ev.stats.cleared) {
           clearRun();
           this.sim.checkpoint = null;
@@ -347,9 +435,27 @@ export class PulsarEngine {
         this.audio.setBoss(false);
       }
     }
+    if (this.mode === "play") {
+      this.audio.setIntensity(this.sim.aliveN / 26 + this.sim.player.combo / 40);
+      const pl = this.sim.player;
+      const ratio = pl.maxHp > 0 ? pl.hp / pl.maxHp : 1;
+      this.beatT -= dt;
+      if (pl.alive && !pl.dying && ratio < 0.3 && this.beatT <= 0) {
+        this.audio.heartbeat(1 + (0.3 - ratio) * 2);
+        this.beatT = ratio < 0.15 ? 0.62 : 0.9;
+      }
+      const c = this.sim.player.combo;
+      let tier = -1;
+      for (let i = 0; i < COMBO_STEPS.length; i++) if (c >= COMBO_STEPS[i]!) tier = i;
+      if (tier > this.comboTier) this.audio.comboUp(tier);
+      this.comboTier = tier;
+    }
+    if (this.mode === "play" && this.sim.stageN > this.bankStage) {
+      const gain = this.bankTokens();
+      if (gain > 0) useGameStore.getState().pushReward(gain);
+    }
     const screenNow = useGameStore.getState().screen;
     this.audio.setBoss(this.mode === "play" && screenNow !== "gameover" && (this.sim.phase === "warn" || this.sim.phase === "boss"));
-    this.cam.trauma = 0;
     this.persist(dt);
     this.achAcc += dt;
     if (this.achAcc > 0.45 && this.mode === "play" && useGameStore.getState().screen === "playing") {
@@ -368,7 +474,7 @@ export class PulsarEngine {
     const store = useGameStore.getState();
     const folded = foldLife(
       store.meta,
-      { kills: this.sim.player.kills, stage: this.sim.stageN, level: this.sim.player.level, guns: this.sim.weapons.length },
+      { kills: Math.max(0, this.sim.player.kills - this.attemptKills), stage: this.sim.stageN, level: this.sim.player.level, guns: this.sim.weapons.length },
       extra,
     );
     if (!folded) return;
@@ -438,12 +544,13 @@ export class PulsarEngine {
       time: meta.time,
       kills: meta.kills,
       combo: meta.combo,
+      comboT: Math.max(0, meta.comboT),
       score: meta.score | 0,
-      weapons: [],
+      weapons: this.sim.loadout(),
       bossName: liveText(this.sim.bossName, lang),
       wave: this.sim.wave,
       stage: this.sim.stageN,
-      stageName: this.sim.storyLine(),
+      stageName: stageDef(this.sim.stageN).name[lang],
       rule: "",
       bossNo: this.sim.bossNo,
       banner: this.sim.bannerT > 0 ? liveText(this.sim.banner, lang) : null,
@@ -463,18 +570,63 @@ export class PulsarEngine {
     });
   }
 
-  private followCam(_dt: number, _reduced: boolean) {
+  // Плавная камера: догоняет героя с упреждением по направлению бега, трясётся от взрывов и попаданий.
+  private camInit = false;
+  private lookX = 0;
+  private lookY = 0;
+  private shakeT = 0;
+  shakeX = 0;
+  shakeY = 0;
+
+  private followCam(dt: number, reduced: boolean) {
     const p = this.focus();
     const short = Math.min(this.canvas.width, this.canvas.height) / this.dpr;
-    const span = this.sim.tunnel ? 400 : this.sim.ship ? 420 : CAM_SPAN;
-    this.cam.zoom = Math.max(1, short) / span;
-    // Камера чуть ниже героя: палец на стике снизу не закрывает его.
+    const phone = this.canvas.height > this.canvas.width * 1.3;
+    const span = (this.sim.tunnel ? 400 : this.sim.ship ? 420 : CAM_SPAN) * (phone && this.mode === "play" ? 0.86 : 1);
+    const wantZoom = Math.max(1, short) / span;
+    // Лёгкий «удар» зоомом при взрывах и убийстве босса.
+    const punch = reduced ? 0 : Math.min(0.06, this.sim.punch * 0.05);
+    this.cam.zoom = wantZoom * (1 + punch);
     const viewH = this.canvas.height / this.dpr / Math.max(0.05, this.cam.zoom);
-    this.cam.x = p.x;
-    this.cam.y = p.y + viewH * 0.12;
-    this.cam.trauma = 0;
-    void _dt;
-    void _reduced;
+    const vx = "vx" in p ? p.vx : 0;
+    const vy = "vy" in p ? p.vy : 0;
+    const lead = this.mode === "play" && !reduced ? 0.22 : 0;
+    const tlx = Math.max(-90, Math.min(90, vx * lead));
+    const tly = Math.max(-70, Math.min(70, vy * lead));
+    const k = 1 - Math.exp(-dt * 3.2);
+    this.lookX += (tlx - this.lookX) * k;
+    this.lookY += (tly - this.lookY) * k;
+    const tx = p.x + this.lookX;
+    const ty = p.y + viewH * (this.isMobile() ? 0.1 : 0.03) + this.lookY;
+    const far = Math.hypot(tx - this.cam.x, ty - this.cam.y);
+    if (!this.camInit || far > 420 || this.sim.heli || this.sim.arrival) {
+      this.cam.x = tx;
+      this.cam.y = ty;
+      this.camInit = true;
+    } else {
+      const f = 1 - Math.exp(-dt * 9);
+      this.cam.x += (tx - this.cam.x) * f;
+      this.cam.y += (ty - this.cam.y) * f;
+    }
+    // Тряска: шум из нескольких синусов, сила — из настроек.
+    const setting = useGameStore.getState().meta.settings.shake ?? 0.7;
+    const amt = reduced || this.mode !== "play" ? 0 : Math.min(5, this.sim.shake) * setting;
+    this.shakeT += dt;
+    const s = this.shakeT;
+    const mag = Math.pow(amt / 5, 1.5) * 9;
+    this.shakeX = (Math.sin(s * 71.3) * 0.6 + Math.sin(s * 113.7 + 1.3) * 0.4) * mag;
+    this.shakeY = (Math.sin(s * 83.1 + 2.1) * 0.6 + Math.sin(s * 127.9 + 0.7) * 0.4) * mag;
+    this.cam.trauma = amt;
+    this.cam.x += this.shakeX;
+    this.cam.y += this.shakeY;
+  }
+
+  /** Снимает тряску после кадра, чтобы она не накапливалась в позиции камеры. */
+  private settleCam() {
+    this.cam.x -= this.shakeX;
+    this.cam.y -= this.shakeY;
+    this.shakeX = 0;
+    this.shakeY = 0;
   }
 
   private tuneQuality(rawDt: number) {
@@ -527,6 +679,7 @@ export class PulsarEngine {
   }
 
   private wireProbe() {
+    if (import.meta.env.DEV) (window as unknown as { __engine?: PulsarEngine }).__engine = this;
     window.__controlsTest = {
       getYaw: () => this.sim.player.facing,
       getSpeed: () => Math.hypot(this.sim.player.vx, this.sim.player.vy),

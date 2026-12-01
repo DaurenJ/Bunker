@@ -45,6 +45,8 @@ export class Input {
   stickOrigin = { x: 0, y: 0 };
   stickNow = { x: 0, y: 0 };
   canvas: HTMLCanvasElement | null = null;
+  /** Чем ведут стик: палец или мышь (для отрисовки). */
+  stickKind = "touch";
 
   attach(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -176,6 +178,7 @@ export class Input {
     if (now - this.lastTap < 280) this.dodgeQueued = true;
     this.lastTap = now;
     this.stickPointer = e.pointerId;
+    this.stickKind = e.pointerType || "touch";
     this.stickOrigin = { x, y };
     this.stickNow = { x, y };
     this.touching = true;
@@ -200,9 +203,18 @@ export class Input {
   };
 
   private updateStick() {
+    const max = 56;
+    // Палец ушёл дальше края стика — центр подтягивается следом (плавающий стик).
+    const fx = this.stickNow.x - this.stickOrigin.x;
+    const fy = this.stickNow.y - this.stickOrigin.y;
+    const fd = Math.hypot(fx, fy);
+    if (fd > max * 1.25) {
+      const k = (fd - max * 1.25) / fd;
+      this.stickOrigin.x += fx * k;
+      this.stickOrigin.y += fy * k;
+    }
     const dx = this.stickNow.x - this.stickOrigin.x;
     const dy = this.stickNow.y - this.stickOrigin.y;
-    const max = 56;
     const v = radialDeadzone(dx / max, dy / max, 0.12);
     const m = Math.hypot(v.x, v.y);
     if (m > 1) {

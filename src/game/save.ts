@@ -2,6 +2,7 @@ import type { DraftCard, Meta, Settings, WeaponId } from "./types";
 import type { Biome, StagePhase } from "./stages";
 import { cleanAchievements, cleanLife, EMPTY_LIFE } from "./achievements";
 import { ytCloud, ytLanguage } from "./yt";
+import { cleanPerks } from "./perks";
 
 const KEY = "pulsar-save-v1";
 const RUN_KEY = "zachistka-run-v1";
@@ -27,6 +28,10 @@ export const DEFAULT_META: Meta = {
   settings: { ...DEFAULT_SETTINGS },
   life: { ...EMPTY_LIFE },
   achievements: [],
+  tokens: 0,
+  tokensEarned: 0,
+  perks: {},
+  tutorial: false,
 };
 
 function migrate(raw: Partial<Meta>): Meta {
@@ -42,6 +47,10 @@ function migrate(raw: Partial<Meta>): Meta {
     settings,
     life: cleanLife(raw.life),
     achievements: cleanAchievements(raw.achievements),
+    tokens: Math.max(0, Math.floor(Number(raw.tokens) || 0)),
+    tokensEarned: Math.max(0, Math.floor(Number(raw.tokensEarned) || 0)),
+    perks: cleanPerks(raw.perks),
+    tutorial: !!raw.tutorial || (raw.bestTime ?? 0) > 30,
   };
 }
 
@@ -101,6 +110,8 @@ export type RunSave = {
   nextHeart: number;
   gems: { x: number; y: number; val: number; bag: boolean; heart: boolean }[];
   offer?: DraftCard[];
+  /** Перки, уже учтённые в характеристиках сохранения. */
+  perks?: Record<string, number>;
   turret?: { alive: boolean; x: number; y: number; ang: number; hp: number; maxHp: number; level: number } | null;
 };
 
@@ -168,7 +179,7 @@ function parseRun(data: Partial<RunSave> | null | undefined): RunSave | null {
       : [];
     return {
       v: 1,
-      stageN: Math.min(10, Math.max(1, num(data.stageN, 1) | 0)),
+      stageN: Math.min(12, Math.max(1, num(data.stageN, 1) | 0)),
       wave: Math.max(1, num(data.wave, 1) | 0),
       stageT: Math.max(0, num(data.stageT, 0)),
       phase,
@@ -225,6 +236,7 @@ function parseRun(data: Partial<RunSave> | null | undefined): RunSave | null {
       nextHeart: Math.max(4, num(data.nextHeart, 18)),
       gems,
       offer: cleanOffer(data.offer),
+      perks: cleanPerks(data.perks),
       turret:
         data.turret && typeof data.turret === "object"
           ? {

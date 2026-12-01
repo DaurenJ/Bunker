@@ -352,12 +352,21 @@ export function drawParticles(ctx: CanvasRenderingContext2D, sim: Sim) {
 
 
 export function drawFloaters(ctx: CanvasRenderingContext2D, sim: Sim) {
-  ctx.font = "700 13px Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
   for (const f of sim.floaters) {
     if (!f.alive || !nearView(sim, f.x, f.y)) continue;
-    ctx.globalAlpha = Math.min(1, f.life * 2);
+    // Цифра выпрыгивает: в первые 0.12 с увеличена, потом тает.
+    const age = 0.6 - f.life;
+    const crit = f.r === 255 && f.g === 214;
+    const pop = age < 0.12 ? 1 + (1 - age / 0.12) * (crit ? 0.9 : 0.5) : 1;
+    const size = (crit ? 19 : 14) * pop;
+    ctx.font = `400 ${size.toFixed(1)}px "Russo One", Roboto, sans-serif`;
+    ctx.globalAlpha = Math.min(1, f.life * 3);
+    ctx.lineWidth = crit ? 4 : 3;
+    ctx.strokeStyle = "rgba(20,10,6,0.85)";
+    ctx.strokeText(f.text, f.x, f.y);
     ctx.fillStyle = `rgb(${f.r},${f.g},${f.b})`;
     ctx.fillText(f.text, f.x, f.y);
   }

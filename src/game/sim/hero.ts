@@ -1,4 +1,5 @@
 import { HERO, SKILL_CD } from "../upgrades";
+import { perkMul } from "../perks";
 import { inCinemaZone, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
@@ -81,11 +82,12 @@ export const heroMethods = {
   setupHero(this: Sim, slot: number): void {
     const arm = () => {
       const body = this.player;
-      body.maxHp = HERO.hp;
-      body.hp = HERO.hp;
-      body.speedMul = HERO.speed;
-      body.damageMul = 1;
-      body.cooldownMul = HERO.cd;
+      const pm = perkMul(this.perks);
+      body.maxHp = Math.round(HERO.hp * pm.hp);
+      body.hp = body.maxHp;
+      body.speedMul = HERO.speed * pm.speed;
+      body.damageMul = pm.dmg;
+      body.cooldownMul = HERO.cd * pm.cd;
       body.regen = 0;
       body.extra = 0;
       body.thorns = 0;
@@ -122,7 +124,7 @@ export const heroMethods = {
 
 
   skillMax(this: Sim, _slot: number): number {
-    return SKILL_CD;
+    return SKILL_CD * perkMul(this.perks).skill;
   },
 
 
@@ -130,7 +132,7 @@ export const heroMethods = {
     if ((this.skillCd[slot] ?? 0) > 0 || this.attract) return;
     const body = slot === 0 ? (this.slot0in ? this.player : null) : this.allies.find((a) => a.slot === slot && a.connected);
     if (!body || !body.alive || body.dying || body.away) return;
-    this.skillCd[slot] = SKILL_CD;
+    this.skillCd[slot] = this.skillMax(slot);
     this.skillLeft[slot] = 0;
     this.asActor(slot, () => {
       this.fireBuck(events);

@@ -1,3 +1,4 @@
+import { perkMul } from "../perks";
 import type { RunStats } from "../types";
 import type { RunSave } from "../save";
 import { waveBudget } from "../upgrades";
@@ -30,6 +31,7 @@ export const persistenceMethods = {
     return {
       v: 1,
       stageN: this.stageN,
+      perks: { ...this.perks },
       wave: this.wave,
       stageT: this.stageT,
       phase: this.phase,
@@ -98,9 +100,17 @@ export const persistenceMethods = {
     p.iframes = 1.1;
     p.facing = data.facing;
     p.magnet = data.magnet;
-    p.damageMul = data.damageMul;
-    p.cooldownMul = data.cooldownMul;
-    p.speedMul = data.speedMul;
+    // Перки, купленные после сохранения, применяем поверх сохранённых характеристик.
+    const was = perkMul(data.perks ?? {});
+    const now = perkMul(this.perks);
+    p.damageMul = data.damageMul * (now.dmg / was.dmg);
+    p.cooldownMul = data.cooldownMul * (now.cd / Math.max(0.1, was.cd));
+    p.speedMul = data.speedMul * (now.speed / was.speed);
+    if (now.hp !== was.hp) {
+      const k = now.hp / was.hp;
+      p.maxHp = Math.round(data.maxHp * k);
+      p.hp = Math.min(p.maxHp, data.hp * k);
+    }
     p.extra = data.extra;
     p.regen = data.regen;
     p.thorns = data.thorns;

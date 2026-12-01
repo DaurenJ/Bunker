@@ -221,7 +221,7 @@ export const lootMethods = {
       const p = this.coop ? this.nearestBody(g.x, g.y) : this.player.away ? null : this.player;
       if (!p) continue;
       const ranks = "passives" in p ? (p.passives.magnet ?? 0) : (this.passives.magnet ?? 0);
-      const reach = this.tunnel ? 780 : 74 + Math.max(0, p.level - 1) * 7 + ranks * 42;
+      const reach = this.tunnel ? 780 : (108 + Math.max(0, p.level - 1) * 6 + ranks * 42) * this.perkReach;
       const dx = p.x - g.x;
       const dy = p.y - g.y;
       const d = Math.hypot(dx, dy) || 1;

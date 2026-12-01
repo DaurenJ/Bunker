@@ -17,18 +17,18 @@ export type StageDef = {
 export const STAGE_COUNT = 12;
 
 export const STAGE_LOOP: StageDef[] = [
-  { biome: "day", name: { ru: "Улица", en: "Street" }, wave: 16, boss: "titan", bossTitle: { ru: "Улица", en: "Street" }, rule: "slow" },
-  { biome: "day", name: { ru: "Улица", en: "Street" }, wave: 22, boss: "hydra", bossTitle: { ru: "Погоня", en: "Chase" }, rule: "fast" },
-  { biome: "day", name: { ru: "Туннель", en: "Tunnel" }, wave: 18, boss: "elite", bossTitle: { ru: "Заслон", en: "Block" }, rule: "spit" },
-  { biome: "day", name: { ru: "Поле", en: "Field" }, wave: 18, boss: "titan", bossTitle: { ru: "Поле", en: "Field" }, rule: "slow" },
-  { biome: "day", name: { ru: "Бункер", en: "Bunker" }, wave: 28, boss: "core", bossTitle: { ru: "Бункер", en: "Bunker" }, rule: "hop" },
-  { biome: "day", name: { ru: "Бункер", en: "Bunker" }, wave: 44, boss: "howler", bossTitle: { ru: "Рёв", en: "Howl" }, rule: "fat" },
-  { biome: "day", name: { ru: "Медленные", en: "Slow" }, wave: 36, boss: "blob", bossTitle: { ru: "Сгусток", en: "The Mass" }, rule: "slow" },
-  { biome: "dusk", name: { ru: "Бегуны", en: "Runners" }, wave: 40, boss: "hydra", bossTitle: { ru: "Рывок", en: "Rush" }, rule: "fast" },
-  { biome: "dusk", name: { ru: "Плевальщики", en: "Spitters" }, wave: 36, boss: "core", bossTitle: { ru: "Рой", en: "Swarm" }, rule: "spit" },
-  { biome: "night", name: { ru: "Толстые", en: "Brutes" }, wave: 32, boss: "howler", bossTitle: { ru: "Тень", en: "Shade" }, rule: "fat" },
-  { biome: "night", name: { ru: "Все сразу", en: "All of them" }, wave: 44, boss: "elite", bossTitle: { ru: "Вылет", en: "Takeoff" }, rule: "mix" },
-  { biome: "day", name: { ru: "Корабль", en: "Ship" }, wave: 36, boss: "titan", bossTitle: { ru: "Палуба", en: "Deck" }, rule: "mix" },
+  { biome: "day", name: { ru: "Окраина", en: "Outskirts" }, wave: 16, boss: "titan", bossTitle: { ru: "Громила", en: "The Hulk" }, rule: "slow" },
+  { biome: "day", name: { ru: "Проспект", en: "The Avenue" }, wave: 22, boss: "hydra", bossTitle: { ru: "Трёхглавый", en: "Three-Head" }, rule: "fast" },
+  { biome: "day", name: { ru: "Туннель", en: "The Tunnel" }, wave: 18, boss: "elite", bossTitle: { ru: "Заслон", en: "The Barricade" }, rule: "spit" },
+  { biome: "day", name: { ru: "Поле", en: "The Field" }, wave: 18, boss: "titan", bossTitle: { ru: "Пахарь", en: "The Plowman" }, rule: "slow" },
+  { biome: "day", name: { ru: "Врата бункера", en: "Bunker Gate" }, wave: 28, boss: "core", bossTitle: { ru: "Реактор", en: "The Reactor" }, rule: "hop" },
+  { biome: "day", name: { ru: "Глубины бункера", en: "Bunker Depths" }, wave: 44, boss: "howler", bossTitle: { ru: "Ревун", en: "The Howler" }, rule: "fat" },
+  { biome: "day", name: { ru: "Трясина", en: "The Mire" }, wave: 36, boss: "blob", bossTitle: { ru: "Сгусток", en: "The Mass" }, rule: "slow" },
+  { biome: "dusk", name: { ru: "Сумеречный рывок", en: "Dusk Rush" }, wave: 40, boss: "hydra", bossTitle: { ru: "Рывок", en: "The Rush" }, rule: "fast" },
+  { biome: "dusk", name: { ru: "Кислотный дождь", en: "Acid Rain" }, wave: 36, boss: "core", bossTitle: { ru: "Матка роя", en: "Swarm Mother" }, rule: "spit" },
+  { biome: "night", name: { ru: "Ночь гигантов", en: "Night of Giants" }, wave: 32, boss: "howler", bossTitle: { ru: "Тень", en: "The Shade" }, rule: "fat" },
+  { biome: "night", name: { ru: "Последний рубеж", en: "Last Stand" }, wave: 44, boss: "elite", bossTitle: { ru: "Вожак", en: "The Alpha" }, rule: "mix" },
+  { biome: "day", name: { ru: "Палуба", en: "The Deck" }, wave: 36, boss: "titan", bossTitle: { ru: "Капитан", en: "The Captain" }, rule: "mix" },
 ];
 
 export function stageDef(n: number): StageDef {

@@ -169,7 +169,7 @@ export const directorMethods = {
     const scaleN = this.fightN();
     const band = ((scaleN - 1) % 5) + 1;
     const early = scaleN === 1 && this.stageT < 4;
-    const opening = this.street && this.stageN <= 1 && this.stageT < 5;
+    const opening = this.street && this.stageN <= 1 && this.stageT < 2.5;
     const bunker = this.indoors && !this.street && !this.tunnel;
     const packed = this.street ? this.stageN >= 2 : this.stageN >= 6;
     const rate = this.tunnel ? 0.42 : bunker ? (this.stageN >= 6 ? 0.32 : 0.4) : this.indoors ? (packed ? 0.7 : 0.95) : early ? 0.32 : band === 1 ? 0.46 : band === 2 ? 0.5 : band === 3 ? 0.42 : band === 4 ? 0.36 : 0.32;
@@ -196,8 +196,8 @@ export const directorMethods = {
   },
 
 
-  waveTitle(_n: number): string {
-    return "";
+  waveTitle(n: number): string {
+    return stageDef(n).name.ru;
   },
 
 

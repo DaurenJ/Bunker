@@ -78,6 +78,12 @@ export class AudioSys {
     this.boss = on;
   }
 
+  /** Накал боя 0..1: от него зависят ударные в музыке. */
+  intensity = 0;
+  setIntensity(v: number) {
+    this.intensity += (Math.max(0, Math.min(1, v)) - this.intensity) * 0.08;
+  }
+
   startMusic() {
     this.unlock();
     if (!this.ctx || this.musicTimer != null) return;
@@ -97,6 +103,13 @@ export class AudioSys {
         if (this.step % 16 === 12) this.blip(t, 392, 0.04, this.music);
       }
       if (!this.boss) this.harmony(t, beat);
+      // Ударные: появляются с накалом боя и всегда — на боссе.
+      const heat = this.boss ? 1 : this.intensity;
+      if (heat > 0.3) this.hat(t, this.step % 2 === 1 ? 0.5 : 0.28, beat);
+      if (heat > 0.3 && this.step % 2 === 1) this.hat(t + beat / 2, 0.22, beat);
+      if (heat > 0.55 && this.step % 4 === 0) this.kick(t, 0.9);
+      if (heat > 0.8 && this.step % 8 === 6) this.kick(t, 0.6);
+      if (heat > 0.55 && this.step % 4 === 2) this.snare(t);
       }
       this.step += 1;
       this.musicTimer = window.setTimeout(tick, beat * 1000);
@@ -772,6 +785,42 @@ export class AudioSys {
 
   select() {
     this.blip(this.now(), 520, 0.05, this.sfx, 0.05);
+    this.blip(this.now() + 0.05, 780, 0.08, this.sfx, 0.05);
+  }
+
+  /** Удар сердца при низком здоровье: два глухих толчка. */
+  heartbeat(strength = 1) {
+    if (!this.ctx) return;
+    this.thump(52, 0.1 * strength);
+    const ctx = this.ctx;
+    window.setTimeout(() => {
+      if (this.ctx === ctx) this.thump(46, 0.07 * strength);
+    }, 160);
+  }
+
+  /** Щелчок кнопки меню. */
+  uiClick() {
+    this.unlock();
+    this.blip(this.now(), 660, 0.035, this.sfx, 0.035);
+  }
+
+  /** Покупка улучшения: звонкий аккорд. */
+  uiBuy() {
+    this.unlock();
+    const t = this.now();
+    this.blip(t, 587, 0.09, this.sfx, 0.06);
+    this.blip(t + 0.06, 880, 0.1, this.sfx, 0.06);
+    this.blip(t + 0.12, 1175, 0.18, this.sfx, 0.07);
+    this.noiseBurst(0.05, 0.03, 4200, 2000, 1.2);
+  }
+
+  /** Новая ступень серии убийств: восходящий звон, выше с каждой ступенью. */
+  comboUp(tier: number) {
+    const t = this.now();
+    const base = 440 * Math.pow(2, Math.min(6, tier) / 6);
+    this.blip(t, base, 0.07, this.sfx, 0.05);
+    this.blip(t + 0.05, base * 1.25, 0.07, this.sfx, 0.05);
+    this.blip(t + 0.1, base * 1.5, 0.14, this.sfx, 0.06);
   }
 
   private now() {
@@ -919,6 +968,70 @@ export class AudioSys {
     g.connect(bus);
     o.start(t);
     o.stop(t + dur + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
+  private hat(t: number, gain: number, _beat: number) {
+    if (!this.ctx || !this.music) return;
+    if (!this.noiseBuf) this.noiseSrc();
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = "highpass";
+    f.frequency.value = 7000;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.05 * gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.music);
+    src.start(t, Math.random() * 0.5, 0.06);
+    src.onended = () => {
+      src.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+  }
+
+  private snare(t: number) {
+    if (!this.ctx || !this.music) return;
+    if (!this.noiseBuf) this.noiseSrc();
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = 1800;
+    f.Q.value = 0.8;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.music);
+    src.start(t, Math.random() * 0.5, 0.16);
+    src.onended = () => {
+      src.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+  }
+
+  private kick(t: number, gain: number) {
+    if (!this.ctx || !this.music) return;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(120, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.32 * gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    o.connect(g);
+    g.connect(this.music);
+    o.start(t);
+    o.stop(t + 0.26);
     o.onended = () => {
       o.disconnect();
       g.disconnect();
