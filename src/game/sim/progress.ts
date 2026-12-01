@@ -339,7 +339,7 @@ export const progressMethods = {
   applyCard(this: Sim, card: DraftCard, slot = 0): void {
     if (!this.coop) this.frozen = false;
     this.offers.delete(slot);
-    const use = () => {
+    const applyNow = () => {
       if (card.kind === "weapon" && card.weaponId) this.addWeapon(card.weaponId);
       if (card.kind === "passive" && card.passiveId) {
         if (card.passiveId.startsWith("c-")) this.bumpUpgrade(card.passiveId);
@@ -352,10 +352,10 @@ export const progressMethods = {
     };
     if (slot > 0) {
       const ally = this.allies.find((a) => a.slot === slot);
-      if (ally) this.withAlly(ally, use);
+      if (ally) this.withAlly(ally, applyNow);
       return;
     }
-    use();
+    applyNow();
     if (this.fieldCard) this.leaveBunker();
   },
 };

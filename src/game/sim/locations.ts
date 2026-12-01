@@ -307,8 +307,6 @@ export const locationsMethods = {
     }
     const near = Math.hypot(this.player.x, this.player.y - (BUNKER_B - 90)) < 110 && Math.abs(this.player.x) < 160;
     if (!near) return;
-    if (this.fixT <= 0) {
-    }
     this.fixT += dt;
     if (this.fixT < 1.8) return;
     this.bunkerWait = false;
@@ -598,8 +596,8 @@ export const locationsMethods = {
       const tx = car.x + nx * side * 36;
       const ty = car.y + ny * side * 36;
       const d = Math.hypot(tx - p.x, ty - p.y);
-      let ux = d > 1 ? (tx - p.x) / d : 0;
-      let uy = d > 1 ? (ty - p.y) / d : 0;
+      const ux = d > 1 ? (tx - p.x) / d : 0;
+      const uy = d > 1 ? (ty - p.y) / d : 0;
       let ax = 0;
       let ay = 0;
       for (const s of citySolids(city)) {

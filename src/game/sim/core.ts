@@ -48,8 +48,12 @@ import type { RemainsApi } from "./remains";
 import type { CorpsesApi } from "./corpses";
 
 // Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
+// Слияние класса и интерфейса с одним именем — сознательное: так TypeScript знает о методах,
+// которые подключаются к Sim.prototype из соседних файлов (см. Object.assign в конце файла).
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi {}
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sim {
 
   rng = mulberry32(1);
