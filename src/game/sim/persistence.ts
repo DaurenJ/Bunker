@@ -1,0 +1,249 @@
+import type { RunStats } from "../types";
+import type { RunSave } from "../save";
+import { waveBudget } from "../upgrades";
+import { STAGE_COUNT } from "../stages";
+import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, clipSize } from "./shared";
+import type { Sim } from "./core";
+
+// Сохранение и восстановление забега, статистика
+export const persistenceMethods = {
+
+  stampRound(this: Sim): void {
+    this.markSave();
+  },
+
+
+  markSave(this: Sim): void {
+    if (this.attract || this.coop) return;
+    this.checkpoint = this.capture();
+    this.savePulse += 1;
+  },
+
+
+  capture(this: Sim): RunSave {
+    const p = this.player;
+    const gems: RunSave["gems"] = [];
+    for (const g of this.gems) {
+      if (!g.alive || gems.length >= 80) continue;
+      gems.push({ x: g.x, y: g.y, val: g.val, bag: g.bag, heart: g.heart });
+    }
+    return {
+      v: 1,
+      stageN: this.stageN,
+      wave: this.wave,
+      stageT: this.stageT,
+      phase: this.phase,
+      bossNo: this.bossNo,
+      biome: this.biome,
+      light: this.light,
+      ground: this.ground,
+      groundFrom: this.groundFrom,
+      groundMix: this.groundMix,
+      nightLatch: this.nightLatch,
+      score: p.score,
+      xp: p.xp,
+      level: p.level,
+      hp: p.hp,
+      maxHp: p.maxHp,
+      kills: p.kills,
+      time: p.time,
+      x: p.x,
+      y: p.y,
+      facing: p.facing,
+      damageMul: p.damageMul,
+      cooldownMul: p.cooldownMul,
+      speedMul: p.speedMul,
+      extra: p.extra,
+      regen: p.regen,
+      thorns: p.thorns,
+      magnet: p.magnet,
+      dmgDealt: p.dmgDealt,
+      dmgTaken: p.dmgTaken,
+      weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, cd: w.cd, ammo: w.ammo, mag: w.mag })),
+      clips: { mg: this.clipRank.mg, gl: this.clipRank.gl },
+      passives: { ...this.passives },
+      orbit: { ...this.orbit },
+      nextElite: this.nextElite,
+      nextApe: this.nextApe,
+      nextEvent: this.nextEvent,
+      nextGl: this.nextGl,
+      nextHeart: this.nextHeart,
+      gems,
+      offer: (() => {
+        const pending = this.offers.get(0);
+        return pending?.length ? pending.map((c) => ({ ...c })) : undefined;
+      })(),
+      turret: (() => {
+        const live = this.turrets.find((t) => t.alive);
+        if (live) return { alive: true, x: live.x, y: live.y, ang: live.ang, hp: live.hp, maxHp: live.maxHp, level: live.level };
+        if (this.weapons.some((w) => w.id === "turret")) return { alive: false, x: 0, y: 0, ang: 0, hp: 0, maxHp: 1, level: 1 };
+        return null;
+      })(),
+    };
+  },
+
+
+  restore(this: Sim, data: RunSave): void {
+    for (const e of this.enemies) e.alive = false;
+    for (const b of this.bullets) b.alive = false;
+    for (const g of this.gems) g.alive = false;
+    const p = this.player;
+    const spot = clampDisk(data.x, data.y, PLAYER_R + 8);
+    p.x = spot.x;
+    p.y = spot.y;
+    p.vx = 0;
+    p.vy = 0;
+    p.hp = Math.min(data.hp, data.maxHp);
+    p.maxHp = data.maxHp;
+    p.iframes = 1.1;
+    p.facing = data.facing;
+    p.magnet = data.magnet;
+    p.damageMul = data.damageMul;
+    p.cooldownMul = data.cooldownMul;
+    p.speedMul = data.speedMul;
+    p.extra = data.extra;
+    p.regen = data.regen;
+    p.thorns = data.thorns;
+    p.xp = data.xp;
+    p.level = data.level;
+    p.kills = data.kills;
+    p.score = data.score;
+    p.time = data.time;
+    p.alive = true;
+    p.dmgDealt = data.dmgDealt;
+    p.dmgTaken = data.dmgTaken;
+    p.dying = false;
+    p.deadT = 0;
+    this.weapons = data.weapons.map((w) => ({ ...w }));
+    this.clipRank = {
+      mg: Math.max(0, Math.min(5, data.clips?.mg ?? 0)),
+      gl: Math.max(0, Math.min(5, data.clips?.gl ?? 0)),
+    };
+    for (const w of this.weapons) {
+      if (w.id !== "mg" && w.id !== "gl") continue;
+      this.clipRank[w.id] = Math.max(this.clipRank[w.id], Math.min(5, w.level));
+      const mag = clipSize(w.id, w.level);
+      if (w.mag < mag) {
+        w.ammo += mag - Math.max(0, w.mag);
+        w.mag = mag;
+      }
+    }
+    this.passives = { ...data.passives };
+    delete this.passives.back;
+    delete this.passives.multi;
+    delete this.passives.thorns;
+    this.player.thorns = 0;
+    this.orbit = { ...data.orbit };
+    this.bayonetAng = [];
+    this.bayonetReach = this.orbit.radius;
+    this.stageN = Math.min(STAGE_COUNT, Math.max(1, data.stageN));
+    this.wave = this.stageN;
+    this.waveBudget = waveBudget(this.stageN);
+    this.waveSpawned = 0;
+    this.stageT = 0;
+    this.phase = "wave";
+    this.bossNo = data.bossNo;
+    this.bossAlive = false;
+    this.bossName = null;
+    this.bossRetry = 0;
+    this.biome = data.biome;
+    this.light = data.light;
+    this.ground = data.ground;
+    this.groundFrom = data.groundFrom;
+    this.groundMix = data.groundMix;
+    this.nightLatch = data.nightLatch;
+    this.nextElite = data.nextElite;
+    this.nextApe = data.nextApe;
+    this.nextEvent = data.nextEvent;
+    this.nextGl = data.nextGl;
+    this.nextHeart = data.nextHeart;
+    this.cleared = false;
+    this.frozen = false;
+    this.heli = null;
+    this.spawnAcc = 0.4;
+    this.offers.clear();
+    this.pendingCards = [];
+    if (data.offer?.length) {
+      const cards = data.offer.map((c) => ({ ...c }));
+      this.offers.set(0, cards);
+      this.pendingCards = cards;
+    }
+    this.banner = this.waveTitle(this.stageN);
+    this.bannerT = 2.8;
+    this.startObjective();
+    if (this.stageN <= 2) this.enterStreet(this.stageN <= 1);
+    else if (this.stageN === 3) this.enterTunnel();
+    else if (this.stageN === 4) this.enterFieldDrive();
+    else if (this.stageN <= 6) this.enterBunker(this.stageN === 5);
+    else if (this.stageN >= STAGE_COUNT) this.enterShip();
+    else this.showOutdoor();
+    for (const g of data.gems) {
+      const slot = this.gems.find((s) => !s.alive);
+      if (!slot) break;
+      slot.alive = true;
+      slot.x = g.x;
+      slot.y = g.y;
+      slot.vx = 0;
+      slot.vy = 0;
+      slot.val = g.val;
+      slot.mag = false;
+      slot.bag = g.bag;
+      slot.heart = g.heart;
+      slot.age = 0.4;
+    }
+    const owned = data.weapons.find((w) => w.id === "turret");
+    if (data.turret?.alive) {
+      const t = this.turrets[0];
+      if (t) {
+        const stats = this.turretStats(data.turret.level);
+        t.alive = true;
+        t.x = data.turret.x;
+        t.y = data.turret.y;
+        t.ang = data.turret.ang;
+        t.level = data.turret.level;
+        t.hp = Math.min(data.turret.hp, data.turret.maxHp);
+        t.maxHp = data.turret.maxHp;
+        t.r = stats.r;
+        t.dmg = stats.dmg;
+        t.cd = 0.4;
+        t.ttl = 9999;
+        t.hurt = 0;
+        t.iframe = 0.6;
+        t.park = 0;
+        t.hop = 0;
+        // Старые сохранения: турель всегда стоит на бункере.
+        t.x = BUNKER_X;
+        t.y = BUNKER_Y + BUNKER_MOUNT_Y;
+        t.rise = 1;
+        t.kick = 0;
+        t.calm = 0;
+      }
+    } else if (owned && data.turret === undefined) {
+      this.placeTurret(owned.level);
+    } else if (owned) {
+      this.turretRespawn = 6;
+    }
+  },
+
+
+  stats(this: Sim): RunStats {
+    const p = this.player;
+    return {
+      time: p.time,
+      kills: p.kills,
+      score: p.score | 0,
+      level: p.level,
+      damage: p.dmgDealt | 0,
+      taken: p.dmgTaken | 0,
+      weapons: this.loadout(),
+      newBest: false,
+      unlocked: [],
+      cleared: this.cleared,
+      wave: this.stageN,
+      bosses: this.bossKills,
+      combo: this.maxCombo,
+    };
+  },
+};
+
+export type PersistenceApi = typeof persistenceMethods;

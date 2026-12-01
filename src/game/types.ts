@@ -1,0 +1,139 @@
+export type WeaponId =
+  | "pulse"
+  | "mg"
+  | "bazooka"
+  | "orbit"
+  | "nova"
+  | "lance"
+  | "well"
+  | "arc"
+  | "gl"
+  | "turret";
+
+export type EnemyKind =
+  | "wisp"
+  | "dart"
+  | "brute"
+  | "splitter"
+  | "spitter"
+  | "swarm"
+  | "elite"
+  | "crawler"
+  | "bomber"
+  | "howler"
+  | "titan"
+  | "hydra"
+  | "core"
+  | "ape"
+  | "block"
+  | "blob";
+
+export type Screen =
+  | "menu"
+  | "playing"
+  | "levelup"
+  | "paused"
+  | "gameover"
+  | "settings"
+  | "howto";
+
+export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
+
+export type HudSnapshot = {
+  hp: number;
+  maxHp: number;
+  xp: number;
+  xpNext: number;
+  level: number;
+  time: number;
+  kills: number;
+  combo: number;
+  score: number;
+  weapons: WeaponLoadout[];
+  bossName: string | null;
+  wave: number;
+  stage: number;
+  stageName: string;
+  rule: string;
+  bossNo: number;
+  banner: string | null;
+  phase: "wave" | "warn" | "boss" | "clear";
+  rest: number;
+  wavesTotal: number;
+  skillCd: number;
+  skillMax: number;
+  skillLeft: number;
+  ghost: boolean;
+  bossHp: number;
+  bossMax: number;
+  left: number;
+  pending: boolean;
+  goal: string;
+  nudge: boolean;
+};
+
+export type RunStats = {
+  time: number;
+  kills: number;
+  score: number;
+  level: number;
+  damage: number;
+  taken: number;
+  weapons: WeaponLoadout[];
+  newBest: boolean;
+  unlocked: WeaponId[];
+  cleared: boolean;
+  wave: number;
+  bosses: number;
+  combo: number;
+};
+
+export type DraftCard = {
+  key: string;
+  kind: "weapon" | "passive";
+  weaponId?: WeaponId;
+  passiveId?: string;
+  level?: number;
+  rarity: "common" | "rare" | "epic";
+};
+
+export type Settings = {
+  master: number;
+  music: number;
+  sfx: number;
+  shake: number;
+  reducedMotion: boolean;
+  lang: "ru" | "en";
+};
+
+export type Life = {
+  kills: number;
+  bosses: number;
+  apes: number;
+  zones: number;
+  stage: number;
+  level: number;
+  guns: number;
+  cleared: number;
+};
+
+export type Meta = {
+  version: number;
+  bestTime: number;
+  bestScore: number;
+  bestKills: number;
+  unlocked: WeaponId[];
+  runs: Array<{ score: number; time: number; kills: number; at: number }>;
+  settings: Settings;
+  life: Life;
+  achievements: string[];
+};
+
+export type Actions = {
+  mx: number;
+  my: number;
+  pause: boolean;
+  pick: number;
+  dodge: boolean;
+  skill: boolean;
+};

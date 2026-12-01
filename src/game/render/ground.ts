@@ -1,0 +1,481 @@
+import { arenaShape, Sim } from "../world";
+import { BIOME_GROUND } from "../stages";
+import { paintCinemaPicture } from "../cinema";
+import { paintBush, paintFlowers, paintTree, paintTuft } from "../flora";
+import { type Cam, shadow } from "./common";
+import { nearView } from "./light";
+
+// Земля, пруды, декорации, кинотеатр, край арены
+const bakedGround = new Map<string, HTMLCanvasElement>();
+
+
+function paintGrass(g: CanvasRenderingContext2D, w: number, h: number, kind: string) {
+  const desert = kind === "desert";
+  const meadow = kind === "meadow";
+  const base = desert ? "#c4a15c" : meadow ? "#4f8a38" : "#5a8a3a";
+  const dark = desert ? "#b48b45" : meadow ? "#3f7630" : "#4a7832";
+  const lite = desert ? "#d2b56e" : meadow ? "#6ea24a" : "#6d9a48";
+  g.fillStyle = base;
+  g.fillRect(0, 0, w, h);
+  g.lineCap = "round";
+  g.lineWidth = 1.3;
+  const step = 4;
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      const n = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+      const jx = (n * 5) % 1 * 3 - 1.5;
+      const jy = ((n * 7) % 1) * 3 - 1.5;
+      const hgt = 3.5 + n * 3;
+      g.globalAlpha = 0.45;
+      g.strokeStyle = n > 0.72 ? lite : dark;
+      g.beginPath();
+      g.moveTo(x + jx, y + jy + 1);
+      g.lineTo(x + jx + (n - 0.5) * 1.2, y + jy - hgt);
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+
+function groundTile(kind: Sim["ground"]) {
+  const key = `paint:${kind}`;
+  const cached = bakedGround.get(key);
+  if (cached) return cached;
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 320;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  paintGrass(g, 320, 320, kind);
+  bakedGround.set(key, c);
+  return c;
+}
+
+
+function drawGroundScreen(
+  ctx: CanvasRenderingContext2D,
+  sim: Sim,
+  cam: Cam,
+  w: number,
+  h: number,
+  dpr: number,
+  zoom: number,
+) {
+  const z = zoom * dpr;
+  const tile = 320;
+  const tilePx = Math.max(8, Math.round(tile * z));
+  const ox = Math.round((w / 2) * dpr - cam.x * z);
+  const oy = Math.round((h / 2) * dpr - cam.y * z);
+  const pad = tile;
+  const x0 = Math.floor((cam.x - w / zoom / 2 - pad) / tile) * tile;
+  const y0 = Math.floor((cam.y - h / zoom / 2 - pad) / tile) * tile;
+  const x1 = cam.x + w / zoom / 2 + pad;
+  const y1 = cam.y + h / zoom / 2 + pad;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const paint = (kind: Sim["ground"], alpha: number) => {
+    const baked = groundTilePx(kind, tilePx);
+    ctx.globalAlpha = alpha;
+    if (!baked) return;
+    for (let x = x0; x < x1; x += tile) {
+      for (let y = y0; y < y1; y += tile) {
+        ctx.drawImage(baked, Math.round(ox + x * z), Math.round(oy + y * z), tilePx + 1, tilePx + 1);
+      }
+    }
+  };
+  if (sim.groundMix < 0.98) {
+    paint(sim.groundFrom, 1);
+    paint(sim.ground, sim.groundMix);
+  } else paint(sim.ground, 1);
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = true;
+}
+
+
+function groundTilePx(kind: Sim["ground"], tilePx: number) {
+  const key = `paint:${kind}:${tilePx}`;
+  const cached = bakedGround.get(key);
+  if (cached) return cached;
+  const c = document.createElement("canvas");
+  c.width = tilePx;
+  c.height = tilePx;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.imageSmoothingEnabled = true;
+  paintGrass(g, tilePx, tilePx, kind);
+  bakedGround.set(key, c);
+  return c;
+}
+
+
+export function drawPonds(ctx: CanvasRenderingContext2D, sim: Sim) {
+  const now = performance.now() / 1000;
+  for (const p of sim.ponds) {
+    if (!nearView(sim, p.x, p.y)) continue;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    const bank = pondPath(p.rx + 18, p.ry + 14);
+    ctx.fillStyle = "#6d8a46";
+    ctx.fill(bank);
+    ctx.fillStyle = "#8f7348";
+    ctx.fill(pondPath(p.rx + 8, p.ry + 6));
+    const water = pondPath(p.rx, p.ry);
+    const deep = ctx.createRadialGradient(-p.rx * 0.15, -p.ry * 0.1, p.rx * 0.1, 0, 0, p.rx);
+    deep.addColorStop(0, "#0e4c58");
+    deep.addColorStop(0.55, "#1a7c86");
+    deep.addColorStop(1, "#7ec8b0");
+    ctx.fillStyle = deep;
+    ctx.fill(water);
+    ctx.save();
+    ctx.clip(water);
+    ctx.strokeStyle = "rgba(220, 245, 240, 0.28)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) {
+      const k = ((now * 0.15 + i * 0.33) % 1);
+      ctx.beginPath();
+      ctx.ellipse(-10, -6, p.rx * (0.25 + k * 0.6), p.ry * (0.18 + k * 0.5), -0.3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.ellipse(-p.rx * 0.32, -p.ry * 0.28, p.rx * 0.28, p.ry * 0.1, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    const pads = [
+      [p.rx * 0.28, p.ry * 0.12, 16, 0.4],
+      [-p.rx * 0.05, p.ry * 0.28, 12, -0.2],
+      [p.rx * 0.42, -p.ry * 0.05, 10, 0.8],
+    ] as const;
+    for (const [px, py, pr, rot] of pads) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = "#2f8a42";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pr, pr * 0.72, 0, 0.35, Math.PI * 2 - 0.15);
+      ctx.fill();
+      ctx.fillStyle = "#67b85a";
+      ctx.beginPath();
+      ctx.ellipse(-pr * 0.2, -pr * 0.15, pr * 0.35, pr * 0.18, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = "#7d756c";
+    const stones = [
+      [-p.rx * 0.7, p.ry * 0.55, 11, 7],
+      [p.rx * 0.15, p.ry * 0.82, 8, 5],
+      [p.rx * 0.78, p.ry * 0.15, 13, 8],
+      [-p.rx * 0.85, -p.ry * 0.1, 9, 6],
+    ] as const;
+    for (const [sx, sy, sw, sh] of stones) {
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, sw, sh, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(sx - 2, sy - 2, sw * 0.35, sh * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7d756c";
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#245c30";
+    ctx.lineWidth = 1.7;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 11; i++) {
+      const a = 1.7 + (i - 5) * 0.16;
+      const wob = 1 + (i % 3) * 0.04;
+      const bx = p.x + Math.cos(p.rot) * Math.cos(a) * p.rx * wob - Math.sin(p.rot) * Math.sin(a) * p.ry * wob;
+      const by = p.y + Math.sin(p.rot) * Math.cos(a) * p.rx * wob + Math.cos(p.rot) * Math.sin(a) * p.ry * wob;
+      const sway = Math.sin(now * 1.3 + i * 0.7) * 2.4;
+      const h = 16 + (i % 4) * 4;
+      ctx.strokeStyle = i % 2 ? "#1f6a34" : "#3d8a48";
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(bx + sway * 0.45, by - h * 0.55, bx + sway, by - h);
+      ctx.stroke();
+    }
+  }
+}
+
+
+function pondPath(rx: number, ry: number) {
+  const path = new Path2D();
+  const n = 22;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wob = 1 + Math.sin(a * 3) * 0.07 + Math.cos(a * 5) * 0.04;
+    const x = Math.cos(a) * rx * wob;
+    const y = Math.sin(a) * ry * wob;
+    if (i === 0) path.moveTo(x, y);
+    else path.lineTo(x, y);
+  }
+  path.closePath();
+  return path;
+}
+
+
+export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
+  const now = performance.now() / 1000;
+  for (const bit of sim.scenery) {
+    if (!bit.alive || !nearView(sim, bit.x, bit.y)) continue;
+    const sway = Math.sin(now * 1.7 + bit.x * 0.02) * (bit.burn > 0 ? 2.6 : 1.15);
+    const jolt = bit.hit > 0 ? Math.sin(bit.hit * 70) * 3.2 : 0;
+    const x = bit.x + jolt + sway * 0.35;
+    const y = bit.y;
+    const s = bit.s;
+    if (bit.k === 0 || bit.k === 1) {
+      paintBush(ctx, bit.x + jolt * 0.4, y, s, now, { burn: bit.burn > 0, hit: bit.hit, seed: bit.x * 0.13 + bit.y * 0.07, blossom: bit.k === 1 });
+    } else if (bit.k === 2 || bit.k === 3) {
+      shadow(ctx, x, y + 4, 12 * s, 4);
+      ctx.fillStyle = "#8d8a84";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 14 * s, 9 * s, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#b7b4ac";
+      ctx.beginPath();
+      ctx.ellipse(x - 3 * s, y - 3 * s, 7 * s, 4 * s, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (bit.k === 4) {
+      paintFlowers(ctx, bit.x, y, s, now, bit.burn > 0);
+    } else if (bit.k === 8) {
+      shadow(ctx, x, y + 4, 28, 6);
+      ctx.fillStyle = bit.burn > 0 ? "#5a3218" : "#3a2c20";
+      ctx.fillRect(x - 46, y - 4, 92, 9);
+      ctx.fillStyle = "#241c16";
+      ctx.fillRect(x - 44, y + 4, 5, 7);
+      ctx.fillRect(x + 39, y + 4, 5, 7);
+    } else if (bit.k === 7) {
+      drawCinema(ctx, x, y, bit.burn > 0, now);
+    } else if (bit.k === 5) {
+      const flick = Math.sin(now * 14 + bit.x);
+      shadow(ctx, x, y + 8, 10, 4);
+      ctx.fillStyle = "#6d675f";
+      ctx.fillRect(x - 5, y - 16, 10, 22);
+      ctx.fillStyle = "#4e4942";
+      ctx.fillRect(x - 7, y + 4, 14, 5);
+      drawFire(ctx, x, y - 18, 1, flick);
+    } else {
+      ctx.save();
+      ctx.translate(jolt, 0);
+      ctx.fillStyle = bit.burn > 0 ? "#5a3218" : "#6a5336";
+      ctx.fillRect(x - 22 * s, y - 3, 44 * s, 5);
+      ctx.fillRect(x - 22 * s, y + 6, 44 * s, 4);
+      ctx.fillStyle = "#4a3824";
+      ctx.fillRect(x - 18 * s, y - 8, 4, 20);
+      ctx.fillRect(x + 14 * s, y - 8, 4, 20);
+      ctx.restore();
+    }
+    if (bit.burn > 0 && bit.k !== 5 && bit.k !== 7) drawFire(ctx, x, y - 10 * s, s, Math.sin(now * 16 + bit.y));
+  }
+}
+
+
+export function drawCinema(ctx: CanvasRenderingContext2D, x: number, y: number, burning: boolean, now: number) {
+  // Площадка: тень и утоптанная земля вокруг экрана и мест.
+  shadow(ctx, x, y + 20, 330, 90);
+  ctx.fillStyle = "rgba(92, 78, 48, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 20, 350, 200, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const wood = burning ? "#4a3018" : "#4e3a28";
+  const woodLite = burning ? "#5a3a20" : "#6a5038";
+  // Столбы и перекладины рамки.
+  ctx.fillStyle = wood;
+  ctx.fillRect(x - 282, y - 372, 24, 342);
+  ctx.fillRect(x + 258, y - 372, 24, 342);
+  ctx.fillRect(x - 288, y - 388, 576, 26);
+  ctx.fillRect(x - 282, y - 58, 564, 22);
+  ctx.fillStyle = woodLite;
+  ctx.fillRect(x - 282, y - 372, 5, 342);
+  ctx.fillRect(x + 258, y - 372, 5, 342);
+  ctx.fillRect(x - 288, y - 388, 576, 5);
+  // Опорные подпорки.
+  ctx.strokeStyle = wood;
+  ctx.lineWidth = 12;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 270, y - 36);
+  ctx.lineTo(x - 300, y + 10);
+  ctx.moveTo(x + 270, y - 36);
+  ctx.lineTo(x + 300, y + 10);
+  ctx.stroke();
+
+  // Сам экран: чёрная окантовка и картинка 16:9.
+  const pw = 520;
+  const ph = 292;
+  const px = x - pw / 2;
+  const py = y - 58 - ph + 8;
+  ctx.fillStyle = burning ? "#2a140c" : "#0a0d14";
+  ctx.fillRect(px - 8, py - 8, pw + 16, ph + 16);
+  paintCinemaPicture(ctx, px, py, pw, ph, now, burning);
+  if (burning) {
+    for (let i = 0; i < 6; i++) drawFire(ctx, px + 40 + i * 88, py + ph - 10 - (i % 2) * 14, 1.6, Math.sin(now * 14 + i));
+  } else {
+    // Свет экрана ложится на землю перед зрителями.
+    const gl = ctx.createLinearGradient(0, y - 30, 0, y + 150);
+    gl.addColorStop(0, "rgba(255, 236, 170, 0.16)");
+    gl.addColorStop(1, "rgba(255, 236, 170, 0)");
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.moveTo(px, y - 30);
+    ctx.lineTo(px + pw, y - 30);
+    ctx.lineTo(px + pw + 70, y + 150);
+    ctx.lineTo(px - 70, y + 150);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Скамьи для зрителей.
+  ctx.fillStyle = "#3a2c20";
+  for (let row = 0; row < 4; row++) {
+    const by = y + 24 + row * 28;
+    ctx.fillRect(x - 120, by, 96, 10);
+    ctx.fillRect(x + 24, by, 96, 10);
+  }
+
+  // Кабина проектора и луч.
+  ctx.fillStyle = "#2a221c";
+  ctx.fillRect(x - 22, y - 18, 44, 22);
+  ctx.fillStyle = "rgba(255, 226, 150, 0.1)";
+  ctx.beginPath();
+  ctx.moveTo(x - 18, y - 18);
+  ctx.lineTo(x - 200, y - 54);
+  ctx.lineTo(x + 200, y - 54);
+  ctx.lineTo(x + 18, y - 18);
+  ctx.fill();
+}
+
+
+export function drawFire(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, flick: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = "rgba(255, 120, 30, 0.28)";
+  ctx.beginPath();
+  ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = flick > 0 ? "rgba(255, 170, 50, 0.9)" : "rgba(255, 90, 20, 0.9)";
+  ctx.beginPath();
+  ctx.moveTo(x - 5 * s, y + 6 * s);
+  ctx.quadraticCurveTo(x - 7 * s, y - 8 * s, x, y - 16 * s - flick * 3);
+  ctx.quadraticCurveTo(x + 7 * s, y - 8 * s, x + 5 * s, y + 6 * s);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255, 236, 170, 0.95)";
+  ctx.beginPath();
+  ctx.arc(x, y - 2 * s, 3 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+
+export function paintTiles(
+  ctx: CanvasRenderingContext2D,
+  kind: Sim["ground"],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  tile: number,
+) {
+  const baked = groundTile(kind);
+  if (!baked) {
+    ctx.fillStyle = kind === "desert" ? "#c6a15a" : kind === "meadow" ? "#2d6a34" : BIOME_GROUND.day;
+    ctx.fillRect(x0, y0, x1 - x0 + tile, y1 - y0 + tile);
+    return;
+  }
+  for (let x = x0; x < x1; x += tile) {
+    for (let y = y0; y < y1; y += tile) ctx.drawImage(baked, x, y, tile + 1, tile + 1);
+  }
+}
+
+
+export function edgeRad(r: number, a: number) {
+  return r * arenaShape(a) + Math.sin(a * 31 + 0.7) * 2.5 + Math.sin(a * 53) * 1.5;
+}
+
+
+export function traceEdge(ctx: CanvasRenderingContext2D, r: number) {
+  const n = 260;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = edgeRad(r, a);
+    if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+
+function hash1(i: number) {
+  const n = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+
+export function drawRim(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-4200, -4200, 8400, 8400);
+  traceEdge(ctx, r);
+  ctx.fillStyle = "rgba(22, 28, 14, 0.55)";
+  ctx.fill("evenodd");
+  ctx.lineJoin = "round";
+  for (const [w, al] of [
+    [64, 0.06],
+    [38, 0.08],
+    [20, 0.1],
+  ] as const) {
+    ctx.beginPath();
+    traceEdge(ctx, r);
+    ctx.strokeStyle = `rgba(30, 40, 16, ${al})`;
+    ctx.lineWidth = w;
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  traceEdge(ctx, r);
+  ctx.strokeStyle = "rgba(58, 44, 26, 0.9)";
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(150, 122, 74, 0.8)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  for (let i = 0; i < 170; i++) {
+    const a = hash1(i) * Math.PI * 2;
+    const rr = edgeRad(r, a) - 4 - hash1(i + 400) * 46;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (!nearView(sim, x, y)) continue;
+    paintTuft(ctx, x, y + 3, i * 1.7, t, sim.ground);
+  }
+
+  const n = 150;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + hash1(i) * 0.8) / n) * Math.PI * 2;
+    const kind = hash1(i + 50);
+    const out = kind < 0.58 ? hash1(i + 70) * 12 - 4 : kind < 0.9 ? 14 + hash1(i + 70) * 26 : 26 + hash1(i + 70) * 40;
+    const rr = edgeRad(r, a) + out;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (!nearView(sim, x, y)) continue;
+    const sz = 0.7 + hash1(i + 90) * 0.9;
+    if (kind < 0.58) {
+      shadow(ctx, x, y + 5, 15 * sz, 5 * sz);
+      ctx.fillStyle = i % 2 ? "#6e6860" : "#4a453e";
+      ctx.beginPath();
+      ctx.ellipse(x, y, (14 + (i % 3) * 5) * sz, 10 * sz, a + 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.beginPath();
+      ctx.ellipse(x - 3, y - 3, 6 * sz, 3 * sz, a + 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind < 0.9) {
+      paintBush(ctx, x, y, sz * 1.05, t, { seed: i * 3.7, blossom: i % 5 === 0 });
+    } else {
+      paintTree(ctx, x, y, 26 * sz, t, { seed: i * 2.9 });
+    }
+  }
+  ctx.restore();
+}

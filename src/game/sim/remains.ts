@@ -1,0 +1,273 @@
+import { stageDef } from "../stages";
+import { clampDisk, type Enemy, type Remain, type SimEvent } from "./shared";
+import type { Sim } from "./core";
+
+// Останки убитых зомби. На уровне с боссом-сгустком (stages.ts, boss: "blob") они тянутся друг к другу,
+// сливаются в один ком и в конце волны встают боссом. Пока босс жив, павшие зомби ползут к нему и лечат его.
+
+export const REMAIN_MAX = 140;
+
+/** Радиус сгустка по массе: 1 зомби ≈ 9, 16 зомби ≈ 22, 50 зомби ≈ 35. */
+export function remainR(mass: number) {
+  return 5 + Math.sqrt(mass) * 4.2;
+}
+
+const live: Remain[] = [];
+
+export const remainsMethods = {
+
+  mkRemain(this: Sim): Remain {
+    return { alive: false, x: 0, y: 0, vx: 0, vy: 0, mass: 1, skin: 0, age: 0, pop: 0, re: 0, tref: null, rush: false, seed: 0 };
+  },
+
+
+  /** Идёт ли сейчас бой, в котором останки что-то значат. */
+  blobFight(this: Sim): boolean {
+    if (this.attract || stageDef(this.stageN).boss !== "blob") return false;
+    return this.phase === "wave" || (this.phase === "boss" && this.bossAlive);
+  },
+
+
+  clearRemains(this: Sim): void {
+    for (const r of this.remains) {
+      r.alive = false;
+      r.tref = null;
+    }
+    this.blobWarned = false;
+  },
+
+
+  /** Убитый зомби оставляет ком плоти. Вызывается из hurtEnemy. */
+  leaveRemains(this: Sim, e: Enemy): void {
+    if (e.boss || e.prize || e.kind === "ape" || e.kind === "block" || !this.blobFight()) return;
+    const mass = e.kind === "elite" ? 4 : e.kind === "brute" ? 2.5 : e.kind === "swarm" ? 0.5 : 1;
+    const slot = this.remains.find((r) => !r.alive);
+    if (!slot) {
+      // место закончилось: кормим ближайший сгусток
+      let best: Remain | undefined;
+      let bd = 1e12;
+      for (const r of this.remains) {
+        const d = (r.x - e.x) * (r.x - e.x) + (r.y - e.y) * (r.y - e.y);
+        if (d < bd) {
+          bd = d;
+          best = r;
+        }
+      }
+      if (best) {
+        best.mass += mass;
+        best.pop = 1;
+      }
+      return;
+    }
+    slot.alive = true;
+    slot.x = e.x;
+    slot.y = e.y;
+    slot.vx = (this.rng() - 0.5) * 40;
+    slot.vy = (this.rng() - 0.5) * 40;
+    slot.mass = mass;
+    slot.skin = e.skin % 10;
+    slot.age = 0;
+    slot.pop = 0;
+    slot.re = 0.15 + this.rng() * 0.35;
+    slot.tref = null;
+    slot.rush = false;
+    slot.seed = e.gid;
+  },
+
+
+  /** Выстрел разбивает ком. Мелочь лопается сразу, крупный худеет. */
+  hitRemain(this: Sim, x: number, y: number, rad: number, dmg: number, events: SimEvent[]): boolean {
+    if (!this.blobFight()) return false;
+    let hit: Remain | undefined;
+    let best = 1e12;
+    for (const r of this.remains) {
+      if (!r.alive) continue;
+      const need = remainR(r.mass) + rad;
+      const dx = r.x - x;
+      const dy = r.y - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > need * need || d2 >= best) continue;
+      best = d2;
+      hit = r;
+    }
+    if (!hit) return false;
+    hit.mass -= Math.max(0.4, dmg / 20);
+    hit.pop = 1;
+    if (hit.mass <= 0.45) {
+      hit.alive = false;
+      hit.tref = null;
+      this.burst(hit.x, hit.y, 5, 150, 48, 58, 0.32, 60);
+      this.objectiveRemain(events);
+    }
+    return true;
+  },
+
+
+  remainMass(this: Sim): number {
+    let m = 0;
+    for (const r of this.remains) if (r.alive) m += r.mass;
+    return m;
+  },
+
+
+  /** Самый крупный сгусток: здесь поднимется босс. */
+  blobSpot(this: Sim): { x: number; y: number } | null {
+    let best: Remain | null = null;
+    for (const r of this.remains) if (r.alive && (!best || r.mass > best.mass)) best = r;
+    return best ? { x: best.x, y: best.y } : null;
+  },
+
+
+  /** Босс пробуждается: все останки на арене стремглав летят в него. */
+  rushRemains(this: Sim): void {
+    let core: Remain | null = null;
+    for (const r of this.remains) if (r.alive && (!core || r.mass > core.mass)) core = r;
+    for (const r of this.remains) {
+      if (!r.alive) continue;
+      if (r === core) {
+        // самый крупный ком и есть тело босса: он вскипает и исчезает, уступая место боссу
+        r.alive = false;
+        r.tref = null;
+        continue;
+      }
+      r.rush = true;
+      r.tref = null;
+    }
+  },
+
+
+  /** Босс повержен: всё, что от него ползло, рассыпается. */
+  dissolveRemains(this: Sim): void {
+    let n = 0;
+    for (const r of this.remains) {
+      if (!r.alive) continue;
+      r.alive = false;
+      r.tref = null;
+      if (n++ < 14) this.burst(r.x, r.y, 2, 150, 30, 44, 0.5, 70);
+    }
+  },
+
+
+  stepRemains(this: Sim, dt: number, events: SimEvent[]): void {
+    live.length = 0;
+    for (const r of this.remains) {
+      if (!r.alive) continue;
+      r.age += dt;
+      r.pop = Math.max(0, r.pop - dt * 3.2);
+      live.push(r);
+    }
+    if (!live.length) return;
+
+    let boss: Enemy | undefined;
+    if (this.bossAlive) {
+      for (const e of this.enemies) {
+        if (e.alive && e.boss && e.kind === "blob") {
+          boss = e;
+          break;
+        }
+      }
+    }
+
+    // движение
+    for (const r of live) {
+      let tx = r.x;
+      let ty = r.y;
+      let spd = 0;
+      if (boss && (r.rush || boss.hide < 2)) {
+        tx = boss.x;
+        ty = boss.y;
+        spd = r.rush ? 360 : 66 + Math.min(40, r.mass * 6);
+      } else {
+        r.re -= dt;
+        if (r.re <= 0 || !r.tref || !r.tref.alive) {
+          r.re = 0.35 + this.rng() * 0.25;
+          let best: Remain | null = null;
+          let bs = 1e12;
+          for (const o of live) {
+            if (o === r || o.rush) continue;
+            const d = Math.hypot(o.x - r.x, o.y - r.y) - o.mass * 4;
+            if (d < bs) {
+              bs = d;
+              best = o;
+            }
+          }
+          r.tref = best;
+        }
+        if (r.tref) {
+          tx = r.tref.x;
+          ty = r.tref.y;
+          spd = 30 + Math.min(34, r.mass * 1.4);
+        }
+      }
+      const dx = tx - r.x;
+      const dy = ty - r.y;
+      const d = Math.hypot(dx, dy) || 1;
+      // ползут рывками: подтягиваются и замирают
+      const crawl = r.rush ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(r.age * 5 + r.seed));
+      const wob = r.rush ? 0 : Math.sin(r.age * 3.3 + r.seed * 1.7) * 0.35;
+      const ux = dx / d;
+      const uy = dy / d;
+      const vx = (ux - uy * wob) * spd * crawl;
+      const vy = (uy + ux * wob) * spd * crawl;
+      const k = Math.min(1, dt * 4);
+      r.vx += (vx - r.vx) * k;
+      r.vy += (vy - r.vy) * k;
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      const held = clampDisk(r.x, r.y, 18, this.arenaR());
+      r.x = held.x;
+      r.y = held.y;
+    }
+
+    // босс поглощает ползущие к нему останки
+    if (boss) {
+      for (const r of live) {
+        if (!r.alive) continue;
+        if (Math.hypot(r.x - boss.x, r.y - boss.y) > boss.r * 0.7) continue;
+        r.alive = false;
+        r.tref = null;
+        if (boss.hide < 2 && !r.rush) {
+          const heal = Math.min(boss.maxHp * 0.05, boss.maxHp * 0.004 * r.mass);
+          boss.hp = Math.min(boss.maxHp, boss.hp + heal);
+          this.burst(r.x, r.y, 3, 150, 235, 130, 0.45, 38);
+        } else this.burst(r.x, r.y, 2, 150, 30, 44, 0.35, 60);
+      }
+      return;
+    }
+
+    // слияние: крупный сгусток съедает мелкий
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i]!;
+      if (!a.alive || a.rush) continue;
+      for (let j = i + 1; j < live.length; j++) {
+        const b = live[j]!;
+        if (!b.alive || b.rush) continue;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const rr = (remainR(a.mass) + remainR(b.mass)) * 0.55;
+        if (dx * dx + dy * dy > rr * rr) continue;
+        const big = a.mass >= b.mass ? a : b;
+        const small = big === a ? b : a;
+        const m = big.mass + small.mass;
+        big.x = (big.x * big.mass + small.x * small.mass) / m;
+        big.y = (big.y * big.mass + small.y * small.mass) / m;
+        big.vx = (big.vx * big.mass + small.vx * small.mass) / m;
+        big.vy = (big.vy * big.mass + small.vy * small.mass) / m;
+        big.mass = m;
+        big.pop = 1;
+        small.alive = false;
+        small.tref = null;
+        this.burst(big.x, big.y, 3, 160, 34, 46, 0.4, 44);
+        if (m >= 8 && !this.blobWarned && this.phase === "wave") {
+          this.blobWarned = true;
+          this.banner = "ОСТАНКИ СЛИВАЮТСЯ";
+          this.bannerT = 2.4;
+          events.push({ type: "sfx", name: "wind" });
+        }
+        if (small === a) break;
+      }
+    }
+  },
+};
+
+export type RemainsApi = typeof remainsMethods;

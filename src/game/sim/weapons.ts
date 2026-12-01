@@ -1,0 +1,471 @@
+import { clampDisk, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
+import type { Sim } from "./core";
+
+// Оружие героя: стрельба, штыки, турели
+export const weaponsMethods = {
+
+  shootEnemy(this: Sim, e: Enemy, fx: number, fy: number, spd: number): void {
+    const b = this.bullets.find((x) => !x.alive);
+    if (!b) return;
+    b.alive = true;
+    b.friend = false;
+    b.x = e.x + fx * (e.r + 6);
+    b.y = e.y + fy * (e.r + 6);
+    b.vx = fx * spd;
+    b.vy = fy * spd;
+    b.r = 8;
+    b.dmg = e.dmg * 0.7;
+    b.ttl = 2.4;
+    b.pierce = 0;
+    b.homing = 0;
+    b.kind = 2;
+    b.owner = -1;
+    b.nid = ++this.nextNid;
+  },
+
+
+  spray(this: Sim, e: Enemy, n: number, spd: number, spin = 0): void {
+    for (let i = 0; i < n; i++) {
+      const a = spin + (i / n) * Math.PI * 2;
+      this.shootEnemy(e, Math.cos(a), Math.sin(a), spd);
+    }
+  },
+
+
+  fan(this: Sim, e: Enemy, fx: number, fy: number, n: number, spread: number, spd: number): void {
+    const base = Math.atan2(fy, fx);
+    for (let i = 0; i < n; i++) {
+      const a = n === 1 ? base : base - spread * 0.5 + (spread * i) / (n - 1);
+      this.shootEnemy(e, Math.cos(a), Math.sin(a), spd);
+    }
+  },
+
+
+  aimBayonets(this: Sim, dt: number): void {
+    const n = this.orbit.count;
+    if (n <= 0) return;
+    const p = this.player;
+    while (this.bayonetAng.length < n) this.bayonetAng.push(this.orbit.ang + (this.bayonetAng.length / n) * Math.PI * 2);
+    let best = 1e12;
+    let face = this.orbit.ang;
+    let found = false;
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = dx * dx + dy * dy;
+      if (d < best) {
+        best = d;
+        face = Math.atan2(dy, dx);
+        found = true;
+      }
+    }
+    const wantR = 36 + this.orbit.level * 2;
+    this.bayonetReach += (wantR - this.bayonetReach) * Math.min(1, dt * 6);
+    const braced = p.cruise < 24 && p.alive && !p.dying;
+    if (!found) this.orbit.ang += dt * 0.85;
+    else {
+      const diff = Math.atan2(Math.sin(face - this.orbit.ang), Math.cos(face - this.orbit.ang));
+      const turn = (braced ? 9 : 5.5) * dt;
+      this.orbit.ang += Math.max(-turn, Math.min(turn, diff));
+    }
+    const gap = found ? Math.min(0.48, 1.5 / n) : (Math.PI * 2) / n;
+    const step = 11 * dt;
+    for (let i = 0; i < n; i++) {
+      const want = this.orbit.ang + (i - (n - 1) / 2) * gap;
+      const cur = this.bayonetAng[i] ?? want;
+      const diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+      this.bayonetAng[i] = cur + Math.max(-step, Math.min(step, diff));
+    }
+  },
+
+
+  bladeTouches(this: Sim, e: Enemy): boolean {
+    const n = this.orbit.count;
+    if (n <= 0) return false;
+    const p = this.player;
+    const rad = this.orbit.size + e.r * 0.45;
+    const rad2 = rad * rad;
+    const R = this.bayonetReach;
+    for (let i = 0; i < n; i++) {
+      const a = this.bayonetAng[i] ?? 0;
+      const dx = e.x - (p.x + Math.cos(a) * R);
+      const dy = e.y - (p.y + Math.sin(a) * R);
+      if (dx * dx + dy * dy < rad2) return true;
+    }
+    return false;
+  },
+
+
+  stabBayonets(this: Sim, events: SimEvent[]): void {
+    if (this.orbit.count <= 0) return;
+    const p = this.player;
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize || e.atk === 6) continue;
+      if (!this.bladeTouches(e)) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      e.kx += (dx / d) * 70;
+      e.ky += (dy / d) * 70;
+      if (e.poke > 0) continue;
+      e.poke = 0.4;
+      this.hurtEnemy(e, this.orbit.dmg * p.damageMul, e.x, e.y, events, false);
+      const flame = this.weapons.find((w) => w.id === "well");
+      if (flame) {
+        e.burn = Math.max(e.burn, 1.4 + flame.level * 0.35);
+        this.dropScorch(e.x, e.y, 12);
+      }
+    }
+  },
+
+
+  stepWeapons(this: Sim, dt: number, events: SimEvent[]): void {
+    if (this.ending || this.arrival || this.heli) return;
+    this.aimBayonets(dt);
+    this.stabBayonets(events);
+    if (this.coop) {
+      this.stepCoopGuns(dt, events);
+      return;
+    }
+    this.weaponPass(dt, events);
+  },
+
+
+  stepRear(this: Sim, dt: number, events: SimEvent[]): void {
+    const n = this.passives.back ?? 0;
+    if (n <= 0) return;
+    this.rearT -= dt;
+    if (this.rearT > 0) return;
+    this.rearT = Math.max(0.26, 0.52 - n * 0.04);
+    const p = this.player;
+    const back = p.facing + Math.PI;
+    const reach = 150 + n * 24;
+    const reach2 = reach * reach;
+    let best: Enemy | null = null;
+    let bestD = reach2;
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > bestD || d2 < 16) continue;
+      const ang = Math.atan2(dy, dx);
+      const diff = Math.abs(Math.atan2(Math.sin(ang - back), Math.cos(ang - back)));
+      if (diff > 0.85) continue;
+      bestD = d2;
+      best = e;
+    }
+    if (!best) return;
+    const dx = best.x - p.x;
+    const dy = best.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    best.kx += (dx / d) * (90 + n * 24);
+    best.ky += (dy / d) * (90 + n * 24);
+    this.hurtEnemy(best, (8 + n * 3) * p.damageMul, best.x, best.y, events, false);
+  },
+
+
+  weaponPass(this: Sim, dt: number, events: SimEvent[]): void {
+    const p = this.player;
+    for (const w of this.weapons) {
+      w.cd -= dt;
+      if (w.cd > 0) continue;
+      const lv = w.level;
+      let haste = p.cooldownMul * (p.combo >= 12 ? 0.68 : p.combo >= 6 ? 0.82 : 1);
+      if (this.rush > 0) haste *= 0.48;
+      if (w.id === "pulse") {
+        const burst = (this.skillLeft[this.shotOwner] ?? 0) > 0;
+        const gap = 0.62 * (burst ? 0.55 : 1);
+        const vel = this.passives["c-ss"] ?? 0;
+        const spd = 740 * (1 + 0.12 * vel);
+        const pierce = (this.passives["c-sp"] ?? 0) + (burst ? 1 : 0);
+        const count = 1 + p.extra + (burst ? 1 : 0);
+        const fired = this.fireAimed(spd, 11 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
+        w.cd = fired ? gap * haste : 0.1;
+      } else if (w.id === "mg") {
+        if (w.ammo <= 0) continue;
+        const through = this.weapons.find((x) => x.id === "lance")?.level ?? 0;
+        const fired = this.fireAimed(700, 7 + lv, 3.2, 0.5, through, 0, 1, events, "auto");
+        if (!fired) {
+          w.cd = 0.08;
+          continue;
+        }
+        w.cd = 0.05 * haste;
+        w.ammo -= 1;
+        p.shootT = 0.12;
+        this.flashGun("mg");
+      } else if (w.id === "bazooka") {
+        if (w.ammo <= 0) {
+          w.cd = 3.2 * haste;
+          w.ammo = w.mag;
+          continue;
+        }
+        const fired = this.fireRocket(28 + lv * 10, events);
+        if (!fired) {
+          w.cd = 0.1;
+          continue;
+        }
+        w.cd = 0.9 * haste;
+        w.ammo -= 1;
+      } else if (w.id === "lance") {
+        const fired = this.fireAimed(520, 16 + lv * 7, 6, 0.55, lv >= 3 ? 2 : 1, 0, 1, events, "shotgun");
+        if (fired) this.flashGun("lance");
+        w.cd = fired ? 0.95 * haste : 0.1;
+      } else if (w.id === "nova") {
+        const rad = 72 + lv * 10;
+        const fired = this.throwGrenade(20 + lv * 8, rad, events);
+        w.cd = fired ? (1.9 - lv * 0.1) * haste : 0.12;
+        if (fired) p.shootT = 0.32;
+      } else if (w.id === "gl") {
+        const fired = this.fireLauncher(events);
+        if (!fired) {
+          w.cd = 0.1;
+          continue;
+        }
+        w.ammo -= 1;
+        w.cd = 0.85 * haste;
+        p.shootT = 0.34;
+      } else if (w.id === "well") {
+        const shape = lv <= 1 ? { reach: 70, dot: 0.96 } : lv === 2 ? { reach: 114, dot: 0.9 } : { reach: 158 + (lv - 3) * 28, dot: Math.max(0.58, 0.76 - (lv - 3) * 0.06) };
+        if (!this.targetWithin(shape.reach)) {
+          w.cd = 0.12;
+          continue;
+        }
+        const aim = this.nearest();
+        if (aim && !this.barrelReady(Math.atan2(aim.y - p.y, aim.x - p.x))) {
+          w.cd = 0.08;
+          continue;
+        }
+        w.cd = Math.max(0.48, 0.86 - lv * 0.06) * haste;
+        this.breatheFire(shape.reach, 5 + lv * 2, shape.dot, events);
+        p.shootT = 0.16;
+      } else if (w.id === "arc") {
+        if (!this.targetWithin(260)) {
+          w.cd = 0.12;
+          continue;
+        }
+        const arc = this.nearest();
+        if (arc && !this.barrelReady(Math.atan2(arc.y - p.y, arc.x - p.x))) {
+          w.cd = 0.08;
+          continue;
+        }
+        w.cd = (1.05 - lv * 0.06) * haste;
+        this.castArc(2 + lv, (12 + lv * 5) * p.damageMul, events);
+      } else if (w.id === "turret" || w.id === "orbit") {
+        w.cd = 999;
+      }
+    }
+    if (this.weapons.some((w) => (w.id === "gl" || w.id === "mg") && w.ammo <= 0)) {
+      this.weapons = this.weapons.filter((w) => (w.id !== "gl" && w.id !== "mg") || w.ammo > 0);
+    }
+  },
+
+
+  /** Залп дроби с кнопки. Уровень дробовика добавляет дробины, урон и пробитие. */
+  fireBuck(this: Sim, events: SimEvent[]): void {
+    const p = this.player;
+    const lv = this.weapons.find((w) => w.id === "lance")?.level ?? 0;
+    const pellets = 6 + lv;
+    const dmg = (9 + lv * 4) * p.damageMul;
+    const pierce = lv >= 3 ? 1 : 0;
+    const spread = Math.max(0.34, 0.62 - lv * 0.04);
+    const aim = p.facing;
+    const mx = p.x + Math.cos(aim) * 28;
+    const my = p.y + Math.sin(aim) * 28 - 11;
+    for (let i = 0; i < pellets; i++) {
+      const t = pellets === 1 ? 0 : (i / (pellets - 1)) * 2 - 1;
+      const a = aim + t * spread * 0.5;
+      const wobble = (this.rng() - 0.5) * 0.05;
+      this.spawnBullet(true, mx, my, Math.cos(a + wobble) * 620, Math.sin(a + wobble) * 620, dmg, 4.5, 0.38, pierce, 0, 0);
+    }
+    events.push({ type: "sfx", name: "shot", gun: "shotgun" });
+    this.flashGun("lance");
+    p.shootT = 0.32;
+    this.kick(1.15, 2.4);
+  },
+
+
+  flashGun(this: Sim, kind: "mg" | "lance"): void {
+    const p = this.player;
+    if (kind === "lance") {
+      p.held = "lance";
+      p.heldT = 0.52;
+      return;
+    }
+    if (p.held === "lance" && p.heldT > 0.1) return;
+    p.held = "mg";
+    p.heldT = 0.18;
+  },
+
+
+  fireCannon(this: Sim, dmg: number, events: SimEvent[]): boolean {
+    const p = this.player;
+    const target = this.targetWithin(380);
+    if (!target) return false;
+    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    if (!this.barrelReady(base)) return false;
+    const aim = p.facing;
+    const mx = p.x + Math.cos(aim) * 28;
+    const my = p.y + Math.sin(aim) * 28;
+    this.spawnBullet(true, mx, my, Math.cos(aim) * 520, Math.sin(aim) * 520, dmg * p.damageMul, 6, 0.9, 1, 0, 3);
+    events.push({ type: "sfx", name: "shot", gun: "shotgun" });
+    p.shootT = 0.28;
+    this.kick(0.85, 1.5);
+    return true;
+  },
+
+
+  fireAimed(this: Sim, 
+    spd: number,
+    dmg: number,
+    r: number,
+    ttl: number,
+    pierce: number,
+    homing: number,
+    count: number,
+    events: SimEvent[],
+    gun: "pistol" | "auto" | "shotgun" | "blaster" = "pistol",
+    reach?: number,
+  ): boolean {
+    const p = this.player;
+    const target = this.targetWithin(reach ?? spd * ttl * 0.9);
+    if (!target) return false;
+    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    if (!this.barrelReady(base)) return false;
+    const aim = p.facing;
+    const mx = p.x + Math.cos(aim) * 28;
+    const my = p.y + Math.sin(aim) * 28 - 11;
+    for (let i = 0; i < count; i++) {
+      const a = aim + (i - (count - 1) / 2) * 0.08;
+      this.spawnBullet(true, mx, my, Math.cos(a) * spd, Math.sin(a) * spd, dmg * p.damageMul, r, ttl, pierce, homing, 0);
+    }
+    events.push({ type: "sfx", name: "shot", gun });
+    p.shootT = gun === "shotgun" ? 0.28 : 0.12;
+    this.kick(0.55, 1.3);
+    return true;
+  },
+
+
+  placeTurret(this: Sim, lv: number): void {
+    const t = this.turrets.find((s) => s.alive) ?? this.turrets.find((s) => !s.alive);
+    if (!t) return;
+    for (const other of this.turrets) if (other !== t) other.alive = false;
+    const stats = this.turretStats(lv);
+    if (!t.alive) {
+      // Турель всегда стоит на люке бункера и выезжает из шахты.
+      t.x = BUNKER_X;
+      t.y = BUNKER_Y + BUNKER_MOUNT_Y;
+      t.ang = this.player.facing;
+      t.cd = 0.8;
+      t.rise = 0;
+      this.ringBurst(t.x, t.y, 22);
+    }
+    this.turretRespawn = 0;
+    t.alive = true;
+    t.level = stats.level;
+    t.dmg = stats.dmg;
+    t.r = stats.r;
+    t.maxHp = stats.hp;
+    t.hp = stats.hp;
+    t.ttl = 9999;
+    t.hurt = 0;
+    t.iframe = 0.4;
+    t.park = 0;
+    t.hop = 0;
+    t.kick = 0;
+    t.calm = 0;
+  },
+
+
+  turretStats(this: Sim, lv: number): { level: number; hp: number; dmg: number; r: number; cd: number; range: number; shots: number; } {
+    const level = Math.max(1, lv);
+    return {
+      level,
+      hp: 36 + level * 28,
+      dmg: (7 + level * 4) * this.player.damageMul,
+      r: 8 + level * 2.6,
+      cd: Math.max(0.16, 0.62 - level * 0.08),
+      range: 220 + level * 40,
+      shots: 1 + Math.floor(level / 2),
+    };
+  },
+
+
+  biteTurret(this: Sim, e: Enemy): void {
+    for (const t of this.turrets) {
+      if (!t.alive || t.iframe > 0) continue;
+      if (Math.hypot(e.x - t.x, e.y - t.y) > e.r + t.r) continue;
+      t.hp -= e.dmg;
+      t.hurt = 0.22;
+      t.iframe = 0.32;
+      t.calm = 0;
+      const nx = t.x - e.x;
+      const ny = t.y - e.y;
+      const nd = Math.hypot(nx, ny) || 1;
+      e.kx -= (nx / nd) * 90;
+      e.ky -= (ny / nd) * 90;
+      if (t.hp <= 0) {
+        t.alive = false;
+        t.hp = 0;
+        this.burst(t.x, t.y, 8, 90, 80, 70, 0.3, 90);
+        this.turretRespawn = TURRET_REBUILD;
+      }
+      break;
+    }
+  },
+
+
+  stepTurrets(this: Sim, dt: number, events: SimEvent[]): void {
+    // Бункер сам отстраивает разбитую турель.
+    const owned = this.weapons.find((w) => w.id === "turret");
+    if (owned && this.turretRespawn > 0 && !this.turrets.some((t) => t.alive)) {
+      this.turretRespawn -= dt;
+      if (this.turretRespawn <= 0) {
+        this.turretRespawn = 0;
+        this.placeTurret(owned.level);
+        events.push({ type: "sfx", name: "shot", gun: "thud" });
+      }
+    }
+    for (const t of this.turrets) {
+      if (!t.alive) continue;
+      const heldT = clampDisk(t.x, t.y, t.r + 4, this.arenaR());
+      t.x = heldT.x;
+      t.y = heldT.y;
+      t.hurt = Math.max(0, t.hurt - dt);
+      t.iframe = Math.max(0, t.iframe - dt);
+      t.hop = Math.max(0, t.hop - dt);
+      t.park = Math.max(0, t.park - dt);
+      t.cd -= dt;
+      t.rise = Math.min(1, t.rise + dt / 0.9);
+      t.kick = Math.max(0, t.kick - dt * 7);
+      t.calm += dt;
+      if (t.calm > 3 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * 0.04 * dt);
+      if (t.ttl < 80) {
+        t.ttl -= dt;
+        if (t.ttl <= 0) {
+          t.alive = false;
+          continue;
+        }
+      }
+      const stats = this.turretStats(t.level);
+      if (t.rise < 1) continue;
+      const best = this.closest(t.x, t.y, stats.range, true);
+      if (!best) continue;
+      t.ang = Math.atan2(best.y - t.y, best.x - t.x);
+      if (t.cd > 0) continue;
+      t.cd = stats.cd;
+      t.kick = 1;
+      const fx = Math.cos(t.ang);
+      const fy = Math.sin(t.ang);
+      for (let i = 0; i < stats.shots; i++) {
+        const spread = (i - (stats.shots - 1) / 2) * 0.12;
+        const a = t.ang + spread;
+        this.spawnBullet(true, t.x + fx * (t.r + 6), t.y + fy * (t.r + 6), Math.cos(a) * 520, Math.sin(a) * 520, stats.dmg, 3 + t.level * 0.35, 1.15, 0, 0, 0, false, 15);
+      }
+      events.push({ type: "sfx", name: "shot", gun: "blaster" });
+    }
+  },
+};
+
+export type WeaponsApi = typeof weaponsMethods;

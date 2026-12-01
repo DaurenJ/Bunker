@@ -1,0 +1,253 @@
+import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
+import { drawVehicle } from "../city/vehicles";
+import type { CityProp } from "../city";
+
+// Тоннель, бункер, подсветка помещений
+export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing: boolean, t: number) {
+  const l = TUNNEL_L;
+  const r = TUNNEL_R;
+  const top = TUNNEL_T;
+  const bot = TUNNEL_B;
+  ctx.fillStyle = "#2a2e34";
+  ctx.fillRect(l - 80, top - 80, r - l + 160, bot - top + 160);
+  ctx.fillStyle = "#3a3e44";
+  ctx.fillRect(l + 18, top, r - l - 36, bot - top);
+  ctx.strokeStyle = "#6a6558";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(l + 28, top);
+  ctx.lineTo(l + 28, bot);
+  ctx.moveTo(r - 28, top);
+  ctx.lineTo(r - 28, bot);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(230, 210, 140, 0.35)";
+  ctx.setLineDash([16, 22]);
+  ctx.beginPath();
+  ctx.moveTo(0, top + 20);
+  ctx.lineTo(0, bot - 20);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (let y = top + 40; y < bot; y += 92) {
+    const flick = Math.sin(t * 6 + y) > 0.92 ? 0.15 : 0.55;
+    ctx.fillStyle = `rgba(255, 214, 140, ${flick})`;
+    ctx.fillRect(-10, y, 20, 6);
+  }
+  const dark = ctx.createLinearGradient(0, top, 0, top + 220);
+  dark.addColorStop(0, "rgba(4, 6, 10, 0.92)");
+  dark.addColorStop(1, "rgba(4, 6, 10, 0)");
+  ctx.fillStyle = dark;
+  ctx.fillRect(l, top, r - l, 240);
+  const day = ctx.createLinearGradient(0, bot - 180, 0, bot);
+  day.addColorStop(0, "rgba(255, 236, 190, 0)");
+  day.addColorStop(1, "rgba(255, 236, 190, 0.55)");
+  ctx.fillStyle = day;
+  ctx.fillRect(l, bot - 180, r - l, 180);
+  ctx.fillStyle = "#1c2128";
+  ctx.fillRect(l - 46, top, 46, bot - top);
+  ctx.fillRect(r, top, 46, bot - top);
+  ctx.fillStyle = "#4a515a";
+  for (let y = top; y < bot; y += 28) {
+    ctx.fillRect(l - 8, y, 10, 16);
+    ctx.fillRect(r - 2, y, 10, 16);
+  }
+  ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 18; i++) {
+    const a = i * 1.7;
+    ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
+    ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
+  }
+  const order = [...TUNNEL_WRECKS].sort((a, b) => a.y - b.y);
+  for (const w of order) drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len);
+  ctx.fillStyle = "#6a6458";
+  for (let i = 0; i < 14; i++) {
+    const x = -78 + (i % 5) * 28;
+    const y = -210 + Math.floor(i / 5) * 46 + (i % 3) * 6;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(i * 0.7);
+    ctx.fillRect(-16, -5, 32, 10);
+    ctx.restore();
+  }
+  ctx.fillStyle = "rgba(90, 84, 72, 0.85)";
+  ctx.beginPath();
+  ctx.ellipse(-16, -120, 78, 22, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  if (sealing && fixT > 0) {
+    const k = Math.min(1, fixT / 1.5);
+    ctx.fillStyle = "#5c584e";
+    for (let i = 0; i < 8; i++) {
+      const y = bot - 28 - i * 10 * k;
+      ctx.fillRect(-70 + (i % 3) * 8, y, 140 - (i % 2) * 16, 12);
+    }
+  }
+}
+
+
+export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
+  ctx.fillStyle = "#1a4a62";
+  ctx.fillRect(-900, -700, 1800, 1400);
+  ctx.fillStyle = "rgba(232, 244, 248, 0.18)";
+  for (let i = 0; i < 6; i++) {
+    const y = -220 + i * 90 + Math.sin(t * 0.6 + i) * 8;
+    ctx.beginPath();
+    ctx.ellipse(Math.sin(t * 0.3 + i) * 40, y, 180, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#2a241c";
+  ctx.beginPath();
+  ctx.moveTo(-300, -120);
+  ctx.lineTo(250, -150);
+  ctx.lineTo(310, 0);
+  ctx.lineTo(250, 150);
+  ctx.lineTo(-300, 120);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#6a5640";
+  ctx.fillRect(-270, -128, 520, 256);
+  ctx.strokeStyle = "rgba(90, 70, 48, 0.55)";
+  ctx.lineWidth = 2;
+  for (let y = -110; y <= 110; y += 18) {
+    ctx.beginPath();
+    ctx.moveTo(-260, y);
+    ctx.lineTo(240, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#d7c7a4";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -24, 34, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-16, -24);
+  ctx.lineTo(16, -24);
+  ctx.moveTo(0, -40);
+  ctx.lineTo(0, -8);
+  ctx.stroke();
+  ctx.fillStyle = "#3a342c";
+  ctx.fillRect(-220, -70, 70, 90);
+  ctx.fillStyle = "#8ea8b4";
+  ctx.fillRect(-206, -54, 42, 22);
+  ctx.fillStyle = "#c4a15a";
+  for (let x = -240; x <= 230; x += 46) {
+    ctx.fillRect(x, -132, 6, 10);
+    ctx.fillRect(x, 124, 6, 10);
+  }
+}
+
+
+export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number) {
+  const lift = alt * 34;
+  ctx.save();
+  ctx.translate(x, y + 8);
+  ctx.fillStyle = `rgba(12, 14, 10, ${0.28 + (1 - alt) * 0.2})`;
+  ctx.beginPath();
+  ctx.ellipse(0, lift * 0.15, 34 + alt * 10, 14 + alt * 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y - lift);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#1c2218";
+  ctx.fillRect(-6, -3, 28, 6);
+  ctx.fillStyle = "#3e4a34";
+  ctx.beginPath();
+  ctx.roundRect(-28, -11, 46, 22, 8);
+  ctx.fill();
+  ctx.fillStyle = "#243028";
+  ctx.fillRect(-8, -13, 22, 26);
+  ctx.fillStyle = "#8ea8a4";
+  ctx.fillRect(-4, -8, 14, 16);
+  ctx.fillStyle = "#2a2418";
+  ctx.fillRect(-30, -14, 8, 4);
+  ctx.fillRect(-30, 10, 8, 4);
+  ctx.fillStyle = "#c4a15a";
+  ctx.fillRect(14, -3, 5, 6);
+  const blur = 0.35 + alt * 0.45;
+  ctx.save();
+  ctx.translate(-2, 0);
+  ctx.rotate(rotor);
+  ctx.strokeStyle = `rgba(210, 214, 206, ${blur})`;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-40, 0);
+  ctx.lineTo(40, 0);
+  ctx.moveTo(0, -40);
+  ctx.lineTo(0, 40);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#6a6458";
+  ctx.beginPath();
+  ctx.arc(22, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+
+export function drawTunnelCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, ride?: CityProp | null) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  if (ride) {
+    drawVehicle(ctx, ride, false);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(4, 10, 38, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e7d7a2";
+  ctx.fillRect(-34, -15, 70, 30);
+  ctx.fillStyle = "#c4b48a";
+  ctx.fillRect(-34, -15, 70, 7);
+  ctx.fillStyle = "#1c2430";
+  ctx.fillRect(-6, -11, 20, 22);
+  ctx.fillStyle = "#fff1c4";
+  ctx.fillRect(32, -9, 6, 5);
+  ctx.fillRect(32, 4, 6, 5);
+  ctx.fillStyle = "#2a2e34";
+  ctx.fillRect(-28, 11, 14, 6);
+  ctx.fillRect(16, 11, 14, 6);
+  ctx.restore();
+}
+
+
+function drawWreck(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, hue: string, len: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = "rgba(8, 8, 6, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(6, 10, len * 0.46, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = hue;
+  ctx.fillRect(-len / 2, -16, len, 32);
+  ctx.fillStyle = "#14181e";
+  ctx.fillRect(-len * 0.28, -12, len * 0.22, 14);
+  ctx.fillRect(len * 0.05, -12, len * 0.2, 14);
+  ctx.fillStyle = "#1a1e24";
+  ctx.beginPath();
+  ctx.moveTo(len / 2, -14);
+  ctx.lineTo(len / 2 + 16, -4);
+  ctx.lineTo(len / 2, 8);
+  ctx.fill();
+  ctx.fillStyle = "#2a2e34";
+  ctx.fillRect(-len / 2 - 2, 10, 16, 8);
+  ctx.fillRect(len / 2 - 18, 10, 16, 8);
+  ctx.restore();
+}
+
+
+export function drawIndoorMood(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = "rgba(12, 9, 6, 0.22)";
+  ctx.fillRect(0, 0, w, h);
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.78);
+  g.addColorStop(0, "rgba(0, 0, 0, 0)");
+  g.addColorStop(1, "rgba(0, 0, 0, 0.45)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}

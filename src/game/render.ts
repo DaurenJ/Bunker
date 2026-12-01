@@ -1,0 +1,81 @@
+// Отрисовка мира. Здесь только точка входа renderWorld; слои лежат в render/*.ts.
+import { Sim } from "./world";
+import { drawWeather, lightningAt, weatherAt } from "./weather";
+import { setFloraMotion, setFloraWind, setPushers } from "./flora";
+import { type Cam } from "./render/common";
+import { drawIndoorMood, drawTunnelCar, drawHeli } from "./render/scene";
+import { drawVignette } from "./render/light";
+import { drawField } from "./render/field";
+import { drawWells, drawGems, drawDrops } from "./render/pickups";
+import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
+import { drawEnemies } from "./render/zombie";
+import { drawCovers } from "./render/props";
+import { drawPlayer } from "./render/hero";
+import { drawTele, drawScorches, drawFlame, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters } from "./render/effects";
+
+export { type Cam, CAM_SPAN } from "./render/common";
+export { drawCinema } from "./render/ground";
+export { ZOMBIE_PAL, ZOMBIE_RUNNER, drawZombieBody, drawZombie } from "./render/zombie";
+export { drawHero } from "./render/hero";
+export { drawOrbit } from "./render/effects";
+
+
+export function renderWorld(
+  ctx: CanvasRenderingContext2D,
+  sim: Sim,
+  cam: Cam,
+  w: number,
+  h: number,
+  t: number,
+  reduced: boolean,
+  dpr: number,
+) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#4d5a32";
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const zoom = cam.zoom || 1;
+  setFloraMotion(reduced);
+  const wx = weatherAt(sim.stageN, sim.stageT);
+  setFloraWind(wx.wind);
+  setPushers(
+    [sim.player, ...sim.allies.filter((a) => a.connected), ...sim.enemies.filter((e) => e.alive && e.kind !== "block")],
+    sim.player.x,
+    sim.player.y,
+    24,
+  );
+  const z = zoom * dpr;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.setTransform(z, 0, 0, z, Math.round((w / 2) * dpr - cam.x * z), Math.round((h / 2) * dpr - cam.y * z));
+
+  drawField(ctx, sim, cam, w, h, zoom, dpr);
+  const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
+  if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride);
+  drawCovers(ctx, sim);
+  drawWells(ctx, sim, t);
+  drawGems(ctx, sim, t);
+  drawDrops(ctx, sim, t);
+  drawEnemies(ctx, sim, t);
+  drawEnemyBullets(ctx, sim);
+  drawFriendBullets(ctx, sim, t);
+  drawTurrets(ctx, sim);
+  drawTele(ctx, sim);
+  drawOrbit(ctx, sim, t, 0);
+  drawPlayer(ctx, sim, t);
+  if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor);
+  drawFlame(ctx, sim);
+  drawScorches(ctx, sim);
+  drawLamp(ctx, sim);
+  drawOrbit(ctx, sim, t, 1);
+  drawParticles(ctx, sim);
+  drawFloaters(ctx, sim);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (!sim.attract) {
+    const shade = 0.22 + sim.light * 0.15;
+    drawVignette(ctx, w, h, shade);
+  }
+  if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
+  else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced);
+}

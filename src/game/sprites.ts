@@ -1,0 +1,63 @@
+import { asset } from "./asset";
+
+export const art = {
+  player: null as HTMLImageElement | null,
+  idle: null as HTMLImageElement | null,
+  shoot: null as HTMLImageElement | null,
+  hurt: null as HTMLImageElement | null,
+  run: null as HTMLImageElement | null,
+  walk8: null as HTMLImageElement | null,
+  bullet: null as HTMLImageElement | null,
+  grass: null as HTMLImageElement | null,
+  muzzle: null as HTMLImageElement | null,
+  coin: null as HTMLImageElement | null,
+  sack: null as HTMLImageElement | null,
+  death: null as HTMLImageElement | null,
+  dodge: null as HTMLImageElement | null,
+};
+
+function load(src: string) {
+  return new Promise<HTMLImageElement>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(img);
+    img.src = src;
+  });
+}
+
+let pending: Promise<void> | null = null;
+
+export function loadArt() {
+  if (typeof window === "undefined" || typeof Image === "undefined") return Promise.resolve();
+  if (pending) return pending;
+  pending = (async () => {
+    const [grass, coin, sack, bullet] = await Promise.all([
+      load(asset("sprites/grass.png")),
+      load(asset("sprites/coin.png")),
+      load(asset("sprites/sack.png")),
+      load(asset("sprites/bullet.png")),
+    ]);
+    if (grass.width > 0) art.grass = grass;
+    if (coin.width > 0) art.coin = coin;
+    if (sack.width > 0) art.sack = sack;
+    if (bullet.width > 0) art.bullet = bullet;
+  })();
+  return pending;
+}
+
+export function drawGround(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  cols: number,
+  rows: number,
+  col: number,
+  row: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const cw = img.width / cols;
+  const ch = img.height / rows;
+  ctx.drawImage(img, col * cw, row * ch, cw, ch, x - w / 2, y - h * 0.88, w, h);
+}

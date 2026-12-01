@@ -1,0 +1,297 @@
+import type { DraftCard, WeaponId } from "../types";
+import { STEP_XP, magFor, type Enemy, type Ally, type SimEvent } from "./shared";
+import type { Sim } from "./core";
+import { CARD_CAP } from "../upgrades";
+
+// Опыт, карты прокачки, оружие и пассивки
+export const progressMethods = {
+
+  addXp(this: Sim, val: number, events: SimEvent[], slot = 0): void {
+    if (this.attract) return;
+    const body = this.coop && slot > 0 ? this.allies.find((a) => a.slot === slot) : this.player;
+    if (!body) return;
+    body.xp += val;
+    this.pumpOffers(events);
+  },
+
+
+  gainXp(this: Sim, slot: number, val: number, events: SimEvent[]): void {
+    const body = slot === 0 ? this.player : this.allies.find((a) => a.slot === slot);
+    if (!body) return;
+    body.xp += val;
+    this.pumpOffers(events);
+  },
+
+
+  pumpOffers(this: Sim, events: SimEvent[]): void {
+    if (this.attract) return;
+    const slots: number[] = [];
+    if (!this.coop || (this.slot0in && this.player.alive && !this.player.away && !this.player.dying)) slots.push(0);
+    if (this.coop) {
+      for (const a of this.allies) if (a.connected && a.alive && !a.away && !a.dying) slots.push(a.slot);
+    }
+    for (const slot of slots) {
+      if (this.offers.has(slot)) continue;
+      const body = slot === 0 ? this.player : this.allies.find((a) => a.slot === slot);
+      if (!body || !body.alive || body.dying) continue;
+      if (body.xp < STEP_XP(body.level)) continue;
+      body.xp -= STEP_XP(body.level);
+      body.level += 1;
+      body.cooldownMul = Math.max(0.62, body.cooldownMul * 0.975);
+      body.speedMul *= 1.018;
+      body.hp = Math.min(body.maxHp, body.hp + 8);
+      body.popT = 0.46;
+      if (slot === 0) {
+        this.kick(1.8, 3);
+        this.flash = Math.min(0.28, this.flash + 0.12);
+      }
+      this.openSlotOffer(slot, events);
+    }
+  },
+
+
+  openSlotOffer(this: Sim, slot: number, events: SimEvent[]): void {
+    const cards = slot === 0 ? this.draft() : this.draftFor(this.allies.find((a) => a.slot === slot));
+    if (!cards.length) return;
+    this.offers.set(slot, cards);
+    if (slot === 0) this.pendingCards = cards;
+    events.push({ type: "levelup", slot, cards });
+  },
+
+
+  pumpLevel(this: Sim, slot: number): DraftCard[] | null {
+    const leftover: SimEvent[] = [];
+    this.gainXp(slot, 0, leftover);
+    const hit = leftover.find((ev) => ev.type === "levelup");
+    return hit && hit.type === "levelup" ? hit.cards : null;
+  },
+
+
+  draftFor(this: Sim, ally: Ally | undefined): DraftCard[] {
+    if (!ally) return this.draft();
+    let cards: DraftCard[] = [];
+    this.withAlly(ally, () => {
+      cards = this.draft();
+    });
+    return cards;
+  },
+
+
+  withAlly(this: Sim, ally: Ally, fn: () => void): void {
+    const p = this.player;
+    const saved = {
+      weapons: this.weapons,
+      passives: this.passives,
+      damageMul: p.damageMul,
+      cooldownMul: p.cooldownMul,
+      speedMul: p.speedMul,
+      magnet: p.magnet,
+      extra: p.extra,
+      regen: p.regen,
+      thorns: p.thorns,
+      maxHp: p.maxHp,
+      hp: p.hp,
+      level: p.level,
+    };
+    this.weapons = ally.weapons;
+    this.passives = ally.passives;
+    p.damageMul = ally.damageMul;
+    p.cooldownMul = ally.cooldownMul;
+    p.speedMul = ally.speedMul;
+    p.magnet = ally.magnet;
+    p.extra = ally.extra;
+    p.regen = ally.regen;
+    p.thorns = ally.thorns;
+    p.maxHp = ally.maxHp;
+    p.hp = ally.hp;
+    p.level = ally.level;
+    fn();
+    ally.weapons = this.weapons;
+    ally.passives = this.passives;
+    ally.damageMul = p.damageMul;
+    ally.cooldownMul = p.cooldownMul;
+    ally.speedMul = p.speedMul;
+    ally.magnet = p.magnet;
+    ally.extra = p.extra;
+    ally.regen = p.regen;
+    ally.thorns = p.thorns;
+    ally.maxHp = p.maxHp;
+    ally.hp = Math.min(p.hp, p.maxHp);
+    ally.level = p.level;
+    this.weapons = saved.weapons;
+    this.passives = saved.passives;
+    p.damageMul = saved.damageMul;
+    p.cooldownMul = saved.cooldownMul;
+    p.speedMul = saved.speedMul;
+    p.magnet = saved.magnet;
+    p.extra = saved.extra;
+    p.regen = saved.regen;
+    p.thorns = saved.thorns;
+    p.maxHp = saved.maxHp;
+    p.hp = saved.hp;
+    p.level = saved.level;
+  },
+
+
+  xpNext(this: Sim, level?: number): number {
+    return STEP_XP(level ?? this.player.level);
+  },
+
+
+  barrelReady(this: Sim, angle: number): boolean {
+    const d = Math.atan2(Math.sin(angle - this.player.facing), Math.cos(angle - this.player.facing));
+    return Math.abs(d) < 0.2;
+  },
+
+
+  targetWithin(this: Sim, dist: number): Enemy | null {
+    const t = this.nearest();
+    if (!t) return null;
+    const dx = t.x - this.player.x;
+    const dy = t.y - this.player.y;
+    if (dx * dx + dy * dy > dist * dist) return null;
+    return t;
+  },
+
+
+  nearest(this: Sim): Enemy | null {
+    return this.closest(this.player.x, this.player.y, 520, false);
+  },
+
+
+  addWeapon(this: Sim, id: WeaponId): void {
+    if (id === "mg") {
+      const existing = this.weapons.find((w) => w.id === "mg");
+      if (!existing && this.weapons.length >= 6) return;
+      this.grantClip("mg", existing);
+      return;
+    }
+    const existing = this.weapons.find((w) => w.id === id);
+    if (existing) {
+      existing.level = Math.min(5, existing.level + 1);
+      if (id === "orbit") this.syncOrbit(existing.level);
+      if (id === "turret") this.placeTurret(existing.level);
+      return;
+    }
+    if (this.weapons.length >= 6) return;
+    this.weapons.push({ id, level: 1, cd: 0.2, ammo: magFor(id), mag: magFor(id) });
+    if (id === "orbit") this.syncOrbit(1);
+    if (id === "turret") this.placeTurret(1);
+  },
+
+
+  syncOrbit(this: Sim, level: number): void {
+    this.orbit.level = level;
+    this.orbit.count = level;
+    this.orbit.radius = 36 + level * 2;
+    this.orbit.dmg = 14 + level * 4;
+    this.orbit.size = 12 + level;
+  },
+
+
+  /** Стоя лечит до полного. В лазарете — быстрее. */
+  standingKit(this: Sim, body: { hp: number; maxHp?: number; x?: number; y?: number }, dt: number): void {
+    if (this.attract || body.hp <= 0) return;
+    const max = body.maxHp ?? body.hp;
+    if (body.hp >= max) return;
+    const med = this.indoors && !this.street && !this.tunnel && (body.y ?? 99) < -260 && (body.x ?? 0) < 200;
+    const n = Math.max(1, Math.min(10, this.stageN));
+    const rate = (0.45 + (n - 1) * 0.35) * (med ? 5 : 1);
+    body.hp = Math.min(max, body.hp + rate * dt);
+  },
+
+
+  addPassive(this: Sim, id: string): void {
+    this.passives[id] = (this.passives[id] ?? 0) + 1;
+    const p = this.player;
+    if (id === "damage") p.damageMul *= 1.18;
+    if (id === "haste") p.cooldownMul *= 0.88;
+    if (id === "hull") {
+      p.maxHp += 25;
+      p.hp += 25;
+    }
+    if (id === "swift") p.speedMul *= 1.12;
+    if (id === "magnet") p.magnet += 42;
+  },
+
+
+  draft(this: Sim): DraftCard[] {
+    const bag: DraftCard[] = [];
+    const arms: WeaponId[] = ["mg", "bazooka", "orbit", "nova", "lance", "well"];
+    if (!this.street && !this.tunnel && !this.indoors) arms.push("turret");
+    for (const id of arms) {
+      const owned = this.weapons.find((w) => w.id === id);
+      const level = owned?.level ?? 0;
+      if (level >= 5) continue;
+      if (!owned && this.weapons.length >= 6) continue;
+      const next = level + 1;
+      bag.push({
+        key: `${id}-${next}-${Math.floor(this.rng() * 9999)}`,
+        kind: "weapon",
+        weaponId: id,
+        level: next,
+        rarity: next >= 4 ? "epic" : next >= 2 ? "rare" : "common",
+      });
+    }
+    const shuffle = (arr: DraftCard[]) => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        const swap = arr[i]!;
+        arr[i] = arr[j]!;
+        arr[j] = swap;
+      }
+    };
+    // Пассивные улучшения (урон, скорострельность, пробивание…) — чтобы уровни давали выбор и после того, как оружие набрано.
+    const passiveBag: DraftCard[] = [];
+    for (const [id, cap] of Object.entries(CARD_CAP)) {
+      const level = this.passives[id] ?? 0;
+      if (level >= cap) continue;
+      const next = level + 1;
+      passiveBag.push({
+        key: `${id}-${next}-${Math.floor(this.rng() * 9999)}`,
+        kind: "passive",
+        passiveId: id,
+        level: next,
+        rarity: next >= 4 ? "epic" : next >= 2 ? "rare" : "common",
+      });
+    }
+    shuffle(bag);
+    shuffle(passiveBag);
+    // Обычно 2 оружия + 1 улучшение; иногда 1 + 2. Если оружия мало — добираем улучшениями.
+    let wantPassive = Math.min(passiveBag.length, bag.length >= 2 ? 1 : 3 - bag.length);
+    if (bag.length >= 2 && passiveBag.length >= 2 && this.rng() < 0.3) wantPassive = 2;
+    const out = [...bag.slice(0, 3 - wantPassive), ...passiveBag.slice(0, wantPassive)];
+    for (const c of [...bag.slice(3 - wantPassive), ...passiveBag.slice(wantPassive)]) {
+      if (out.length >= 3) break;
+      out.push(c);
+    }
+    shuffle(out);
+    return out.slice(0, 3);
+  },
+
+
+  applyCard(this: Sim, card: DraftCard, slot = 0): void {
+    if (!this.coop) this.frozen = false;
+    this.offers.delete(slot);
+    const use = () => {
+      if (card.kind === "weapon" && card.weaponId) this.addWeapon(card.weaponId);
+      if (card.kind === "passive" && card.passiveId) {
+        if (card.passiveId.startsWith("c-")) this.bumpUpgrade(card.passiveId);
+        else this.addPassive(card.passiveId);
+        if (card.passiveId === "back" || card.passiveId === "boots" || card.passiveId === "focus") {
+          this.stylePop = 0.65;
+          this.stylePopId = card.passiveId;
+        }
+      }
+    };
+    if (slot > 0) {
+      const ally = this.allies.find((a) => a.slot === slot);
+      if (ally) this.withAlly(ally, use);
+      return;
+    }
+    use();
+    if (this.fieldCard) this.leaveBunker();
+  },
+};
+
+export type ProgressApi = typeof progressMethods;

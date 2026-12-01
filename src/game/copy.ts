@@ -1,0 +1,195 @@
+import { STAGE_LOOP } from "./stages";
+
+export type Lang = "ru" | "en";
+
+export const STR = {
+  title: { ru: "Прорыв к бункеру", en: "Break for the Bunker" },
+  tagline: {
+    ru: "С ружьём через город, туннель и поле — до бункера.",
+    en: "Shotgun in hand, through the city, tunnel and field, to the bunker.",
+  },
+  loading: { ru: "Загрузка", en: "Loading" },
+  play: { ru: "Играть", en: "Play" },
+  settings: { ru: "Настройки", en: "Settings" },
+  fullscreen: { ru: "⛶ На весь экран", en: "⛶ Full screen" },
+  exitFull: { ru: "Обычный экран", en: "Exit full screen" },
+  back: { ru: "Назад", en: "Back" },
+  resume: { ru: "Продолжить", en: "Resume" },
+  retry: { ru: "Заново", en: "Retry" },
+  menu: { ru: "В меню", en: "Menu" },
+  pause: { ru: "Пауза", en: "Paused" },
+  lost: { ru: "Связь потеряна", en: "Signal lost" },
+  cleared: { ru: "Зачистка завершена", en: "Clearance complete" },
+  pick: { ru: "Выберите усиление", en: "Choose an upgrade" },
+  record: { ru: "Рекорд", en: "Best" },
+  score: { ru: "Счёт", en: "Score" },
+  time: { ru: "Время", en: "Time" },
+  kills: { ru: "Убийства", en: "Kills" },
+  level: { ru: "Уровень", en: "Level" },
+  combo: { ru: "Комбо", en: "Combo" },
+  starter: { ru: "Стартовое оружие", en: "Starting weapon" },
+  master: { ru: "Общая громкость", en: "Master" },
+  music: { ru: "Музыка", en: "Music" },
+  sfx: { ru: "Эффекты", en: "Effects" },
+  shake: { ru: "Тряска камеры", en: "Screen shake" },
+  motion: { ru: "Меньше движения", en: "Reduce motion" },
+  lang: { ru: "Язык", en: "Language" },
+  hint: {
+    ru: "WASD — ход · F — дробь · стреляет сам",
+    en: "WASD to move · F for buckshot · auto fire",
+  },
+  hintTouch: {
+    ru: "Стик — ход · кнопка внизу — дробь · стреляет сам",
+    en: "Stick to move · bottom button for buckshot · auto fire",
+  },
+  nudge: { ru: "Веди пальцем", en: "Drag to move" },
+  dmg: { ru: "Урон", en: "Damage" },
+  taken: { ru: "Получено", en: "Taken" },
+  weapons: { ru: "Оружие", en: "Weapons" },
+  newBest: { ru: "Новый рекорд", en: "New best" },
+  unlocked: { ru: "Открыто", en: "Unlocked" },
+  locked: { ru: "Закрыто", en: "Locked" },
+  surviveToUnlock: { ru: "Выживите", en: "Survive" },
+  killsToUnlock: { ru: "убийств", en: "kills" },
+  wave: { ru: "Уровень", en: "Stage" },
+  boss: { ru: "Босс", en: "Boss" },
+  hp: { ru: "Жизнь", en: "Life" },
+  common: { ru: "Обычное", en: "Common" },
+  rare: { ru: "Редкое", en: "Rare" },
+  epic: { ru: "Эпическое", en: "Epic" },
+  style: { ru: "Стиль", en: "Style" },
+  achievements: { ru: "Достижения", en: "Achievements" },
+} as const;
+
+export function t(key: keyof typeof STR, lang: Lang): string {
+  return STR[key][lang];
+}
+
+export const WEAPON_COPY: Record<
+  string,
+  { name: { ru: string; en: string }; desc: { ru: string; en: string } }
+> = {
+  pulse: {
+    name: { ru: "Ствол", en: "Blaster" },
+    desc: { ru: "Своя пушка. С 4 уровня бьёт очередью.", en: "Your gun. Bursts from level 4." },
+  },
+  mg: {
+    name: { ru: "Пулемёт", en: "MG" },
+    desc: { ru: "100 патронов, +80 за уровень. С дробовиком пробивает.", en: "100 rounds, +80 per level. Pierces with the Slug." },
+  },
+  bazooka: {
+    name: { ru: "Базука", en: "Bazooka" },
+    desc: { ru: "10 ракет. Взрыв бьёт всех рядом.", en: "10 rockets. The blast hits everyone nearby." },
+  },
+  orbit: {
+    name: { ru: "Штыки", en: "Bayonets" },
+    desc: { ru: "Колют ближайшего. Уровень — ещё штык. С огнемётом жгут.", en: "Stab the nearest foe. +1 blade per level. Burn with the flamethrower." },
+  },
+  nova: {
+    name: { ru: "Граната", en: "Grenade" },
+    desc: { ru: "Взрыв при падении. С огнемётом оставляет огонь.", en: "Bursts on landing. Leaves fire with the flamethrower." },
+  },
+  lance: {
+    name: { ru: "Дробовик", en: "Slug" },
+    desc: { ru: "Сильный выстрел навылет. Его уровень усиливает и дробь с кнопки.", en: "A heavy shot. Its level also powers the buckshot button." },
+  },
+  well: {
+    name: { ru: "Огнемёт", en: "Flamethrower" },
+    desc: { ru: "Струя огня, зомби горят. Уровень — длиннее и шире.", en: "A jet of fire. Levels reach farther and wider." },
+  },
+  arc: {
+    name: { ru: "Цепь", en: "Chain" },
+    desc: { ru: "Молния прыгает с зомби на зомби.", en: "Lightning jumps from zombie to zombie." },
+  },
+  gl: {
+    name: { ru: "Гранатомёт", en: "Launcher" },
+    desc: { ru: "5 залпов, +4 за уровень. С огнемётом жжёт землю.", en: "5 blasts, +4 per level. Scorches ground with the flamethrower." },
+  },
+  turret: {
+    name: { ru: "Турель", en: "Turret" },
+    desc: { ru: "Стреляет с бункера в центре. Сломают — отстроится.", en: "Fires from the center bunker. Rebuilds if broken." },
+  },
+};
+
+export const PASSIVE_COPY: Record<
+  string,
+  { name: { ru: string; en: string }; desc: { ru: string; en: string } }
+> = {
+  damage: {
+    name: { ru: "Калибр", en: "Caliber" },
+    desc: { ru: "+18% урона всему оружию.", en: "+18% damage for every weapon." },
+  },
+  haste: {
+    name: { ru: "Скорость", en: "Cadence" },
+    desc: { ru: "Оружие стреляет на 12% чаще.", en: "Weapons fire 12% faster." },
+  },
+  hull: {
+    name: { ru: "Живучесть", en: "Grit" },
+    desc: { ru: "+25 к здоровью.", en: "+25 max life." },
+  },
+  swift: {
+    name: { ru: "Шаг", en: "Stride" },
+    desc: { ru: "+12% к скорости бега.", en: "+12% move speed." },
+  },
+  magnet: {
+    name: { ru: "Хватка", en: "Reach" },
+    desc: { ru: "Опыт летит к тебе. Уровень — с ещё большей дали.", en: "XP flies to you. Levels pull from farther." },
+  },
+  regen: {
+    name: { ru: "Аптечка", en: "Trauma kit" },
+    desc: { ru: "Стоя лечит до полного. Уровень — быстрее.", en: "Heals to full while you stand. Levels are faster." },
+  },
+  multi: {
+    name: { ru: "Очередь", en: "Burst" },
+    desc: { ru: "+1 снаряд стреляющему оружию.", en: "+1 shot for firing weapons." },
+  },
+  back: {
+    name: { ru: "Спина", en: "Rear" },
+    desc: { ru: "Бьёт тех, кто заходит сзади. Уровень — дальше.", en: "Hits enemies behind you. Levels reach farther." },
+  },
+  boots: {
+    name: { ru: "Отскок", en: "Kick" },
+    desc: { ru: "Отскок чаще и сильнее отталкивает.", en: "Dodge returns faster and shoves harder." },
+  },
+  focus: {
+    name: { ru: "Метка", en: "Mark" },
+    desc: { ru: "Больше урона по зомби перед их ударом.", en: "More damage to zombies about to strike." },
+  },
+};
+
+// ───────── Перевод надписей, которые симуляция выдаёт по-русски (баннеры, задание, имя босса) ─────────
+
+const LIVE_EN: Record<string, string> = {
+  "БОСС НЕ ВЫШЕЛ": "THE BOSS NEVER SHOWED",
+  "БОСС ПОВЕРЖЕН": "BOSS DOWN",
+  "ОСТАНКИ СЛИВАЮТСЯ": "THE REMAINS ARE MERGING",
+  "ЗАДАНИЕ ВЫПОЛНЕНО": "OBJECTIVE COMPLETE",
+  "ОПАСНОСТЬ! ЗОНА СЖИМАЕТСЯ!": "DANGER! THE ZONE IS SHRINKING!",
+  "УСИЛЕНИЕ": "POWER-UP",
+  "ПАТРОНЫ": "AMMO",
+  "ПУЛЕМЁТ": "MACHINE GUN",
+  "Задание выполнено": "Objective complete",
+  "Останки": "Remains",
+  "Любые": "Any",
+  "Толстяки": "Brutes",
+  "Плевальщики": "Spitters",
+  "Подрывники": "Bombers",
+  "Делящиеся": "Splitters",
+  "Бегуны": "Runners",
+  "Ползуны": "Crawlers",
+};
+
+for (const st of STAGE_LOOP) {
+  LIVE_EN[st.bossTitle.ru] = st.bossTitle.en;
+  LIVE_EN[st.name.ru] = st.name.en;
+}
+
+/** Русская надпись из симуляции → текст на нужном языке. Неизвестный текст возвращается как есть. */
+export function liveText(text: string | null, lang: Lang): string | null {
+  if (!text || lang === "ru") return text;
+  const hit = LIVE_EN[text];
+  if (hit) return hit;
+  const m = /^Задание: (.+?) (\d+)\/(\d+)( с)?$/.exec(text);
+  if (m) return `Objective: ${LIVE_EN[m[1]!] ?? m[1]} ${m[2]}/${m[3]}${m[4] ? " s" : ""}`;
+  return text;
+}

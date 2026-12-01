@@ -1,0 +1,418 @@
+import type { DraftCard, EnemyKind } from "../types";
+import type { Biome, StagePhase } from "../stages";
+import type { City, CityProp } from "../city";
+import type { RunSave } from "../save";
+import { waveBudget } from "../upgrades";
+import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
+import { lifecycleMethods } from "./lifecycle";
+import { coopMethods } from "./coop";
+import { movementMethods } from "./movement";
+import { loopMethods } from "./loop";
+import { directorMethods } from "./director";
+import { locationsMethods } from "./locations";
+import { wavesMethods } from "./waves";
+import { objectiveMethods } from "./objective";
+import { heroMethods } from "./hero";
+import { sceneryMethods } from "./scenery";
+import { spawningMethods } from "./spawning";
+import { enemiesMethods } from "./enemies";
+import { weaponsMethods } from "./weapons";
+import { projectilesMethods } from "./projectiles";
+import { combatMethods } from "./combat";
+import { lootMethods } from "./loot";
+import { progressMethods } from "./progress";
+import { persistenceMethods } from "./persistence";
+import { fxMethods } from "./fx";
+import { remainsMethods } from "./remains";
+import { corpsesMethods } from "./corpses";
+import type { LifecycleApi } from "./lifecycle";
+import type { CoopApi } from "./coop";
+import type { MovementApi } from "./movement";
+import type { LoopApi } from "./loop";
+import type { DirectorApi } from "./director";
+import type { LocationsApi } from "./locations";
+import type { WavesApi } from "./waves";
+import type { ObjectiveApi } from "./objective";
+import type { HeroApi } from "./hero";
+import type { SceneryApi } from "./scenery";
+import type { SpawningApi } from "./spawning";
+import type { EnemiesApi } from "./enemies";
+import type { WeaponsApi } from "./weapons";
+import type { ProjectilesApi } from "./projectiles";
+import type { CombatApi } from "./combat";
+import type { LootApi } from "./loot";
+import type { ProgressApi } from "./progress";
+import type { PersistenceApi } from "./persistence";
+import type { FxApi } from "./fx";
+import type { RemainsApi } from "./remains";
+import type { CorpsesApi } from "./corpses";
+
+// Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
+export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi {}
+
+export class Sim {
+
+  rng = mulberry32(1);
+
+  attract = false;
+
+  frozen = false;
+
+  player: PlayerState = makePlayer();
+
+  weapons: WeaponState[] = [];
+
+  clipRank = { mg: 0, gl: 0 };
+
+  enemies: Enemy[] = [];
+
+  bullets: Bullet[] = [];
+
+  gems: Gem[] = [];
+
+  drops: Drop[] = [];
+
+  wells: Well[] = [];
+
+  glows: Glow[] = [];
+
+  turrets: Turret[] = [];
+
+  particles: Particle[] = [];
+
+  /** Останки зомби на уровне с боссом-сгустком (см. sim/remains.ts). */
+  remains: Remain[] = [];
+
+  /** Падающие и лежащие тела убитых зомби (см. sim/corpses.ts). */
+  corpses: Corpse[] = [];
+
+  /** Предупреждение «останки сливаются» уже показано в этой волне. */
+  blobWarned = false;
+
+  floaters: Floater[] = [];
+
+  orbit = { count: 0, radius: 58, dmg: 0, ang: 0, size: 8, level: 0 };
+
+  bayonetAng: number[] = [];
+
+  bayonetReach = 62;
+
+  spawnAcc = 0;
+
+  nextElite = 55;
+
+  nextApe = 28;
+
+  bossAlive = false;
+
+  bossName: string | null = null;
+
+  bossNo = 0;
+
+  /** Пауза перед повторной попыткой выпустить босса. */
+  bossRetry = 0;
+
+  wave = 1;
+
+  stageN = 1;
+
+  /** Первая волна: внутри бункера или на улице, карта меньше поля. */
+  indoors = false;
+
+  /** Волны 1–2: улица от дома к бункеру. */
+  street = false;
+
+  /** Волна 3: затор в туннеле. */
+  tunnel = false;
+
+  /** После города: машина подъезжает, герой садится и уезжает. */
+  ending: { stage: "arrive" | "walk" | "board" | "leave"; t: number; s: number; v: number; sT: number; out: number } | null = null;
+
+  heroHidden = false;
+
+  /** Въезд в туннель и выезд на той же машине. */
+  arrival: { stage: "drive" | "stop" | "out" | "door" | "inside" | "approach" | "sit" | "depart"; t: number; v: number; where: "tunnel" | "field" } | null = null;
+
+  tunnelCar: { x: number; y: number; ang: number } | null = null;
+
+  /** Корабль после вертолёта: палуба, дальше оборона. */
+  ship = false;
+
+  /** Кружок в начале: гаснет с первым движением. */
+  teach = false;
+
+  /** Пауза перед итогом, когда палуба удержана. */
+  shipHold = 0;
+
+  /** Финал поля: вертолёт увозит на корабль, это ещё не конец. */
+  heli: { stage: "in" | "land" | "walk" | "board" | "up" | "away" | "drop" | "off"; t: number; x: number; y: number; alt: number; lx: number; ly: number; rotor: number } | null = null;
+
+  /** Та самая машина из города: на ней въезжают в туннель и на поле. */
+  ride: CityProp | null = null;
+
+  /** Бункер зачищен — ждём, пока герой дойдёт до двери. */
+  bunkerWait = false;
+
+  /** 0..1.7 — друг чинит дверь. */
+  fixT = 0;
+
+  /** Сколько герой стоит на улице. Чем дольше, тем плотнее обхват. */
+  stillT = 0;
+
+  /** Еда и ящик в бункере, по одному разу. */
+  ration = true;
+
+  crate = true;
+
+  /** Пулемёты в верхних углах бункера. */
+  gunL = true;
+
+  gunR = true;
+
+  /** После починки двери ждём выбор карты, потом выход. */
+  fieldCard = false;
+
+  /** Секунды, пока герой сам выходит из двери бункера. */
+  exitWalk = 0;
+
+  cleared = false;
+
+  stageT = 0;
+
+  waveBudget = 36;
+
+  waveSpawned = 0;
+
+  // Задание на волну (sim/objective.ts)
+  objKind: "" | "kills" | "nohit" | "any" | "remains" = "";
+
+  objEnemy: EnemyKind = "wisp";
+
+  objName = "";
+
+  objGoal = 0;
+
+  objProg = 0;
+
+  objDone = false;
+
+  objT = 0;
+
+  countSpawn = false;
+
+  restT = 0;
+
+  allowBoss = false;
+
+  bossKills = 0;
+
+  maxCombo = 0;
+
+  tele: { k: number; x: number; y: number; r: number; a: number; t: number; max: number } | null = null;
+
+  netOffer = [false, false, false, false];
+
+  netSkillMax = [9, 9, 9, 9];
+
+  skillCd = [0, 0, 0, 0];
+
+  skillLeft = [0, 0, 0, 0];
+
+  covers: Cover[] = [];
+
+  scenery: SceneryBit[] = [];
+
+  ponds: { x: number; y: number; rx: number; ry: number; rot: number }[] = [];
+
+  phase: StagePhase = "wave";
+
+  biome: Biome = "day";
+
+  light = 0;
+
+  ground: "field" | "desert" | "meadow" = "field";
+
+  groundFrom: "field" | "desert" | "meadow" = "field";
+
+  groundMix = 1;
+
+  /** Город на первых волнах: дороги, машины, дома. */
+  city: City | null = null;
+
+  nightLatch = false;
+
+  banner = "";
+
+  bannerT = 0;
+
+  zoneR = 1;
+
+  zonePhase: "idle" | "shrink" | "hold" | "open" = "idle";
+
+  zoneAnim = 0;
+
+  zoneHold = 0;
+
+  nextZone = 90;
+
+  surgeT = 0;
+
+  surgeOn = false;
+
+  passives: Record<string, number> = {};
+
+  stylePop = 0;
+
+  stylePopId = "";
+
+  pendingCards: DraftCard[] = [];
+
+  aiTx = 0;
+
+  aiTy = 0;
+
+  aiT = 0;
+
+  rumble = 0;
+
+  shake = 0;
+
+  punch = 0;
+
+  flash = 0;
+
+  flameT = 0;
+
+  flameReach = 120;
+
+  flameX = 0;
+
+  flameY = 0;
+
+  flameAng = 0;
+
+  flameDot = 0.94;
+
+  scorches: Scorch[] = Array.from({ length: 28 }, () => ({ alive: false, x: 0, y: 0, r: 0, ttl: 0, max: 1 }));
+
+  mobile = false;
+
+  enemyCap = 130;
+
+  aliveN = 0;
+
+  bins: Enemy[][] = Array.from({ length: 128 }, () => []);
+
+  binUsed: number[] = [];
+
+  gridReady = false;
+
+  stamp = 1;
+
+  sepBuf: Enemy[] = [];
+
+  sepOff = 0;
+
+  foeBuf: Bullet[] = [];
+
+  palBuf: Bullet[] = [];
+
+  pCursor = 0;
+
+  particleCap = 420;
+
+  warnT = 0;
+
+  nextEvent = 36;
+
+  eclipseT = 0;
+
+  nextGl = 28;
+
+  nextHeart = 16;
+
+  nextGroan = 2;
+
+  /** Секунды до отстройки разбитой турели (0 — не отстраивается). */
+  turretRespawn = 0;
+
+  nextMg = 90;
+
+  rearT = 0;
+
+  nextPrize = 22;
+
+  rush = 0;
+
+  chaining = false;
+
+  coop = false;
+
+  allies: Ally[] = [];
+
+  shotOwner = 0;
+
+  /** Где у героя кончик ствола относительно его позиции (по слотам). Заполняет отрисовка. */
+  muzzleOff: ({ x: number; y: number } | undefined)[] = [];
+
+  gunCds: number[][] = [];
+
+  slot0in = true;
+
+  playerWait = 0;
+
+  coopOver = false;
+
+  viewSlot = 0;
+
+  offers = new Map<number, DraftCard[]>();
+
+  tints = [0, 1, 2, 3];
+
+  ghostX = [0, 0, 0, 0];
+
+  ghostY = [0, 0, 0, 0];
+
+  ghostPX = [0, 0, 0, 0];
+
+  ghostPY = [0, 0, 0, 0];
+
+  ghostT = [0, 0, 0, 0];
+
+  ghostPT = [0, 0, 0, 0];
+
+  ghostOn = [false, false, false, false];
+
+  netClock = 0;
+
+  netSeq = 0;
+
+  netSeen = 0;
+
+  netDelay = 48;
+
+  netMark = 0;
+
+  matchId = 0;
+
+  freshBoot = false;
+
+  nextGid = 0;
+
+  nextNid = 0;
+
+  savePulse = 0;
+
+  checkpoint: RunSave | null = null;
+
+  critRoll = 1;
+
+  critFlash = false;
+
+
+  constructor() {
+    this.alloc();
+  }
+}
+
+Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods);

@@ -1,0 +1,35 @@
+type L = { ru: string; en: string };
+
+export const HERO = { hp: 110, speed: 1.05, cd: 0.9 };
+export const SKILL_CD = 12;
+
+export const CARD: Record<string, { name: L; desc: L }> = {
+  "c-sd": { name: { ru: "Урон", en: "Damage" }, desc: { ru: "+12% урона снарядов", en: "+12% shot damage" } },
+  "c-sr": { name: { ru: "Скорострельность", en: "Fire rate" }, desc: { ru: "Стреляет чаще", en: "Fires more often" } },
+  "c-ss": { name: { ru: "Скорость снарядов", en: "Velocity" }, desc: { ru: "Снаряды летят быстрее и дальше", en: "Shots fly faster and farther" } },
+  "c-sp": { name: { ru: "Пробивание", en: "Pierce" }, desc: { ru: "Снаряд проходит ещё через 1 врага", en: "Each shot passes through 1 more enemy" } },
+  "c-sx": { name: { ru: "Доп. снаряд", en: "Extra shot" }, desc: { ru: "+1 снаряд в каждом залпе", en: "+1 shot in every volley" } },
+  "c-hp": { name: { ru: "Закалка", en: "Toughness" }, desc: { ru: "+15% здоровья и немного лечения", en: "+15% life and a small heal" } },
+  "c-sw": { name: { ru: "Проворство", en: "Agility" }, desc: { ru: "+8% к скорости бега", en: "+8% run speed" } },
+};
+
+/** Сколько раз можно взять каждое пассивное улучшение за забег. */
+export const CARD_CAP: Record<string, number> = {
+  "c-sd": 5,
+  "c-sr": 4,
+  "c-ss": 3,
+  "c-sp": 3,
+  "c-sx": 2,
+  "c-hp": 5,
+  "c-sw": 3,
+};
+
+export const WAVE_BUDGET = [16, 22, 18, 18, 28, 44, 36, 40, 36, 32, 44];
+
+export function waveBudget(stage: number) {
+  return WAVE_BUDGET[Math.min(WAVE_BUDGET.length, Math.max(1, stage)) - 1] ?? 36;
+}
+
+export function cardLabel(id: string, lang: "ru" | "en") {
+  return CARD[id]?.name[lang] ?? id;
+}

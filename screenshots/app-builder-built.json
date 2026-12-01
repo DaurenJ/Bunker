@@ -1,0 +1,40 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "i",
+      "hasCanvas": true,
+      "bodyTextLen": 46,
+      "bodyTextHash": "3b542bfb804ae2a9ee6d51883871f83dfe6e4cb730c083f5fb0e6f115534aa65",
+      "bodyTextPrefix": "110/110 1 1/11 врагов 16 ПРОБЕЙСЯ К МАШИНЕ 0 ★",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "i",
+      "hasCanvas": true,
+      "bodyTextLen": 1,
+      "bodyTextHash": "de7d1b721a1e0632b7cf04edf5032c8ecffa9f9a08492152b926f1a5a7e765d7",
+      "bodyTextPrefix": "i",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": true,
+  "baselineReasons": [
+    "desktop: body text changed (1 -> 46 chars, hash mismatch)"
+  ]
+}

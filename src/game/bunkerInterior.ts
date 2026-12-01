@@ -1,0 +1,1301 @@
+// Интерьер бункера: комнаты, мебель, лампы, следы зомби, выходная дверь и друг.
+// Только рисование. Размеры подогнаны под стены из world.ts (внешняя стена на ±500 / -620 / 600,
+// внутренние на x=-190, x=210 и y=-250, проёмы в них — на (−190,30), (210,140), (0,−250) и (0,600)).
+
+type Ctx = CanvasRenderingContext2D;
+
+export type View = { x0: number; y0: number; x1: number; y1: number };
+
+const OUT = "#1d252d";
+
+function hash(i: number) {
+  const n = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// ───────── Узоры для полов (создаются один раз) ─────────
+
+const patterns = new Map<string, { ctx: Ctx; p: CanvasPattern }>();
+
+function pattern(ctx: Ctx, key: string, size: number, draw: (g: Ctx, s: number) => void): CanvasPattern | string {
+  const hit = patterns.get(key);
+  if (hit && hit.ctx === ctx) return hit.p;
+  if (typeof document === "undefined") return "#777";
+  const cv = document.createElement("canvas");
+  cv.width = size;
+  cv.height = size;
+  const g = cv.getContext("2d");
+  if (!g) return "#777";
+  draw(g, size);
+  const p = ctx.createPattern(cv, "repeat");
+  if (!p) return "#777";
+  patterns.set(key, { ctx, p });
+  return p;
+}
+
+function floorChecker(ctx: Ctx) {
+  return pattern(ctx, "kitchen", 56, (g, s) => {
+    g.fillStyle = "#d8cfae";
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = "#a98355";
+    g.fillRect(0, 0, s / 2, s / 2);
+    g.fillRect(s / 2, s / 2, s / 2, s / 2);
+    g.strokeStyle = "rgba(60,44,24,0.35)";
+    g.lineWidth = 1.5;
+    g.strokeRect(0, 0, s, s);
+    g.beginPath();
+    g.moveTo(s / 2, 0);
+    g.lineTo(s / 2, s);
+    g.moveTo(0, s / 2);
+    g.lineTo(s, s / 2);
+    g.stroke();
+  });
+}
+
+function floorMedical(ctx: Ctx) {
+  return pattern(ctx, "medical", 48, (g, s) => {
+    g.fillStyle = "#dfe8e2";
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = "#c9ddd2";
+    g.fillRect(0, 0, s / 2, s / 2);
+    g.fillRect(s / 2, s / 2, s / 2, s / 2);
+    g.strokeStyle = "rgba(70,100,88,0.4)";
+    g.lineWidth = 1.5;
+    g.strokeRect(0, 0, s, s);
+  });
+}
+
+function floorMetal(ctx: Ctx) {
+  return pattern(ctx, "metal", 64, (g, s) => {
+    g.fillStyle = "#6a7279";
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = "#757d85";
+    g.fillRect(2, 2, s - 4, s / 2 - 3);
+    g.strokeStyle = "rgba(20,26,32,0.55)";
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, s - 2, s - 2);
+    g.beginPath();
+    g.moveTo(0, s / 2);
+    g.lineTo(s, s / 2);
+    g.stroke();
+    g.fillStyle = "#3a4249";
+    for (const [x, y] of [
+      [8, 8],
+      [s - 8, 8],
+      [8, s - 8],
+      [s - 8, s - 8],
+    ] as const) {
+      g.beginPath();
+      g.arc(x, y, 2, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+function floorConcrete(ctx: Ctx) {
+  return pattern(ctx, "concrete", 96, (g, s) => {
+    g.fillStyle = "#84817a";
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = hash(i) > 0.5 ? "rgba(255,255,255,0.07)" : "rgba(30,28,24,0.1)";
+      g.fillRect(hash(i + 100) * s, hash(i + 200) * s, 2 + hash(i + 300) * 4, 2 + hash(i + 400) * 3);
+    }
+    g.strokeStyle = "rgba(40,38,34,0.5)";
+    g.lineWidth = 2;
+    g.strokeRect(0, 0, s, s);
+  });
+}
+
+function floorWood(ctx: Ctx) {
+  return pattern(ctx, "wood", 80, (g, s) => {
+    const cols = ["#98703f", "#a67a45", "#8c6838", "#a07440"];
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = cols[i]!;
+      g.fillRect(0, (i * s) / 4, s, s / 4);
+      g.strokeStyle = "rgba(50,32,14,0.5)";
+      g.lineWidth = 1.5;
+      g.strokeRect(0, (i * s) / 4, s, s / 4);
+      g.strokeStyle = "rgba(60,40,18,0.3)";
+      g.beginPath();
+      const off = (i * 23) % s;
+      g.moveTo(off, (i * s) / 4);
+      g.lineTo(off, ((i + 1) * s) / 4);
+      g.stroke();
+    }
+  });
+}
+
+// ───────── Общие мелочи ─────────
+
+function vis(v: View | undefined, x: number, y: number, w: number, h: number) {
+  if (!v) return true;
+  return x + w > v.x0 && x < v.x1 && y + h > v.y0 && y < v.y1;
+}
+
+function shade(ctx: Ctx, x: number, y: number, w: number, h: number, a = 0.28) {
+  ctx.fillStyle = `rgba(14, 12, 8, ${a})`;
+  ctx.beginPath();
+  ctx.roundRect(x + 3, y + 4, w, h, 3);
+  ctx.fill();
+}
+
+/** Объёмная коробка: тень, передняя грань, верх с бликом, контур. */
+function box(ctx: Ctx, x: number, y: number, w: number, h: number, depth: number, top: string, front: string) {
+  shade(ctx, x, y + depth, w, h);
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + depth + 3, 3);
+  ctx.fill();
+  ctx.fillStyle = front;
+  ctx.fillRect(x, y + h - 1, w, depth + 1);
+  ctx.fillStyle = top;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fillRect(x + 1.5, y + 1.5, w - 3, 2.2);
+}
+
+function stain(ctx: Ctx, x: number, y: number, rx: number, ry: number, rot: number, color = "rgba(110, 16, 20, 0.62)") {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(60, 6, 10, 0.4)";
+  ctx.beginPath();
+  ctx.ellipse(x + rx * 0.2, y + ry * 0.1, rx * 0.5, ry * 0.5, rot, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function scratches(ctx: Ctx, x: number, y: number, seed: number) {
+  ctx.strokeStyle = "rgba(30, 24, 20, 0.6)";
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const o = i * 5;
+    ctx.moveTo(x + o, y + hash(seed + i) * 4);
+    ctx.lineTo(x + o + 3 + hash(seed + i + 9) * 4, y + 22 + hash(seed + i + 3) * 8);
+  }
+  ctx.stroke();
+}
+
+/** Световое пятно от лампы: мягкое, тёплое, чуть мерцает. */
+function lightPool(ctx: Ctx, x: number, y: number, r: number, t: number, seed: number, warm = true) {
+  const flick = 0.9 + Math.sin(t * 11 + seed * 3) * 0.05 + Math.sin(t * 29 + seed) * 0.04;
+  const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+  const c = warm ? "255, 226, 150" : "190, 230, 255";
+  g.addColorStop(0, `rgba(${c}, ${(0.34 * flick).toFixed(3)})`);
+  g.addColorStop(1, `rgba(${c}, 0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+function lamp(ctx: Ctx, x: number, y: number, t: number, seed: number) {
+  const on = Math.sin(t * 13 + seed * 5) > -0.92;
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#59626a";
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = on ? "#fff0b8" : "#7d7a62";
+  ctx.beginPath();
+  ctx.arc(x, y - 0.5, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ───────── Комнаты ─────────
+
+function kitchen(ctx: Ctx, t: number, v?: View) {
+  // Пол в шашку.
+  ctx.fillStyle = floorChecker(ctx);
+  ctx.fillRect(-504, -254, 312, 478);
+  // Пятно супа и следы.
+  stain(ctx, -330, 96, 26, 14, 0.3, "rgba(190, 120, 50, 0.5)");
+  stain(ctx, -270, 150, 18, 9, -0.2);
+  stain(ctx, -400, 130, 22, 10, 0.5);
+  if (vis(v, -490, -240, 260, 100)) {
+    ctx.save();
+    ctx.translate(0, 16);
+    // Рабочая стойка вдоль северной стены: плита, раковина, разделочный стол.
+    box(ctx, -476, -238, 150, 34, 12, "#aab3ba", "#6c767e");
+    // Плита: 4 конфорки.
+    for (let i = 0; i < 4; i++) {
+      const bx = -462 + (i % 2) * 26;
+      const by = -228 + Math.floor(i / 2) * 14;
+      ctx.fillStyle = "#23292f";
+      ctx.beginPath();
+      ctx.arc(bx, by, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = i === 0 ? "#ff7a2e" : "#59636b";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Кастрюля на плите с паром.
+    ctx.fillStyle = OUT;
+    ctx.beginPath();
+    ctx.arc(-462, -228, 9.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#8c96a0";
+    ctx.beginPath();
+    ctx.arc(-462, -228, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c4483c";
+    ctx.beginPath();
+    ctx.arc(-462, -228, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.5 + i / 3) % 1;
+      ctx.fillStyle = `rgba(235,240,244,${((1 - p) * 0.35).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(-462 + Math.sin(t * 2 + i) * 2, -232 - p * 20, 3 + p * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Раковина и капля.
+    ctx.fillStyle = OUT;
+    ctx.beginPath();
+    ctx.roundRect(-396, -233, 34, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = "#7f8a94";
+    ctx.beginPath();
+    ctx.roundRect(-394, -231, 30, 16, 3);
+    ctx.fill();
+    ctx.fillStyle = "#4a5660";
+    ctx.beginPath();
+    ctx.ellipse(-379, -223, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#c8d0d6";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-379, -236);
+    ctx.lineTo(-379, -228);
+    ctx.stroke();
+    const drip = (t * 1.2) % 1;
+    ctx.fillStyle = `rgba(140,200,240,${(1 - drip).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(-379, -228 + drip * 10, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Холодильник.
+    box(ctx, -322, -240, 40, 52, 22, "#d6dde0", "#a8b3b8");
+    ctx.fillStyle = "#6c777e";
+    ctx.fillRect(-296, -226, 2.6, 18);
+    ctx.fillRect(-296, -200, 2.6, 10);
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.fillRect(-317, -234, 26, 3);
+    ctx.restore();
+  }
+  // Стеллаж с банками у западной стены.
+  if (vis(v, -496, -150, 56, 230)) {
+    ctx.save();
+    ctx.translate(16, 0);
+    box(ctx, -494, -150, 26, 230, 10, "#7d6a4a", "#5a4a32");
+    for (let i = 0; i < 9; i++) {
+      const cy = -142 + i * 25;
+      const col = ["#c4483c", "#e2b84a", "#6a8a48", "#d8d2c4", "#4a7ab0"][i % 5]!;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(-490, cy, 8, 11, 2);
+      ctx.roundRect(-478, cy + 2, 8, 9, 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.fillRect(-489, cy + 2, 2, 7);
+    }
+    ctx.restore();
+  }
+  // Стол со стульями.
+  if (vis(v, -400, -40, 120, 120)) {
+    for (const [cx, cy, rot] of [
+      [-368, -4, 0.1],
+      [-292, -4, -0.1],
+      [-368, 78, -0.1],
+      [-300, 82, 2.6],
+    ] as const) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = OUT;
+      ctx.fillRect(-9, -9, 18, 18);
+      ctx.fillStyle = "#7d5a34";
+      ctx.fillRect(-7.4, -7.4, 14.8, 14.8);
+      ctx.fillStyle = "#98703f";
+      ctx.fillRect(-7.4, -7.4, 14.8, 4);
+      ctx.restore();
+    }
+    shade(ctx, -386, 4, 112, 66, 0.3);
+    ctx.fillStyle = OUT;
+    ctx.beginPath();
+    ctx.ellipse(-330, 38, 57, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#8a6038";
+    ctx.beginPath();
+    ctx.ellipse(-330, 35, 55, 32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#a47448";
+    ctx.beginPath();
+    ctx.ellipse(-334, 31, 40, 20, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    // Посуда и консервы.
+    ctx.fillStyle = "#e8e2d2";
+    for (const [px, py] of [
+      [-358, 28],
+      [-308, 28],
+      [-344, 50],
+    ] as const) {
+      ctx.beginPath();
+      ctx.ellipse(px, py, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#c4483c";
+    ctx.fillRect(-336, 30, 8, 10);
+    ctx.fillStyle = "#6a8a48";
+    ctx.fillRect(-326, 32, 7, 8);
+  }
+  scratches(ctx, -470, -214, 7);
+}
+
+function infirmary(ctx: Ctx, t: number, v?: View) {
+  ctx.fillStyle = floorMedical(ctx);
+  ctx.fillRect(-504, -624, 706, 366);
+  // Большой красный крест на полу.
+  ctx.fillStyle = "rgba(196, 72, 60, 0.55)";
+  ctx.fillRect(-146, -470, 22, 66);
+  ctx.fillRect(-168, -448, 66, 22);
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.fillRect(-146, -470, 22, 4);
+  // Кровь и следы.
+  stain(ctx, -230, -380, 30, 12, 0.2);
+  stain(ctx, 60, -330, 22, 9, -0.4);
+  stain(ctx, -330, -340, 16, 7, 0.1);
+  if (vis(v, -470, -620, 640, 140)) {
+    ctx.save();
+    ctx.translate(0, 24);
+    // Койки у северной стены.
+    const cots: [number, string][] = [
+      [-470, "#4a7ab0"],
+      [-340, "#a8484a"],
+      [-60, "#5a8a6a"],
+      [70, "#c9a24a"],
+    ];
+    cots.forEach(([cx, blanket], i) => {
+      box(ctx, cx, -606, 78, 38, 10, "#e8ecee", "#aeb6ba");
+      ctx.fillStyle = "#f6f7f2";
+      ctx.beginPath();
+      ctx.roundRect(cx + 4, -602, 20, 28, 6);
+      ctx.fill();
+      ctx.fillStyle = blanket;
+      ctx.beginPath();
+      ctx.roundRect(cx + 28, -602, 46, 30, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.fillRect(cx + 30, -600, 42, 3);
+      ctx.strokeStyle = "rgba(0,0,0,0.22)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + 44, -602);
+      ctx.lineTo(cx + 44, -572);
+      ctx.moveTo(cx + 58, -602);
+      ctx.lineTo(cx + 58, -572);
+      ctx.stroke();
+      // Капельница рядом.
+      const ix = cx + 88;
+      ctx.strokeStyle = "#aab4ba";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(ix, -566);
+      ctx.lineTo(ix, -604);
+      ctx.moveTo(ix - 6, -604);
+      ctx.lineTo(ix + 6, -604);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(190, 225, 245, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(ix + 2, -604, 8, 14, 3);
+      ctx.fill();
+      ctx.fillStyle = "#c4483c";
+      ctx.fillRect(ix + 4, -594, 4, 6);
+      void i;
+    });
+    // Аптечный шкаф.
+    box(ctx, -226, -616, 70, 38, 16, "#e6ebec", "#b4bdc0");
+    ctx.fillStyle = "rgba(160,205,225,0.55)";
+    ctx.fillRect(-220, -610, 26, 24);
+    ctx.fillRect(-188, -610, 26, 24);
+    ctx.fillStyle = "#c4483c";
+    ctx.fillRect(-208, -610, 5, 16);
+    ctx.fillRect(-213, -605, 15, 5);
+    // Занавески-разделители.
+    ctx.strokeStyle = "rgba(120,170,190,0.9)";
+    ctx.lineWidth = 3;
+    for (const x of [-376, -90]) {
+      ctx.beginPath();
+      ctx.moveTo(x, -560);
+      ctx.lineTo(x, -520);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Кардиомонитор на тумбе с бегущей линией.
+  if (vis(v, -100, -500, 70, 60)) {
+    box(ctx, -96, -498, 54, 34, 14, "#8d979f", "#5c666e");
+    ctx.fillStyle = "#0b1410";
+    ctx.fillRect(-90, -494, 40, 20);
+    ctx.strokeStyle = "#58e07a";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const ph = ((i / 40) * 1.6 + t * 0.9) % 1;
+      const yy = ph > 0.46 && ph < 0.5 ? -9 : ph > 0.5 && ph < 0.54 ? 6 : Math.sin(ph * 30) * 0.8;
+      if (i === 0) ctx.moveTo(-90 + i, -484 + yy);
+      else ctx.lineTo(-90 + i, -484 + yy);
+    }
+    ctx.stroke();
+  }
+  // Каталка и лоток с инструментами.
+  if (vis(v, 90, -440, 120, 90)) {
+    for (const wx of [100, 140]) {
+      ctx.fillStyle = OUT;
+      ctx.beginPath();
+      ctx.arc(wx, -390, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5a636a";
+      ctx.beginPath();
+      ctx.arc(wx, -390, 6.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#aab4ba";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(wx, -390, 6.4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    box(ctx, 98, -430, 54, 22, 10, "#6a7d95", "#475a70");
+    box(ctx, 160, -420, 28, 20, 14, "#cfd6da", "#9aa4aa");
+    ctx.fillStyle = "#8d979f";
+    ctx.fillRect(166, -414, 4, 10);
+    ctx.fillRect(174, -414, 4, 10);
+  }
+  scratches(ctx, -200, -596, 11);
+}
+
+function command(ctx: Ctx, t: number, v?: View) {
+  // Правый верхний угол: комната связи. Стены между ней и лазаретом нет, пол другой.
+  ctx.fillStyle = floorConcrete(ctx);
+  ctx.fillRect(214, -624, 306, 372);
+  ctx.fillStyle = "rgba(20, 30, 40, 0.32)";
+  ctx.fillRect(214, -624, 306, 372);
+  stain(ctx, 420, -300, 22, 9, 0.3);
+  stain(ctx, 300, -360, 14, 6, -0.4);
+  if (vis(v, 226, -610, 260, 360)) {
+    // Радио- и серверные стойки у северной стены с мигающими огоньками.
+    for (const [rx, tone] of [
+      [236, "#3d4a56"],
+      [300, "#3a4652"],
+      [364, "#44505c"],
+    ] as const) {
+      box(ctx, rx, -596, 54, 36, 22, tone, "#262f38");
+      ctx.fillStyle = "#0b1410";
+      ctx.fillRect(rx + 5, -590, 22, 12);
+      ctx.strokeStyle = "#58e07a";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 22; i++) {
+        const yy = Math.sin(i * 0.9 + t * 4 + rx) * 3;
+        if (i === 0) ctx.moveTo(rx + 5, -584 + yy);
+        else ctx.lineTo(rx + 5 + i, -584 + yy);
+      }
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const on = Math.sin(t * (3 + i) + rx * 0.3 + i) > 0;
+        ctx.fillStyle = on ? ["#58e07a", "#ffb84a", "#4aa0ff", "#ff5a4a"][i]! : "#2a3138";
+        ctx.beginPath();
+        ctx.arc(rx + 34 + (i % 2) * 8, -588 + Math.floor(i / 2) * 7, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#c4ccd2";
+      ctx.beginPath();
+      ctx.arc(rx + 12, -566, 3.4, 0, Math.PI * 2);
+      ctx.arc(rx + 26, -566, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Провода по полу.
+    ctx.strokeStyle = "#1a1f24";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(262, -562);
+    ctx.quadraticCurveTo(250, -520, 290, -500);
+    ctx.moveTo(326, -562);
+    ctx.quadraticCurveTo(340, -520, 310, -500);
+    ctx.stroke();
+    // Стол с картой, булавками и лампой.
+    box(ctx, 258, -498, 120, 70, 12, "#8a6a40", "#654c2c");
+    ctx.fillStyle = "#e6dcb8";
+    ctx.beginPath();
+    ctx.roundRect(268, -490, 100, 52, 3);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(60,90,120,0.6)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(268, -468);
+    ctx.bezierCurveTo(290, -480, 310, -450, 340, -462);
+    ctx.lineTo(368, -452);
+    ctx.moveTo(300, -490);
+    ctx.lineTo(312, -438);
+    ctx.stroke();
+    for (const [px, py, col] of [
+      [290, -472, "#c4483c"],
+      [326, -458, "#c4483c"],
+      [348, -478, "#4a7ab0"],
+      [310, -448, "#e2b84a"],
+    ] as const) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Стулья.
+    for (const [cx, cy] of [
+      [290, -412],
+      [346, -410],
+    ] as const) {
+      ctx.fillStyle = OUT;
+      ctx.fillRect(cx - 9, cy - 9, 18, 18);
+      ctx.fillStyle = "#59636b";
+      ctx.fillRect(cx - 7.4, cy - 7.4, 14.8, 14.8);
+    }
+    // Огнетушитель и ящик с оборудованием.
+    ctx.fillStyle = OUT;
+    ctx.beginPath();
+    ctx.ellipse(462, -306, 7.5, 5, 0, 0, Math.PI * 2);
+    ctx.rect(454.5, -326, 15, 20);
+    ctx.fill();
+    ctx.fillStyle = "#c4483c";
+    ctx.fillRect(456, -326, 12, 19);
+    ctx.beginPath();
+    ctx.ellipse(462, -306, 6, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2b333a";
+    ctx.fillRect(459, -332, 6, 6);
+    box(ctx, 420, -590, 52, 40, 14, "#5e6e46", "#445232");
+    ctx.fillStyle = "#e2d9b0";
+    ctx.fillRect(428, -578, 36, 3);
+    ctx.fillRect(428, -571, 22, 2.4);
+  }
+}
+
+function hall(ctx: Ctx, t: number, v?: View) {
+  ctx.fillStyle = floorMetal(ctx);
+  ctx.fillRect(-194, -254, 408, 874);
+  // Разметка: жёлтые края и стрелки к выходу.
+  ctx.fillStyle = "rgba(232, 185, 32, 0.8)";
+  ctx.fillRect(-176, -240, 4, 800);
+  ctx.fillRect(176, -240, 4, 800);
+  ctx.fillStyle = "rgba(255, 244, 200, 0.6)";
+  for (let y = -220; y < 500; y += 46) ctx.fillRect(-2, y, 4, 22);
+  for (const ay of [360, 410, 460]) {
+    ctx.fillStyle = "rgba(120, 230, 150, 0.8)";
+    ctx.beginPath();
+    ctx.moveTo(-26, ay);
+    ctx.lineTo(0, ay + 22);
+    ctx.lineTo(26, ay);
+    ctx.lineTo(16, ay);
+    ctx.lineTo(0, ay + 12);
+    ctx.lineTo(-16, ay);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (vis(v, -194, 500, 408, 120)) {
+    ctx.save();
+    ctx.font = "700 22px Roboto, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(120, 230, 150, 0.75)";
+    ctx.fillText("ВЫХОД", 0, 540);
+    ctx.restore();
+  }
+  // Кровавый след к двери, брошенные вещи.
+  stain(ctx, -20, 210, 16, 8, 0.4);
+  stain(ctx, 10, 300, 14, 7, -0.3);
+  stain(ctx, -6, 410, 22, 10, 0.2);
+  stain(ctx, 30, 500, 28, 12, -0.1);
+  stain(ctx, 80, 120, 12, 6, 0.8);
+  if (vis(v, 40, 330, 150, 130)) {
+    // Перевёрнутый стеллаж и разбросанные банки.
+    ctx.save();
+    ctx.translate(112, 392);
+    ctx.rotate(0.35);
+    box(ctx, -34, -14, 68, 26, 8, "#7d6a4a", "#5a4a32");
+    ctx.restore();
+    const cans = ["#c4483c", "#e2b84a", "#6a8a48", "#d8d2c4"];
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = cans[i % 4]!;
+      ctx.beginPath();
+      ctx.ellipse(60 + hash(i) * 110, 420 + hash(i + 5) * 40, 4.6, 3.2, hash(i + 9) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Гильзы.
+  ctx.fillStyle = "#d9b44a";
+  for (let i = 0; i < 14; i++) ctx.fillRect(-60 + hash(i + 40) * 120, 420 + hash(i + 50) * 120, 3, 1.6);
+  // Пороги в проёмах: металлические пластины.
+  for (const [px, py, pw, ph] of [
+    [-216, -20, 52, 96],
+    [194, 86, 40, 104],
+    [-56, -270, 112, 40],
+  ] as const) {
+    ctx.fillStyle = "#4e5860";
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(px + 1, py + 1, pw - 2, 3);
+    ctx.strokeStyle = "rgba(20,26,32,0.6)";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(px, py, pw, ph);
+  }
+  void t;
+}
+
+function storage(ctx: Ctx, t: number, v?: View) {
+  ctx.fillStyle = floorConcrete(ctx);
+  ctx.fillRect(214, -254, 306, 874);
+  // Разметка проездов.
+  ctx.fillStyle = "rgba(232, 185, 32, 0.7)";
+  for (let y = -220; y < 580; y += 40) ctx.fillRect(302, y, 4, 22);
+  stain(ctx, 330, 160, 24, 10, 0.2, "rgba(30,24,16,0.4)");
+  stain(ctx, 400, 460, 20, 9, 0.5);
+  // Стеллажи вдоль восточной стены.
+  ctx.save();
+  ctx.translate(-20, 0);
+  for (let i = 0; i < 3; i++) {
+    const sy = -216 + i * 176;
+    if (!vis(v, 480, sy, 44, 150)) continue;
+    box(ctx, 462, sy, 38, 150, 10, "#6d7a86", "#4a5560");
+    for (let j = 0; j < 6; j++) {
+      const by = sy + 6 + j * 24;
+      const col = ["#8a6234", "#6a8a48", "#c4483c", "#4a7ab0", "#e2b84a", "#8a6234"][(i + j) % 6]!;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(467, by, 12, 16, 2);
+      ctx.roundRect(483, by + 2, 12, 14, 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      ctx.fillRect(468, by + 2, 10, 2);
+    }
+  }  ctx.restore();
+  // Ящики и штабель у входа.
+  if (vis(v, 232, -226, 130, 110)) {
+    box(ctx, 238, -222, 56, 44, 18, "#a47a44", "#7a5a30");
+    ctx.strokeStyle = "rgba(40,28,14,0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(238, -222);
+    ctx.lineTo(294, -178);
+    ctx.moveTo(294, -222);
+    ctx.lineTo(238, -178);
+    ctx.stroke();
+    box(ctx, 304, -214, 44, 36, 14, "#9a7040", "#6e5028");
+    box(ctx, 250, -176, 40, 30, 12, "#b08650", "#82602f");
+  }
+  // Бочки.
+  if (vis(v, 380, -230, 80, 80)) {
+    for (const [bx, by, col] of [
+      [400, -200, "#3a6ea8"],
+      [430, -190, "#c4483c"],
+      [414, -164, "#c9a24a"],
+    ] as const) {
+      ctx.fillStyle = OUT;
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 8, 13, 7, 0, 0, Math.PI * 2);
+      ctx.rect(bx - 13, by - 2, 26, 10);
+      ctx.ellipse(bx, by - 2, 13, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.fillRect(bx - 11.6, by - 2, 23.2, 10);
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 8, 11.6, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(bx - 9, by - 2, 4, 10);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 2, 11.6, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.3)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(bx - 11.6, by + 3);
+      ctx.lineTo(bx + 11.6, by + 3);
+      ctx.stroke();
+    }
+  }
+  // Поддон с мешками.
+  if (vis(v, 240, 270, 120, 80)) {
+    box(ctx, 244, 280, 92, 54, 8, "#8a6a40", "#654c2c");
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? "#d9cfa8" : "#cdc29a";
+      ctx.beginPath();
+      ctx.ellipse(262 + (i % 3) * 28, 296 + Math.floor(i / 3) * 24, 13, 9, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(70,56,30,0.6)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  // Ящики с патронами.
+  if (vis(v, 360, 390, 120, 70)) {
+    for (const [ax, ay] of [
+      [372, 400],
+      [420, 408],
+    ] as const) {
+      box(ctx, ax, ay, 40, 26, 12, "#5e6e46", "#445232");
+      ctx.fillStyle = "#e2d9b0";
+      ctx.fillRect(ax + 6, ay + 8, 28, 3);
+      ctx.fillRect(ax + 6, ay + 14, 18, 2.4);
+    }
+  }
+  // Генератор с мигающей лампой и трубами.
+  if (vis(v, 380, 490, 120, 100)) {
+    box(ctx, 386, 500, 80, 56, 20, "#5a6a76", "#3c4852");
+    ctx.fillStyle = "#e8b920";
+    ctx.fillRect(392, 548, 68, 5);
+    ctx.fillStyle = "#26231c";
+    for (let i = 0; i < 6; i++) ctx.fillRect(396 + i * 11, 548, 5, 5);
+    ctx.strokeStyle = "#8d979f";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(466, 514);
+    ctx.lineTo(486, 514);
+    ctx.lineTo(486, 560);
+    ctx.stroke();
+    const on = Math.sin(t * 5) > 0;
+    ctx.fillStyle = on ? "#ff7a2e" : "#6a3a1a";
+    ctx.beginPath();
+    ctx.arc(402, 512, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#58e07a";
+    ctx.beginPath();
+    ctx.arc(418, 512, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0b1410";
+    ctx.fillRect(432, 506, 26, 14);
+    ctx.fillStyle = "#58e07a";
+    ctx.fillRect(434, 514, 5 + ((t * 3) % 1) * 18, 4);
+  }
+}
+
+function dorm(ctx: Ctx, t: number, v?: View) {
+  ctx.fillStyle = floorWood(ctx);
+  ctx.fillRect(-504, 222, 312, 392);
+  // Ковёр.
+  ctx.fillStyle = "rgba(60, 96, 120, 0.7)";
+  ctx.beginPath();
+  ctx.roundRect(-410, 380, 150, 100, 8);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(230, 205, 140, 0.8)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-402, 388, 134, 84, 5);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(230, 205, 140, 0.5)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-335, 392);
+  ctx.lineTo(-335, 468);
+  ctx.moveTo(-406, 430);
+  ctx.lineTo(-264, 430);
+  ctx.stroke();
+  stain(ctx, -300, 300, 24, 10, 0.2);
+  stain(ctx, -440, 560, 18, 8, -0.3);
+  // Двухъярусные койки вдоль западной стены.
+  ctx.save();
+  ctx.translate(18, 0);
+  for (let i = 0; i < 3; i++) {
+    const by = 242 + i * 112;
+    if (!vis(v, -494, by, 110, 100)) continue;
+    box(ctx, -490, by, 64, 96, 16, "#6d7a86", "#4a5560");
+    const blankets = ["#a8484a", "#4a7ab0", "#5a8a6a"];
+    ctx.fillStyle = blankets[i]!;
+    ctx.beginPath();
+    ctx.roundRect(-484, by + 24, 52, 66, 4);
+    ctx.fill();
+    ctx.fillStyle = "#f2efe4";
+    ctx.beginPath();
+    ctx.roundRect(-482, by + 4, 28, 18, 5);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fillRect(-482, by + 26, 48, 3);
+    // Лесенка.
+    ctx.strokeStyle = "#aab4ba";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-422, by + 20);
+    ctx.lineTo(-422, by + 82);
+    ctx.moveTo(-430, by + 20);
+    ctx.lineTo(-430, by + 82);
+    for (let k = 0; k < 4; k++) {
+      ctx.moveTo(-430, by + 28 + k * 16);
+      ctx.lineTo(-422, by + 28 + k * 16);
+    }
+    ctx.stroke();
+    scratches(ctx, -484, by + 100, i * 3);
+  }  ctx.restore();
+  // Шкаф и сундук.
+  if (vis(v, -330, 230, 130, 60)) {
+    box(ctx, -330, 238, 64, 40, 20, "#7d5a34", "#58401f");
+    ctx.fillStyle = "#c9a24a";
+    ctx.fillRect(-300, 246, 3, 22);
+    ctx.fillRect(-296, 246, 3, 22);
+    box(ctx, -252, 244, 46, 28, 10, "#8a6a40", "#654c2c");
+    ctx.fillStyle = "#c9a24a";
+    ctx.fillRect(-232, 250, 6, 6);
+  }
+  // Брошенная одежда.
+  ctx.fillStyle = "#6a8a48";
+  ctx.beginPath();
+  ctx.ellipse(-350, 540, 12, 6, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c4483c";
+  ctx.beginPath();
+  ctx.ellipse(-330, 552, 9, 5, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  void t;
+}
+
+// ───────── Дверь и друг ─────────
+
+function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
+  const y = b - 20; // центр южной стены
+  if (!vis(v, -140, y - 70, 280, 140)) return;
+  const shut = Math.min(1, fix / 1.8);
+  // Бетонные косяки по краям проёма.
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = OUT;
+    ctx.fillRect(sx < 0 ? -76 : 56, y - 18, 20, 42);
+    ctx.fillStyle = "#6d757d";
+    ctx.fillRect(sx < 0 ? -74 : 58, y - 16, 16, 38);
+    ctx.fillStyle = "#e8b920";
+    for (let i = 0; i < 3; i++) ctx.fillRect(sx < 0 ? -74 : 58, y - 14 + i * 12, 16, 5);
+  }
+  // Завал снаружи: доски и обломки, пока дверь сломана.
+  if (shut < 1) {
+    ctx.globalAlpha = 1 - shut;
+    ctx.strokeStyle = OUT;
+    ctx.lineCap = "round";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-62, y + 26);
+    ctx.lineTo(-8, y + 54);
+    ctx.moveTo(52, y + 22);
+    ctx.lineTo(6, y + 58);
+    ctx.stroke();
+    ctx.strokeStyle = "#8a6234";
+    ctx.lineWidth = 6.4;
+    ctx.beginPath();
+    ctx.moveTo(-62, y + 26);
+    ctx.lineTo(-8, y + 54);
+    ctx.moveTo(52, y + 22);
+    ctx.lineTo(6, y + 58);
+    ctx.stroke();
+    ctx.fillStyle = "#6d757d";
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.ellipse(-50 + i * 20 + hash(i) * 8, y + 36 + hash(i + 4) * 14, 5 + hash(i + 8) * 4, 3 + hash(i + 2) * 3, hash(i) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Створки: сломаны и перекошены, пока друг не починит.
+  for (const side of [-1, 1] as const) {
+    ctx.save();
+    ctx.translate(side * 56, y);
+    ctx.rotate(side * (0.75 * (1 - shut)) * -1 + (shut < 1 ? side * 0.06 * Math.sin(t * 7) * (fix > 0 ? 1 : 0) : 0));
+    const x0 = side < 0 ? 0 : -52;
+    ctx.fillStyle = OUT;
+    ctx.beginPath();
+    ctx.roundRect(x0 - 1.5, -9, 55, 18, 3);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, -7, 0, 7);
+    g.addColorStop(0, shut > 0.85 ? "#8a98a4" : "#6a7680");
+    g.addColorStop(1, shut > 0.85 ? "#56626c" : "#3e4850");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x0, -7.5, 52, 15, 2);
+    ctx.fill();
+    ctx.fillStyle = "#e8b920";
+    ctx.fillRect(x0 + 4, -1.4, 44, 2.8);
+    ctx.fillStyle = "#2b333a";
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(x0 + 8 + i * 12, -4.6, 1.2, 0, Math.PI * 2);
+      ctx.arc(x0 + 8 + i * 12, 4.6, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Сварка: искры, пока друг чинит дверь.
+  if (fix > 0 && shut < 1) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const wx = -30;
+    const wy = y + 2;
+    const fl = 0.6 + Math.random() * 0.4;
+    ctx.fillStyle = `rgba(150, 190, 255, ${(0.35 * fl).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(240, 248, 255, ${fl.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 214, 120, 0.9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = hash(Math.floor(t * 30) + i) * Math.PI * 2;
+      const d = 6 + hash(Math.floor(t * 30) + i + 20) * 18;
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + Math.cos(a) * d, wy + Math.sin(a) * d * 0.8);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Табло над дверью: красная мигающая лампа или зелёная, когда чинено.
+  const blink = shut >= 1 ? true : Math.sin(t * 7) > 0;
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.roundRect(-30, y - 40, 60, 18, 4);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "#1c4a2a" : "#4a1c1a";
+  ctx.beginPath();
+  ctx.roundRect(-28, y - 38, 56, 14, 3);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "#58e07a" : blink ? "#ff5a4a" : "#7a2a24";
+  ctx.beginPath();
+  ctx.arc(-18, y - 31, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "rgba(88,224,122,0.95)" : "rgba(255,120,100,0.9)";
+  ctx.fillRect(-9, y - 33, 30, 3.4);
+  ctx.fillRect(-9, y - 28, 20, 2);
+  if (shut < 1 && blink) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rg = ctx.createRadialGradient(0, y - 31, 2, 0, y - 31, 110);
+    rg.addColorStop(0, "rgba(255, 70, 50, 0.3)");
+    rg.addColorStop(1, "rgba(255, 70, 50, 0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(-110, y - 141, 220, 220);
+    ctx.restore();
+  }
+}
+
+function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, v?: View) {
+  const work = fix > 0;
+  const walk = Math.min(1, fix / 0.5);
+  const x = -120 + 70 * walk;
+  const y = b - 130 + 56 * walk;
+  if (!vis(v, x - 40, y - 60, 90, 100)) return;
+  const bob = work ? Math.sin(t * 16) * 0.8 : wait ? Math.sin(t * 2.4) * 1.1 : Math.sin(t * 1.6) * 0.6;
+  const face = work ? 1 : 0.4;
+  ctx.save();
+  ctx.translate(x, y);
+  // Тень.
+  ctx.fillStyle = "rgba(14, 12, 8, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(0, 17, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(0, bob);
+  // Ноги.
+  ctx.fillStyle = OUT;
+  ctx.fillRect(-7.5, 8, 6.6, 12);
+  ctx.fillRect(0.9, 8, 6.6, 12);
+  ctx.fillStyle = "#2a3a58";
+  ctx.fillRect(-6.5, 8, 4.8, 10);
+  ctx.fillRect(1.9, 8, 4.8, 10);
+  ctx.fillStyle = "#3a2a22";
+  ctx.fillRect(-7.5, 17, 6.6, 3.4);
+  ctx.fillRect(0.9, 17, 6.6, 3.4);
+  // Комбинезон.
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.roundRect(-10, -9, 20, 20, 5);
+  ctx.fill();
+  ctx.fillStyle = "#3a6ea8";
+  ctx.beginPath();
+  ctx.roundRect(-8.6, -7.6, 17.2, 17.2, 4);
+  ctx.fill();
+  ctx.fillStyle = "#e8b920";
+  ctx.fillRect(-8.6, 3, 17.2, 3.2);
+  ctx.fillStyle = "#2a4a78";
+  ctx.fillRect(-5, -7.6, 3, 9);
+  ctx.fillRect(2, -7.6, 3, 9);
+  // Инструментальный пояс.
+  ctx.fillStyle = "#6a4a2c";
+  ctx.fillRect(-9, 5.4, 18, 3);
+  ctx.fillStyle = "#c4ccd2";
+  ctx.fillRect(6, 6, 3, 8);
+  // Голова и каска.
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.arc(0, -16, 8.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e2c2a4";
+  ctx.beginPath();
+  ctx.arc(0, -16, 7, 0, Math.PI * 2);
+  ctx.fill();
+  if (work) {
+    // Сварочная маска.
+    ctx.fillStyle = "#2b333a";
+    ctx.beginPath();
+    ctx.roundRect(-7.4, -21, 14.8, 11, 3);
+    ctx.fill();
+    ctx.fillStyle = "#1a3a52";
+    ctx.fillRect(-5.4, -18, 10.8, 4);
+  } else {
+    ctx.fillStyle = "#2a2a2e";
+    ctx.fillRect(-4, -17, 2, 2.4);
+    ctx.fillRect(2, -17, 2, 2.4);
+    ctx.fillStyle = "#6a3a2a";
+    ctx.fillRect(-3.4, -12, 6.8, 1.6);
+  }
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.arc(0, -19.6, 8.4, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e8b920";
+  ctx.beginPath();
+  ctx.arc(0, -19.6, 7, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-8.6, -20, 17.2, 2.6);
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.fillRect(-4, -25, 5, 2);
+  // Руки.
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (work) {
+    ctx.moveTo(8, -4);
+    ctx.lineTo(24, -3 + Math.sin(t * 22) * 0.8);
+    ctx.moveTo(-8, -4);
+    ctx.lineTo(10, 1);
+  } else {
+    ctx.moveTo(8, -3);
+    ctx.lineTo(12, 8);
+    ctx.moveTo(-8, -3);
+    ctx.lineTo(-12, 8);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#3a6ea8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (work) {
+    ctx.moveTo(8, -4);
+    ctx.lineTo(24, -3 + Math.sin(t * 22) * 0.8);
+    ctx.moveTo(-8, -4);
+    ctx.lineTo(10, 1);
+  } else {
+    ctx.moveTo(8, -3);
+    ctx.lineTo(12, 8);
+    ctx.moveTo(-8, -3);
+    ctx.lineTo(-12, 8);
+  }
+  ctx.stroke();
+  if (work) {
+    // Сварочный аппарат: ручка и ярко-синий факел.
+    ctx.fillStyle = "#2b333a";
+    ctx.fillRect(22, -6, 10, 6);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(150, 200, 255, ${(0.7 * face).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(34, -3, 3.4 + Math.random() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else {
+    // Гаечный ключ в руке.
+    ctx.fillStyle = "#c4ccd2";
+    ctx.fillRect(10, 6, 3, 14);
+    ctx.fillStyle = "#8d979f";
+    ctx.beginPath();
+    ctx.arc(11.5, 6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (wait) {
+      // Машет герою: восклицание над головой.
+      const p = (Math.sin(t * 5) + 1) / 2;
+      ctx.fillStyle = `rgba(255, 220, 90, ${(0.6 + p * 0.4).toFixed(3)})`;
+      ctx.fillRect(-1.6, -44, 3.4, 9);
+      ctx.beginPath();
+      ctx.arc(0, -31, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** Койка с раненым: используется у входа снаружи и в лазарете. */
+export function cot(ctx: Ctx, x: number, y: number, t: number, flip = false) {
+  const s = flip ? -1 : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  // Тень.
+  ctx.fillStyle = "rgba(14, 12, 8, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 25, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Рама и матрас.
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.roundRect(-25, -9, 50, 20, 5);
+  ctx.fill();
+  ctx.fillStyle = "#aeb6ba";
+  ctx.fillRect(-23, 5, 46, 5);
+  ctx.fillStyle = "#eceff0";
+  ctx.beginPath();
+  ctx.roundRect(-23.4, -7.6, 46.8, 14, 4);
+  ctx.fill();
+  // Подушка и раненый под одеялом.
+  ctx.fillStyle = "#f6f7f2";
+  ctx.beginPath();
+  ctx.roundRect(s * -21 - 4, -5.6, 11, 10, 3.4);
+  ctx.fill();
+  ctx.fillStyle = "#e2c2a4";
+  ctx.beginPath();
+  ctx.arc(s * -16, -0.6, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#d8d2c4";
+  ctx.fillRect(s * -19.6, -3.6, 7, 2.4);
+  ctx.fillStyle = "#4a7a98";
+  ctx.beginPath();
+  ctx.roundRect(s * -8 - (s < 0 ? 28 : 0), -6.6, 28, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.25)";
+  ctx.fillRect(s * -8 - (s < 0 ? 28 : 0), -6, 28, 2.4);
+  // Красный крест на одеяле и «дышит».
+  ctx.fillStyle = "#c4483c";
+  const br = 1 + Math.sin(t * 2 + x) * 0.04;
+  ctx.fillRect(s * 3 - 1.4, -4.4 * br, 2.8, 8);
+  ctx.fillRect(s * 3 - 4, -1.6, 8, 2.8);
+  ctx.restore();
+}
+
+// ───────── Главная функция ─────────
+
+/**
+ * Интерьер бункера. box — размеры из world.ts, fix — прогресс ремонта двери,
+ * wait — ждём героя у двери, view — видимый кусок мира (чтобы не рисовать лишнее).
+ */
+export function drawBunkerInside(
+  ctx: Ctx,
+  box: { l: number; r: number; t: number; b: number },
+  fix: number,
+  wait: boolean,
+  t = 0,
+  view?: View,
+  loot?: { ration: boolean; crate: boolean; gunL?: boolean; gunR?: boolean },
+) {
+  const { l, r, t: top, b } = box;
+  // Тёмная подложка далеко за стенами: ничего снаружи не просвечивает.
+  ctx.fillStyle = "#0e0c0a";
+  ctx.fillRect(l - 4000, top - 4000, r - l + 8000, b - top + 8000);
+
+  infirmary(ctx, t, view);
+  kitchen(ctx, t, view);
+  command(ctx, t, view);
+  hall(ctx, t, view);
+  storage(ctx, t, view);
+  dorm(ctx, t, view);
+
+  // Светлые пятна от ламп на полу.
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const lamps: [number, number, number][] = [
+    [0, -110, 200],
+    [0, 250, 210],
+    [0, 480, 190],
+    [-345, -20, 190],
+    [-150, -440, 230],
+    [60, -440, 200],
+    [350, 120, 230],
+    [350, -430, 220],
+    [350, 440, 190],
+    [-345, 420, 190],
+  ];
+  lamps.forEach(([lx, ly, lr], i) => {
+    if (vis(view, lx - lr, ly - lr, lr * 2, lr * 2)) lightPool(ctx, lx, ly, lr, t, i);
+  });
+  ctx.restore();
+  lamps.forEach(([lx, ly], i) => {
+    if (vis(view, lx - 10, ly - 10, 20, 20)) lamp(ctx, lx, ly, t, i);
+  });
+
+  drawDoor(ctx, b, fix, t, view);
+  drawFriend(ctx, fix, wait, b, t, view);
+  if (loot?.ration) rationCan(ctx, -360, -8);
+  if (loot?.crate) ammoCrate(ctx, 292, 4);
+  if (loot?.gunL) floorGun(ctx, -460, -500);
+  if (loot?.gunR) floorGun(ctx, 460, -500);
+
+  // Названия комнат — тихо, как краска на полу.
+  ctx.save();
+  ctx.font = "700 13px Roboto, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255, 244, 220, 0.5)";
+  for (const [txt, x, y] of [
+    ["ЕДА", -345, -200],
+    ["ЛАЗАРЕТ", -150, -380],
+    ["СВЯЗЬ", 350, -290],
+    ["СКЛАД", 360, -150],
+    ["СПАЛЬНЯ", -345, 575],
+  ] as const) {
+    if (vis(view, x - 60, y - 14, 120, 28)) ctx.fillText(txt, x, y);
+  }
+  ctx.restore();
+}
+
+function floorGun(ctx: Ctx, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.35);
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(2, 8, 22, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1c242c";
+  ctx.fillRect(-20, -4, 40, 8);
+  ctx.fillStyle = "#3a4654";
+  ctx.fillRect(-4, -8, 12, 16);
+  ctx.fillStyle = "#d7a441";
+  ctx.fillRect(10, -2, 12, 4);
+  ctx.restore();
+}
+
+function rationCan(ctx: Ctx, x: number, y: number) {
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 10, 12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c4483c";
+  ctx.beginPath();
+  ctx.roundRect(x - 8, y - 8, 16, 18, 3);
+  ctx.fill();
+  ctx.fillStyle = "#f4efe4";
+  ctx.fillRect(x - 6, y - 2, 12, 4);
+}
+
+function ammoCrate(ctx: Ctx, x: number, y: number) {
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(x + 18, y + 28, 20, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c4a15a";
+  ctx.fillRect(x, y, 36, 26);
+  ctx.strokeStyle = "#3a2a18";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, 36, 26);
+  ctx.fillStyle = "#6a8a48";
+  ctx.fillRect(x + 14, y + 6, 8, 14);
+  ctx.fillRect(x + 8, y + 10, 20, 6);
+}

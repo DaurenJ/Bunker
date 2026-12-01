@@ -1,0 +1,407 @@
+// Общие типы, константы и вспомогательные функции симуляции (вынесено из world.ts).
+import type { Actions, DraftCard, RunStats, WeaponId, WeaponLoadout } from "../types";
+import type { EnemyKind } from "../types";
+import { stageDef, stageScale, STAGE_COUNT, type Biome, type StagePhase } from "../stages";
+import { citySolids, generateCity, roadAt, type City } from "../city";
+import type { RunSave } from "../save";
+import { HERO, SKILL_CD, waveBudget } from "../upgrades";
+
+
+// Неровный край арены: множитель радиуса в зависимости от угла (от ~0.79 до 1)
+export function arenaShape(a: number) {
+  const s1 = 0.5 + 0.5 * Math.sin(3 * a + 1.3);
+  const s2 = 0.5 + 0.5 * Math.sin(5 * a + 4.1);
+  const s3 = 0.5 + 0.5 * Math.sin(9 * a + 0.4);
+  return 1 - 0.11 * s1 - 0.07 * s2 - 0.035 * s3;
+}
+
+export function clampDisk(x: number, y: number, pad: number, radius = ARENA) {
+  const d = Math.hypot(x, y);
+  const max = Math.max(6, radius * arenaShape(Math.atan2(y, x)) - pad);
+  if (d <= max || d === 0) return { x, y };
+  const k = max / d;
+  return { x: x * k, y: y * k };
+}
+export const ARENA = 1600;
+/** Прямоугольный бункер первой волны. Юг — единственная дверь. */
+export const BUNKER_L = -520;
+export const BUNKER_R = 520;
+export const BUNKER_T = -640;
+export const BUNKER_B = 620;
+/** Туннель между городом и бункером. Север — тьма, юг — выезд. */
+export const TUNNEL_L = -118;
+export const TUNNEL_R = 118;
+export const TUNNEL_T = -480;
+export const TUNNEL_B = 460;
+/** Завал: машины столкнулись, проход остаётся справа. */
+export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; len: number }[] = [
+  { x: -70, y: -200, ang: 0.15, hue: "#5a5348", len: 96 },
+  { x: -10, y: -168, ang: 1.05, hue: "#6a5a48", len: 110 },
+  { x: 36, y: -188, ang: -0.4, hue: "#3a3530", len: 78 },
+  { x: -48, y: -130, ang: -0.9, hue: "#7a3030", len: 100 },
+  { x: 8, y: -78, ang: 0.45, hue: "#2a4e78", len: 112 },
+  { x: -62, y: -48, ang: 0.7, hue: "#4a4038", len: 88 },
+  { x: -30, y: -22, ang: 1.35, hue: "#3e4638", len: 90 },
+  { x: 18, y: 8, ang: -0.25, hue: "#5c584e", len: 104 },
+  { x: 42, y: 28, ang: -1.2, hue: "#c4a15a", len: 80 },
+  { x: -78, y: 36, ang: 0.35, hue: "#2e3238", len: 92 },
+];
+export const PLAYER_R = 16;
+export const CULL_R = 3600;
+
+export const STEP_XP = (level: number) => {
+  if (level <= 4) return 52 + (level - 1) * 40;
+  return Math.floor(18 * level ** 1.48 + 36);
+};
+
+export type Enemy = {
+  alive: boolean;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  dmg: number;
+  xp: number;
+  flash: number;
+  burn: number;
+  kx: number;
+  ky: number;
+  boss: boolean;
+  cd: number;
+  phase: number;
+  skin: number;
+  heading: number;
+  cruise: number;
+  hide: number;
+  bits: number;
+  mark: number;
+  seen: number;
+  prize: number;
+  poke: number;
+  gag: number;
+  told: number;
+  gid: number;
+  prevX: number;
+  prevY: number;
+  prevT: number;
+  netX: number;
+  netY: number;
+  netT: number;
+  atk: number;
+  atkT: number;
+  /** Сколько ещё длится бросок зомби на укус (для анимации). */
+  bite: number;
+  ax: number;
+  ay: number;
+  seq: number;
+  /** Сколько секунд почти стоит, не доходя до героя. */
+  lag: number;
+};
+
+export type Bullet = {
+  alive: boolean;
+  friend: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  dmg: number;
+  ttl: number;
+  pierce: number;
+  homing: number;
+  kind: number;
+  owner: number;
+  nid: number;
+  ox: number;
+  oy: number;
+  age: number;
+  prevX: number;
+  prevY: number;
+  prevT: number;
+  netX: number;
+  netY: number;
+  netT: number;
+};
+
+export type Ally = {
+  slot: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  facing: number;
+  moveAng: number;
+  cruise: number;
+  iframes: number;
+  hurtT: number;
+  shootT: number;
+  held: "" | "mg" | "lance";
+  heldT: number;
+  animT: number;
+  dodgeT: number;
+  dodgeCd: number;
+  dodgeAng: number;
+  alive: boolean;
+  dying: boolean;
+  deadT: number;
+  popT: number;
+  connected: boolean;
+  mx: number;
+  my: number;
+  dodge: boolean;
+  skill: boolean;
+  thorns: number;
+  wait: number;
+  away: boolean;
+  xp: number;
+  level: number;
+  weapons: WeaponState[];
+  passives: Record<string, number>;
+  damageMul: number;
+  cooldownMul: number;
+  speedMul: number;
+  magnet: number;
+  extra: number;
+  regen: number;
+  rx: number;
+  ry: number;
+  rvx: number;
+  rvy: number;
+  have: boolean;
+  rt: number;
+};
+
+export type Cover = { alive: boolean; x: number; y: number; r: number; hp: number; max: number; hit: number; burn: number; tree: boolean; wall?: boolean; prop?: number; ghost?: boolean };
+
+export type SceneryBit = { x: number; y: number; k: number; s: number; hit: number; burn: number; hp: number; max: number; alive: boolean };
+export type Gem = { alive: boolean; x: number; y: number; vx: number; vy: number; val: number; mag: boolean; bag: boolean; heart: boolean; age: number };
+export type Well = { alive: boolean; x: number; y: number; r: number; ttl: number; dps: number; pull: number };
+export type Scorch = { alive: boolean; x: number; y: number; r: number; ttl: number; max: number };
+export type Glow = { alive: boolean; x: number; y: number; r: number; life: number; max: number };
+export type Turret = {
+  alive: boolean;
+  x: number;
+  y: number;
+  ang: number;
+  cd: number;
+  ttl: number;
+  dmg: number;
+  level: number;
+  hp: number;
+  maxHp: number;
+  r: number;
+  hurt: number;
+  iframe: number;
+  park: number;
+  hop: number;
+  /** 0..1: выезд из шахты. */
+  rise: number;
+  /** Отдача после выстрела, 1 → 0. */
+  kick: number;
+  /** Сколько секунд турель не получала урон (для саморемонта). */
+  calm: number;
+};
+export type Particle = {
+  alive: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+  r: number;
+  g: number;
+  b: number;
+  add: boolean;
+  grav: number;
+};
+/** Останки убитого зомби. Ползут друг к другу, сливаются и на 7-м уровне становятся боссом-сгустком. */
+export type Remain = {
+  alive: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Сколько зомби в сгустке (мелкий — 0.5, обычный — 1, крупный — до 4). */
+  mass: number;
+  skin: number;
+  age: number;
+  /** Всплеск при слиянии, 1 → 0: сгусток на миг раздувается. */
+  pop: number;
+  /** Через сколько секунд выбрать новую цель. */
+  re: number;
+  /** К кому ползёт: к ближайшему сгустку (null — стоит). */
+  tref: Remain | null;
+  /** Рывок в босса при его пробуждении. */
+  rush: boolean;
+  seed: number;
+};
+/** Тело убитого зомби: красиво падает, лежит и тает. Только для вида, на игру не влияет. */
+export type Corpse = {
+  alive: boolean;
+  x: number;
+  y: number;
+  r: number;
+  skin: number;
+  kind: string;
+  seed: number;
+  age: number;
+  life: number;
+  /** Направление удара (от героя к зомби). */
+  dir: number;
+  boss: boolean;
+  prize: boolean;
+  burn: boolean;
+  /** Уровень с боссом-сгустком: тело тает в ком плоти. */
+  melt: boolean;
+  /** Доля здоровья перед смертью не нужна: раны рисуются по умолчанию. */
+  head: boolean;
+};
+export type Floater = { alive: boolean; x: number; y: number; vy: number; life: number; text: string; r: number; g: number; b: number };
+export type Drop = { alive: boolean; x: number; y: number; kind: "gl" | "mg" };
+export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number };
+
+export type SimEvent =
+  | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
+  | { type: "sfx"; name: "boss"; cry?: string }
+  | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "stagger" | "wind" }
+  | { type: "levelup"; slot: number; cards: DraftCard[] }
+  | { type: "gameover"; stats: RunStats }
+  | { type: "offerEnd"; slot: number }
+  | { type: "boss"; name: string }
+  | { type: "feat"; name: "boss" | "ape" | "zone" };
+
+export const KIND: Record<
+  EnemyKind,
+  { hp: number; speed: number; r: number; dmg: number; xp: number; rgb: [number, number, number] }
+> = {
+  wisp: { hp: 18, speed: 78, r: 13, dmg: 6, xp: 2, rgb: [110, 128, 86] },
+  dart: { hp: 12, speed: 158, r: 10, dmg: 6, xp: 2, rgb: [132, 96, 70] },
+  brute: { hp: 64, speed: 46, r: 24, dmg: 12, xp: 6, rgb: [92, 102, 72] },
+  splitter: { hp: 30, speed: 82, r: 16, dmg: 8, xp: 4, rgb: [120, 108, 78] },
+  spitter: { hp: 26, speed: 56, r: 14, dmg: 7, xp: 4, rgb: [108, 92, 70] },
+  swarm: { hp: 8, speed: 142, r: 8, dmg: 4, xp: 1, rgb: [140, 124, 88] },
+  elite: { hp: 130, speed: 70, r: 22, dmg: 12, xp: 14, rgb: [86, 90, 64] },
+  crawler: { hp: 78, speed: 34, r: 18, dmg: 11, xp: 5, rgb: [70, 88, 62] },
+  bomber: { hp: 20, speed: 132, r: 13, dmg: 8, xp: 5, rgb: [196, 72, 42] },
+  howler: { hp: 40, speed: 62, r: 16, dmg: 8, xp: 6, rgb: [150, 140, 110] },
+  titan: { hp: 1100, speed: 32, r: 56, dmg: 18, xp: 90, rgb: [78, 70, 52] },
+  hydra: { hp: 980, speed: 48, r: 44, dmg: 14, xp: 80, rgb: [96, 78, 56] },
+  core: { hp: 1500, speed: 20, r: 62, dmg: 20, xp: 140, rgb: [70, 62, 46] },
+  ape: { hp: 260, speed: 430, r: 14, dmg: 8, xp: 36, rgb: [160, 96, 64] },
+  block: { hp: 48, speed: 54, r: 16, dmg: 9, xp: 4, rgb: [120, 108, 90] },
+  blob: { hp: 2700, speed: 38, r: 58, dmg: 20, xp: 110, rgb: [120, 52, 66] },
+};
+
+/** Бункер в центре арены: площадка, на которую ставится турель (люк чуть выше центра). */
+export const BUNKER_X = 0;
+export const BUNKER_Y = 0;
+export const BUNKER_MOUNT_Y = -6;
+/** Через сколько секунд бункер отстроит разрушенную турель. */
+export const TURRET_REBUILD = 16;
+
+/** Кинотеатр: центр площадки и границы экрана (рамка + запас на столбы). */
+export const CINEMA_X = -680;
+export const CINEMA_Y = 460;
+export const SCREEN_HALF = 288;
+export const SCREEN_TOP = 364;
+export const SCREEN_BOTTOM = 30;
+
+/** Площадка кинотеатра: экран, места и пространство, которое деревья не должны закрывать. */
+export function inCinemaZone(x: number, y: number, pad = 0) {
+  return x > CINEMA_X - SCREEN_HALF - 70 - pad && x < CINEMA_X + SCREEN_HALF + 70 + pad && y > CINEMA_Y - SCREEN_TOP - 30 - pad && y < CINEMA_Y + 180 + pad;
+}
+
+/** Ни один зомби не меньше героя: герой ~53 px в высоту, зомби ~1.9 радиуса. */
+export const MIN_ZOMBIE_R = 26;
+
+export function magFor(id: WeaponId) {
+  if (id === "mg") return 100;
+  if (id === "bazooka") return 10;
+  return -1;
+}
+
+export function clipSize(id: "mg" | "gl", level: number) {
+  const lv = Math.max(1, Math.min(5, level));
+  if (id === "mg") return 100 + (lv - 1) * 80;
+  return 5 + (lv - 1) * 4;
+}
+
+export function unlocksFromRun(time: number, kills: number): WeaponId[] {
+  const u: WeaponId[] = [];
+  if (time >= 50) u.push("mg");
+  if (time >= 90) u.push("orbit");
+  if (time >= 120) u.push("arc");
+  if (time >= 150) u.push("bazooka");
+  if (time >= 180) u.push("nova");
+  if (time >= 240) u.push("lance");
+  if (time >= 360) u.push("well");
+  return u;
+}
+
+export function mulberry32(a: number) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Начальное состояние героя; тип вынесен отдельно, чтобы модули методов не зависели от класса Sim.
+export const makePlayer = () => ({
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    hp: 100,
+    maxHp: 100,
+    iframes: 0,
+    facing: 0,
+    magnet: 90,
+    damageMul: 1,
+    cooldownMul: 1,
+    speedMul: 1,
+    extra: 0,
+    regen: 0,
+    thorns: 0,
+    xp: 0,
+    level: 1,
+    kills: 0,
+    score: 0,
+    combo: 0,
+    comboT: 0,
+    time: 0,
+    alive: true,
+    dmgDealt: 0,
+    dmgTaken: 0,
+    novaFlash: 0,
+    shootT: 0,
+    held: "" as "" | "mg" | "lance",
+    heldT: 0,
+    animT: 0,
+    hurtT: 0,
+    popT: 0,
+    dying: false,
+    deadT: 0,
+    dodgeT: 0,
+    dodgeCd: 0,
+    dodgeAng: 0,
+    moveAng: 0,
+    cruise: 0,
+    eat: 0,
+    meal: 0,
+    away: false,
+  });
+export type PlayerState = ReturnType<typeof makePlayer>;

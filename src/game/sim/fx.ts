@@ -1,0 +1,121 @@
+
+import type { Sim } from "./core";
+
+// Частицы и всплывающие числа
+export const fxMethods = {
+
+  kick(this: Sim, add: number, cap: number): void {
+    this.shake = Math.min(cap, this.shake + add);
+  },
+
+
+  toss(this: Sim, x: number, y: number, n: number, r: number, g: number, b: number): void {
+    const count = this.aliveN > 40 ? Math.min(n, 3) : n;
+    let spawned = 0;
+    const list = this.particles;
+    const start = this.pCursor;
+    for (let k = 0; k < list.length && spawned < count; k++) {
+      const q = list[(start + k) % list.length]!;
+      if (q.alive) continue;
+      q.alive = true;
+      q.x = x;
+      q.y = y;
+      q.vx = (this.rng() - 0.5) * 160;
+      q.vy = -70 - this.rng() * 90;
+      q.life = 0.42 + this.rng() * 0.16;
+      q.max = q.life;
+      q.size = 2.4 + this.rng() * 2.2;
+      q.r = r;
+      q.g = g;
+      q.b = b;
+      q.add = false;
+      q.grav = 520;
+      spawned++;
+      this.pCursor = (start + k + 1) % list.length;
+    }
+  },
+
+
+  burst(this: Sim, x: number, y: number, n: number, r: number, g: number, b: number, life: number, spd: number): void {
+    const count = this.aliveN > 36 ? Math.min(n, 2) : n;
+    let spawned = 0;
+    const list = this.particles;
+    const start = this.pCursor;
+    for (let k = 0; k < list.length && spawned < count; k++) {
+      const q = list[(start + k) % list.length]!;
+      if (q.alive) continue;
+      const a = this.rng() * Math.PI * 2;
+      const s = this.rng() * spd;
+      q.alive = true;
+      q.x = x;
+      q.y = y;
+      q.vx = Math.cos(a) * s;
+      q.vy = Math.sin(a) * s;
+      q.life = life * (0.6 + this.rng() * 0.5);
+      q.max = q.life;
+      q.size = 1.4 + this.rng() * 2.4;
+      q.r = r;
+      q.g = g;
+      q.b = b;
+      q.add = true;
+      q.grav = 0;
+      spawned++;
+      this.pCursor = (start + k + 1) % list.length;
+    }
+  },
+
+
+  ringBurst(this: Sim, x: number, y: number, rad: number): void {
+    const n = this.aliveN > 36 ? 4 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this.burst(x + Math.cos(a) * rad * 0.25, y + Math.sin(a) * rad * 0.25, 1, 230, 140, 60, 0.28, 50);
+    }
+  },
+
+
+  float(this: Sim, text: string, x: number, y: number, r: number, g: number, b: number): void {
+    const f = this.floaters.find((s) => !s.alive);
+    if (!f) return;
+    f.alive = true;
+    f.x = x;
+    f.y = y;
+    f.vy = -28;
+    f.life = 0.6;
+    f.text = text;
+    f.r = r;
+    f.g = g;
+    f.b = b;
+  },
+
+
+  stepParticles(this: Sim, dt: number): void {
+    for (const q of this.particles) {
+      if (!q.alive) continue;
+      q.life -= dt;
+      if (q.life <= 0) {
+        q.alive = false;
+        continue;
+      }
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      if (q.grav) q.vy += q.grav * dt;
+      else {
+        q.vx *= 0.96;
+        q.vy *= 0.96;
+      }
+    }
+  },
+
+
+  stepFloaters(this: Sim, dt: number): void {
+    for (const f of this.floaters) {
+      if (!f.alive) continue;
+      f.life -= dt;
+      f.y += f.vy * dt;
+      if (f.life <= 0) f.alive = false;
+    }
+  },
+};
+
+export type FxApi = typeof fxMethods;
