@@ -11,3 +11,4 @@ attachments/
 *.mov
 dist-playables
 playables.zip
+/playables
