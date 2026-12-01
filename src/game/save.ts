@@ -333,8 +333,27 @@ export function bootSave(): Promise<void> {
   return bootP;
 }
 
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Сохранение с задержкой: частые изменения (ползунки, счётчики) склеиваются в одну запись. */
 function persistCloud(): void {
   if (!booted) return;
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    writeCloud();
+  }, 700);
+}
+
+/** Немедленная запись (уход со страницы, пауза YouTube). */
+export function flushCloud(): void {
+  if (!persistTimer) return;
+  clearTimeout(persistTimer);
+  persistTimer = null;
+  writeCloud();
+}
+
+function writeCloud(): void {
   const body = JSON.stringify({ v: 1, meta: memMeta, run: memRun });
   if (body.length > 3 * 1024 * 1024) return;
   const game = ytCloud();

@@ -2,7 +2,7 @@ import { AudioSys } from "./audio";
 import { Input } from "./input";
 import { foldLife } from "./achievements";
 import { renderWorld, CAM_SPAN, type Cam } from "./render";
-import { clearRun, loadRun, saveRun } from "./save";
+import { clearRun, flushCloud, loadRun, saveRun } from "./save";
 import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
 import type { WeaponId } from "./types";
@@ -159,7 +159,12 @@ export class PulsarEngine {
   setYtHold(on: boolean) {
     this.ytHold = on;
     this.audio.setHeld(on);
-    if (on) this.flushSave();
+    if (on) {
+      this.flushSave();
+      flushCloud();
+      // После возврата игрок увидит меню паузы, а не бой, идущий полным ходом.
+      if (useGameStore.getState().screen === "playing") this.pauseToggle();
+    }
   }
 
   private loggedLoopError = false;
@@ -289,6 +294,7 @@ export class PulsarEngine {
     if (this.mode !== "play") return;
     if (store.screen === "playing") {
       this.flushSave();
+      flushCloud();
       store.setScreen("paused");
     } else if (store.screen === "paused") {
       store.setAchieve(false);
@@ -679,7 +685,7 @@ export class PulsarEngine {
   }
 
   private wireProbe() {
-    if (import.meta.env.DEV) (window as unknown as { __engine?: PulsarEngine }).__engine = this;
+    if (import.meta.env.DEV) Object.assign(window as object, { __engine: this, __store: useGameStore });
     window.__controlsTest = {
       getYaw: () => this.sim.player.facing,
       getSpeed: () => Math.hypot(this.sim.player.vx, this.sim.player.vy),

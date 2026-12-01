@@ -12,6 +12,9 @@
 @import "@fontsource/oswald/cyrillic-700.css";
 @import "tailwindcss";
 
+/* Низкий экран (широкие пропорции 21:9, 32:9, телефон лёжа): компактная раскладка. */
+@custom-variant short (@media (max-height: 560px));
+
 @theme {
   --color-bg: #0b0a0c;
   --color-surface: #16141a;
@@ -486,5 +489,15 @@ input[type="range"].range-game::-moz-range-thumb {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-height: 560px) {
+  .btn-game {
+    height: 2.9rem;
+    font-size: 1rem;
+  }
+  .btn-ghost {
+    height: 2.5rem;
   }
 }

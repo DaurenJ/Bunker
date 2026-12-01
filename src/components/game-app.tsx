@@ -14,7 +14,7 @@ import {
 import type { Screen } from "@/game/types";
 import { PulsarEngine } from "@/game/engine";
 import { hydrateStore, useGameStore } from "@/game/store";
-import { bootSave, clearRun, loadRun } from "@/game/save";
+import { bootSave, clearRun, flushCloud, loadRun } from "@/game/save";
 import { t } from "@/game/copy";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
 
@@ -110,6 +110,7 @@ export function GameApp() {
       if (!engine || yt()) return;
       if (document.hidden) {
         engine.flushSave();
+        flushCloud();
         // Свернули вкладку посреди боя — ставим паузу, чтобы не погибнуть вслепую.
         if (useGameStore.getState().screen === "playing") engine.pauseToggle();
       } else engine.audio.resume();
@@ -202,7 +203,7 @@ export function GameApp() {
   const inRun = screen === "playing" || screen === "paused" || screen === "levelup";
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-bg touch-none">
+    <main className="relative h-full w-full overflow-hidden bg-bg touch-none" onContextMenu={(e) => e.preventDefault()}>
       <canvas
         ref={canvasRef}
         className="absolute inset-0 z-0 h-full w-full touch-none"

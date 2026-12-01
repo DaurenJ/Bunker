@@ -33,8 +33,8 @@ function Panel({ children, dim, wide }: { children: ReactNode; dim?: boolean; wi
 
 function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rise-in mb-5">
-      <h2 className="title-fire font-display text-4xl uppercase tracking-wide sm:text-5xl">{children}</h2>
+    <div className="rise-in mb-5 short:mb-2">
+      <h2 className="title-fire font-display text-4xl uppercase tracking-wide sm:text-5xl short:text-3xl">{children}</h2>
       {sub ? <div className="mt-2 font-cond text-sm uppercase tracking-[0.2em] text-muted">{sub}</div> : null}
     </div>
   );
@@ -135,9 +135,9 @@ export function MainMenu({
         </div>
       </div>
 
-      <div className="relative my-auto flex flex-col items-center py-6 text-center">
+      <div className="relative my-auto flex flex-col items-center py-6 text-center short:py-1">
         <div className="rise-in font-cond text-xs uppercase tracking-[0.5em] text-accent sm:text-sm">{ru ? "Выживание · 12 уровней" : "Survival · 12 stages"}</div>
-        <h1 className="title-fire rise-in mt-2 font-display text-[44px] uppercase leading-[0.95] sm:text-7xl" style={{ animationDelay: "60ms" }}>
+        <h1 className="title-fire rise-in mt-2 font-display text-[44px] uppercase leading-[0.95] sm:text-7xl short:mt-0 short:text-[40px]" style={{ animationDelay: "60ms" }}>
           {ru ? (
             <>
               Прорыв
@@ -151,11 +151,11 @@ export function MainMenu({
             </>
           )}
         </h1>
-        <p className="rise-in mt-3 max-w-sm text-sm text-muted sm:text-base" style={{ animationDelay: "120ms" }}>
+        <p className="rise-in mt-3 max-w-sm text-sm text-muted sm:text-base short:hidden" style={{ animationDelay: "120ms" }}>
           {t("tagline", lang)}
         </p>
 
-        <div className="rise-in mt-8 flex w-full max-w-xs flex-col gap-3" style={{ animationDelay: "180ms" }}>
+        <div className="rise-in mt-8 flex w-full max-w-xs flex-col gap-3 short:mt-3 short:gap-2" style={{ animationDelay: "180ms" }}>
           {saveStage ? (
             <>
               <button type="button" className="btn-game w-full" onClick={click(onContinue)}>
@@ -199,7 +199,7 @@ export function MainMenu({
       </div>
 
       {/* Рекорды */}
-      <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2" style={{ animationDelay: "260ms" }}>
+      <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2 short:hidden" style={{ animationDelay: "260ms" }}>
         <MiniStat label={ru ? "Рекорд" : "Best"} value={meta.bestScore.toLocaleString()} />
         <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, meta.life.stage)}/${STAGE_COUNT}`} />
         <MiniStat label={ru ? "Убито" : "Killed"} value={meta.life.kills.toLocaleString()} />
@@ -573,10 +573,17 @@ export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
 export function AchievementToast() {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const toast = useGameStore((s) => s.toast);
+  const cardsOpen = useGameStore((s) => s.screen === "levelup");
   const item = ACHIEVEMENTS.find((a) => a.id === toast);
   if (!item) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))] z-40 flex justify-center px-4">
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-40 flex justify-center px-4",
+        // Во время выбора карты низ занят карточками — уведомление поднимается под верхнюю панель.
+        cardsOpen ? "top-[calc(max(10px,env(safe-area-inset-top))+128px)] sm:top-[92px]" : "bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))]",
+      )}
+    >
       <div key={item.id} className="pop-in glass flex items-center gap-3 rounded-2xl border-accent-2/40 py-2 pl-2 pr-5">
         <div className="grid size-10 place-items-center rounded-xl text-accent-fg" style={{ background: "linear-gradient(180deg,#ffe08a,#ff9a3c)" }}>
           <AchGlyph icon={item.icon} size={20} />
@@ -636,7 +643,7 @@ function UpgradeCard({ card, lang, index, onPick }: { card: DraftCard; lang: Lan
     <button
       type="button"
       onClick={onPick}
-      className="card-up group relative flex min-h-[148px] flex-col overflow-hidden rounded-[18px] p-2.5 text-left transition-transform duration-200 hover:-translate-y-1.5 active:scale-[0.97] sm:min-h-[176px] sm:p-3.5"
+      className="card-up group relative flex min-h-[148px] short:min-h-0 flex-col overflow-hidden rounded-[18px] p-2.5 text-left transition-transform duration-200 hover:-translate-y-1.5 active:scale-[0.97] sm:min-h-[176px] sm:p-3.5"
       style={{ animationDelay: `${index * 70}ms`, background: r.bg, boxShadow: `0 0 0 1.5px ${r.c}88, 0 12px 30px -10px ${r.glow}, inset 0 1px 0 rgba(255,255,255,0.1)` }}
     >
       <span className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-60 blur-2xl transition-opacity group-hover:opacity-100" style={{ background: r.glow }} />
@@ -652,7 +659,7 @@ function UpgradeCard({ card, lang, index, onPick }: { card: DraftCard; lang: Lan
       <h3 className="relative mt-2 font-display text-[13px] leading-tight text-fg sm:text-base">
         {copy?.name[lang] ?? (card.passiveId ? cardLabel(card.passiveId, lang) : card.key)}
       </h3>
-      <p className="relative mt-1 line-clamp-3 text-[10.5px] leading-snug text-muted sm:text-xs">{copy?.desc[lang]}</p>
+      <p className="relative mt-1 line-clamp-3 short:line-clamp-2 text-[10.5px] leading-snug text-muted sm:text-xs">{copy?.desc[lang]}</p>
       <div className="relative mt-auto pt-2">
         {card.weaponId === "mg" || card.weaponId === "gl" ? (
           <span className="font-mono text-[11px] text-accent-2">
@@ -706,12 +713,12 @@ export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => v
         <div className={cn("font-cond text-xs uppercase tracking-[0.4em]", run.cleared ? "text-ok" : "text-danger")}>
           {run.cleared ? (ru ? "Бункер достигнут" : "Bunker reached") : `${ru ? "Уровень" : "Stage"} ${run.wave} · ${stageDef(run.wave).name[lang]}`}
         </div>
-        <h2 className={cn("mt-1 font-display text-5xl uppercase sm:text-6xl", run.cleared ? "title-fire" : "text-danger")} style={run.cleared ? undefined : { textShadow: "0 4px 0 #3a0508, 0 0 30px rgba(255,60,60,0.35)" }}>
+        <h2 className={cn("mt-1 font-display text-5xl uppercase sm:text-6xl short:text-4xl", run.cleared ? "title-fire" : "text-danger")} style={run.cleared ? undefined : { textShadow: "0 4px 0 #3a0508, 0 0 30px rgba(255,60,60,0.35)" }}>
           {run.cleared ? (ru ? "Победа!" : "Victory!") : ru ? "Погиб" : "You died"}
         </h2>
       </div>
 
-      <div className="pop-in relative mt-3 grid size-20 place-items-center sm:mt-4 sm:size-24" style={{ animationDelay: "350ms" }}>
+      <div className="pop-in relative mt-3 grid size-20 place-items-center sm:mt-4 sm:size-24 short:hidden" style={{ animationDelay: "350ms" }}>
         <div className="spin-slow absolute inset-0 rounded-full" style={{ background: `conic-gradient(from 0deg, transparent, ${rankColor}55, transparent 40%, ${rankColor}55, transparent 80%)` }} />
         <div className="absolute inset-2 rounded-full border-2 bg-black/60" style={{ borderColor: rankColor, boxShadow: `0 0 26px ${rankColor}66` }} />
         <span className="relative font-display text-4xl sm:text-5xl" style={{ color: rankColor }}>
@@ -745,7 +752,7 @@ export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => v
       ) : null}
 
       {!run.cleared ? (
-        <p className="mt-3 max-w-sm text-[13px] text-muted">
+        <p className="mt-3 max-w-sm text-[13px] text-muted short:hidden">
           {ru ? "Следующая попытка начнётся с начала этого уровня — оружие и прокачка сохранены." : "The next try starts at the beginning of this stage — weapons and levels are kept."}
         </p>
       ) : null}
