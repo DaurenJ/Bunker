@@ -1,7 +1,22 @@
 // Иконки интерфейса: оружие и улучшения, достижения, жетоны.
 import type { AchIcon } from "@/game/achievements";
+import { gunIconUrl } from "@/game/render/heroSprite";
 
 export function UpgradeGlyph({ id, size = 30, className = "mt-0.5 shrink-0 text-accent" }: { id: string; size?: number; className?: string }) {
+  // Оружие — нарисованные картинки, улучшения — значки.
+  const gun = gunIconUrl(id);
+  if (gun) {
+    return (
+      <img
+        src={gun}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="shrink-0 object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
+        style={{ width: size * 1.35, height: size * 1.35 }}
+      />
+    );
+  }
   const s = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={className}>

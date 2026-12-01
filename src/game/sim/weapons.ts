@@ -183,6 +183,7 @@ export const weaponsMethods = {
         const count = 1 + p.extra + (burst ? 1 : 0);
         const fired = this.fireAimed(spd, 13 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
         w.cd = fired ? gap * haste : 0.1;
+        if (fired) this.showGun("pulse", 0.3);
       } else if (w.id === "mg") {
         if (w.ammo <= 0) continue;
         const through = this.weapons.find((x) => x.id === "lance")?.level ?? 0;
@@ -195,6 +196,7 @@ export const weaponsMethods = {
         w.ammo -= 1;
         p.shootT = 0.12;
         this.flashGun("mg");
+        this.showGun("mg", 0.35);
       } else if (w.id === "bazooka") {
         if (w.ammo <= 0) {
           w.cd = 3.2 * haste;
@@ -208,9 +210,14 @@ export const weaponsMethods = {
         }
         w.cd = 0.9 * haste;
         w.ammo -= 1;
+        p.shootT = 0.2;
+        this.showGun("bazooka", 0.9);
       } else if (w.id === "lance") {
         const fired = this.fireAimed(520, 16 + lv * 7, 6, 0.55, lv >= 3 ? 2 : 1, 0, 1, events, "shotgun");
-        if (fired) this.flashGun("lance");
+        if (fired) {
+          this.flashGun("lance");
+          this.showGun("lance", 0.6);
+        }
         w.cd = fired ? 0.95 * haste : 0.1;
       } else if (w.id === "nova") {
         const rad = 72 + lv * 10;
@@ -226,6 +233,7 @@ export const weaponsMethods = {
         w.ammo -= 1;
         w.cd = 0.85 * haste;
         p.shootT = 0.34;
+        this.showGun("gl", 0.8);
       } else if (w.id === "well") {
         const shape = lv <= 1 ? { reach: 70, dot: 0.96 } : lv === 2 ? { reach: 114, dot: 0.9 } : { reach: 158 + (lv - 3) * 28, dot: Math.max(0.58, 0.76 - (lv - 3) * 0.06) };
         if (!this.targetWithin(shape.reach)) {
@@ -240,6 +248,7 @@ export const weaponsMethods = {
         w.cd = Math.max(0.48, 0.86 - lv * 0.06) * haste;
         this.breatheFire(shape.reach, 5 + lv * 2, shape.dot, events);
         p.shootT = 0.16;
+        this.showGun("well", 0.7);
       } else if (w.id === "arc") {
         if (!this.targetWithin(260)) {
           w.cd = 0.12;
@@ -252,6 +261,8 @@ export const weaponsMethods = {
         }
         w.cd = (1.05 - lv * 0.06) * haste;
         this.castArc(2 + lv, (12 + lv * 5) * p.damageMul, events);
+        p.shootT = 0.14;
+        this.showGun("arc", 0.5);
       } else if (w.id === "turret" || w.id === "orbit") {
         w.cd = 999;
       }
@@ -283,6 +294,15 @@ export const weaponsMethods = {
     this.flashGun("lance");
     p.shootT = 0.32;
     this.kick(1.15, 2.4);
+  },
+
+
+  /** Оружие в руках героя на экране. Тяжёлое (базука, гранатомёт) не перебивается лёгким, пока держится. */
+  showGun(this: Sim, id: string, hold: number): void {
+    const prio = (g: string) => (g === "bazooka" || g === "gl" ? 3 : g === "lance" || g === "well" || g === "arc" ? 2 : g === "mg" ? 1 : 0);
+    if (this.gunShowT > 0 && prio(id) < prio(this.gunShow)) return;
+    this.gunShow = id;
+    this.gunShowT = Math.max(this.gunShowT, hold);
   },
 
 

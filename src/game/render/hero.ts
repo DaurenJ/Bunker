@@ -1,4 +1,5 @@
 import type { Sim } from "../world";
+import { drawHeroSprite } from "./heroSprite";
 
 const PILOT_COLORS = ["#3d7dff", "#3dce6e", "#f0c84a", "#e24b3c"];
 import { shadow } from "./common";
@@ -1902,6 +1903,13 @@ export function drawHero(
   ctx.restore();
 }
 
+/** Что держит герой, когда давно не стрелял: основное оружие из набора. */
+function handWeapon(sim: Sim): string {
+  const order = ["bazooka", "gl", "lance", "well", "mg", "arc", "pulse"];
+  for (const id of order) if (sim.weapons.some((w) => w.id === id)) return id;
+  return "pulse";
+}
+
 function paintRobot(
   ctx: CanvasRenderingContext2D,
   _sim: Sim,
@@ -1955,7 +1963,12 @@ function paintRobot(
   const injury = p.hp != null && p.maxHp ? Math.max(0, Math.min(1, 1 - p.hp / p.maxHp)) : 0;
   const threat = _sim.aliveN > 0;
   TINT = slot >= 0 && ring.startsWith("#") ? ring : null;
-  drawHero(ctx, p, t, ang, walkAng, moving, speed, kick, hurt, hop, muzzle, injury, p.held && (p.heldT ?? 0) > 0 ? p.held : "", threat);
+  // Новый нарисованный герой; пока картинки грузятся — прежний, нарисованный кодом.
+  const held = p.held && (p.heldT ?? 0) > 0 ? p.held : "";
+  const weapon = slot <= 0 ? (_sim.gunShowT > 0 ? _sim.gunShow : handWeapon(_sim)) : held || "pulse";
+  if (!drawHeroSprite(ctx, p, t, ang, moving, kick, hurt, hop, weapon, muzzle)) {
+    drawHero(ctx, p, t, ang, walkAng, moving, speed, kick, hurt, hop, muzzle, injury, held, threat);
+  }
   if ((p.eat ?? 0) > 0) {
     const bite = Math.sin(t * 16);
     const mx = p.x + Math.cos(p.facing) * 14;

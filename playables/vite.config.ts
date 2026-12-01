@@ -11,10 +11,11 @@ const CSP =
   "default-src 'none'; script-src 'report-sample' 'self' 'unsafe-eval' 'unsafe-inline' blob: https://www.youtube.com/game_api/v0 https://www.youtube.com/game_api/v0/ https://www.youtube.com/game_api/v1 https://www.youtube.com/game_api/v1/; object-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; connect-src 'self' blob: data:; sandbox allow-pointer-lock allow-same-origin allow-scripts; base-uri 'self'; manifest-src 'self'; worker-src 'self' blob:";
 
 // Статическая сборка для YouTube Playables: только игра, без сервера, авторизации и PWA.
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: here,
   base: "./",
-  publicDir: false,
+  // В разработке картинки берутся из public/, в сборку их копирует scripts/build-playables.mjs (без PWA-файлов).
+  publicDir: command === "serve" ? fileURLToPath(new URL("../public", import.meta.url)) : false,
   define: { "import.meta.env.VITE_PLAYABLES": "true" },
   resolve: { alias: { "@": src } },
   plugins: [tailwindcss(), react()],
@@ -32,4 +33,4 @@ export default defineConfig({
     assetsInlineLimit: 8192,
     sourcemap: false,
   },
-});
+}));
