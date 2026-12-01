@@ -18,7 +18,6 @@ function drawBossAnimal(
   ctx.rotate(facing);
   const hit = Math.min(1, e.flash / 0.16);
   ctx.scale(1 + hit * 0.12, 1 - hit * 0.08);
-  if (e.flash > 0) ctx.filter = "brightness(1.7)";
 
   const paw = (x: number, y: number, ph: number) => {
     ctx.fillStyle = "#3a342c";

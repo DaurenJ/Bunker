@@ -249,9 +249,17 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
     ctx.save();
     ctx.translate(px + dx * bob, py + dy * bob);
     ctx.rotate(ang);
+    // Ореол — увеличенная полупрозрачная стрелка (shadowBlur дорогой на телефонах).
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(-12, -16);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(-12, 16);
+    ctx.closePath();
+    ctx.fill();
     ctx.globalAlpha = 0.92;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 14;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(16, 0);

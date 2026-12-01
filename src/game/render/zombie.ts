@@ -2015,7 +2015,8 @@ function drawBlobBoss(ctx: Ctx, e: ZombieView, t: number, px: number, py: number
   if (lunge > 0) ctx.translate(Math.cos(look) * R * 0.62 * lunge, Math.sin(look) * R * 0.46 * lunge);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  if (e.flash > 0) ctx.filter = "brightness(1.5)";
+  // Вспышку попадания рисуем дешёвой подсветкой в конце, а не ctx.filter: фильтр пропускал через себя
+  // каждую из сотен фигур босса и подвешивал игру, пока по нему стреляют.
 
   // щупальца-руки позади массы: тянутся к герою, при замахе откидываются назад
   const limbs = lod ? 5 : 8;
@@ -2197,6 +2198,16 @@ function drawBlobBoss(ctx: Ctx, e: ZombieView, t: number, px: number, py: number
     }
   }
   if (e.burn > 0) drawFire(ctx, e.x, e.y - R * 0.6, 1.3, Math.sin(t * 16));
+  if (hit > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.32 * hit;
+    ctx.fillStyle = "#ffd9c8";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - R * 0.1, R * 1.02, R * 0.9, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // полоса здоровья
   const ratio = hpr;
