@@ -55,7 +55,6 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
   ctx.fill();
   for (let i = 0; i < 18; i++) {
-    const a = i * 1.7;
     ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
     ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
   }

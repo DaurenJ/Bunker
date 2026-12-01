@@ -2,7 +2,7 @@ import { arenaShape, Sim } from "../world";
 import { BIOME_GROUND } from "../stages";
 import { paintCinemaPicture } from "../cinema";
 import { paintBush, paintFlowers, paintTree, paintTuft } from "../flora";
-import { type Cam, shadow } from "./common";
+import { shadow } from "./common";
 import { nearView } from "./light";
 
 // Земля, пруды, декорации, кинотеатр, край арены
@@ -48,62 +48,6 @@ function groundTile(kind: Sim["ground"]) {
   const g = c.getContext("2d");
   if (!g) return null;
   paintGrass(g, 320, 320, kind);
-  bakedGround.set(key, c);
-  return c;
-}
-
-
-function drawGroundScreen(
-  ctx: CanvasRenderingContext2D,
-  sim: Sim,
-  cam: Cam,
-  w: number,
-  h: number,
-  dpr: number,
-  zoom: number,
-) {
-  const z = zoom * dpr;
-  const tile = 320;
-  const tilePx = Math.max(8, Math.round(tile * z));
-  const ox = Math.round((w / 2) * dpr - cam.x * z);
-  const oy = Math.round((h / 2) * dpr - cam.y * z);
-  const pad = tile;
-  const x0 = Math.floor((cam.x - w / zoom / 2 - pad) / tile) * tile;
-  const y0 = Math.floor((cam.y - h / zoom / 2 - pad) / tile) * tile;
-  const x1 = cam.x + w / zoom / 2 + pad;
-  const y1 = cam.y + h / zoom / 2 + pad;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  const paint = (kind: Sim["ground"], alpha: number) => {
-    const baked = groundTilePx(kind, tilePx);
-    ctx.globalAlpha = alpha;
-    if (!baked) return;
-    for (let x = x0; x < x1; x += tile) {
-      for (let y = y0; y < y1; y += tile) {
-        ctx.drawImage(baked, Math.round(ox + x * z), Math.round(oy + y * z), tilePx + 1, tilePx + 1);
-      }
-    }
-  };
-  if (sim.groundMix < 0.98) {
-    paint(sim.groundFrom, 1);
-    paint(sim.ground, sim.groundMix);
-  } else paint(sim.ground, 1);
-  ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = true;
-}
-
-
-function groundTilePx(kind: Sim["ground"], tilePx: number) {
-  const key = `paint:${kind}:${tilePx}`;
-  const cached = bakedGround.get(key);
-  if (cached) return cached;
-  const c = document.createElement("canvas");
-  c.width = tilePx;
-  c.height = tilePx;
-  const g = c.getContext("2d");
-  if (!g) return null;
-  g.imageSmoothingEnabled = true;
-  paintGrass(g, tilePx, tilePx, kind);
   bakedGround.set(key, c);
   return c;
 }

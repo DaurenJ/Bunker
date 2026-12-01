@@ -1,10 +1,6 @@
 // Общие типы, константы и вспомогательные функции симуляции (вынесено из world.ts).
-import type { Actions, DraftCard, RunStats, WeaponId, WeaponLoadout } from "../types";
+import type { DraftCard, RunStats, WeaponId } from "../types";
 import type { EnemyKind } from "../types";
-import { stageDef, stageScale, STAGE_COUNT, type Biome, type StagePhase } from "../stages";
-import { citySolids, generateCity, roadAt, type City } from "../city";
-import type { RunSave } from "../save";
-import { HERO, SKILL_CD, waveBudget } from "../upgrades";
 
 
 // Неровный край арены: множитель радиуса в зависимости от угла (от ~0.79 до 1)
@@ -335,7 +331,7 @@ export function clipSize(id: "mg" | "gl", level: number) {
   return 5 + (lv - 1) * 4;
 }
 
-export function unlocksFromRun(time: number, kills: number): WeaponId[] {
+export function unlocksFromRun(time: number, _kills: number): WeaponId[] {
   const u: WeaponId[] = [];
   if (time >= 50) u.push("mg");
   if (time >= 90) u.push("orbit");

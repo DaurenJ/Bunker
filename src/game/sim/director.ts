@@ -1,5 +1,4 @@
 import { stageDef, STAGE_COUNT } from "../stages";
-import { waveBudget } from "../upgrades";
 import { type SimEvent } from "./shared";
 import type { Sim } from "./core";
 

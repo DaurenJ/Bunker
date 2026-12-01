@@ -11,7 +11,8 @@ import { CARD, cardLabel } from "@/game/upgrades";
 import { STAGE_COUNT, stageDef } from "@/game/stages";
 import { PERKS, perkCostFor, perkLv, runRank } from "@/game/perks";
 import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
-import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls, taskText, useDailyBadge } from "./game/meta";
+import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls } from "./game/meta";
+import { taskText, useDailyBadge } from "./game/daily";
 import { modDef, threatDef, type TaskKind } from "@/game/runmods";
 
 export { Hud } from "./game/hud";

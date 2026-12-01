@@ -3,18 +3,7 @@ import { art, drawGround } from "../sprites";
 import { glow, shadow } from "./common";
 import { nearView } from "./light";
 
-// Предупреждения, колодцы, кристаллы, сердца, дропы
-function drawWarn(ctx: CanvasRenderingContext2D, sim: Sim) {
-  if (sim.warnT <= 0) return;
-  const p = sim.player;
-  const k = 1 - sim.warnT / 2.8;
-  const rad = 40 + k * 220;
-  ctx.strokeStyle = `rgba(180, 70, 40, ${0.7 - k * 0.5})`;
-  ctx.lineWidth = 6 - k * 4;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-  ctx.stroke();
-}
+// Колодцы огня, кристаллы, сердца, дропы
 
 
 export function drawWells(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
@@ -53,7 +42,7 @@ export function drawWells(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
 }
 
 
-export function drawGems(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+export function drawGems(ctx: CanvasRenderingContext2D, sim: Sim, _t: number) {
   for (const g of sim.gems) {
     if (!g.alive || !nearView(sim, g.x, g.y)) continue;
     if (g.heart) {

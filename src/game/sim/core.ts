@@ -2,7 +2,6 @@ import type { DraftCard, EnemyKind } from "../types";
 import type { Biome, StagePhase } from "../stages";
 import type { City, CityProp } from "../city";
 import type { RunSave } from "../save";
-import { waveBudget } from "../upgrades";
 import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
 import { lifecycleMethods } from "./lifecycle";
 import { coopMethods } from "./coop";

@@ -1,6 +1,5 @@
 import type { EnemyKind } from "../types";
 import { stageDef, stageScale } from "../stages";
-import { waveBudget } from "../upgrades";
 import { arenaShape, clampDisk, ARENA, KIND, MIN_ZOMBIE_R, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 

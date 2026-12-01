@@ -164,7 +164,6 @@ export const SPEC: Record<string, { len: number; wid: number; hp: number }> = {
 export const PAINT = ["#c0453a", "#d4b13a", "#3b6ea8", "#4a8a58", "#d8d4c8", "#2b2f36", "#8f949c", "#a85a2a", "#6a4a8a", "#cfd8dc", "#e07a3a", "#7a2a32"];
 
 
-const VEHICLES = ["hatch", "sedan", "suv", "pickup", "van", "taxi", "police", "ambulance", "truck", "bus"] as const;
 
 
 export function isVehicle(t: PropType) {

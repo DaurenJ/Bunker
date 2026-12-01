@@ -1466,7 +1466,7 @@ function paintHead(ctx: CanvasRenderingContext2D, P: Pal, r: Rig, d: In): void {
   ctx.fill();
 
   // дальнее ухо
-  const ear = (sd: number, front: boolean): void => {
+  const ear = (sd: number, _front: boolean): void => {
     const ex = S.cH * 0 - -sd * 0;
     void ex;
     const X = -sd * R * 0.98 * S.sH * -1;

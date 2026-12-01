@@ -4,10 +4,11 @@ import { Check, ChevronLeft, ChevronRight, Gift, Lock, Skull } from "lucide-reac
 import { useGameStore } from "@/game/store";
 import { soft, WEAPON_COPY, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
-import { DAILY_CHEST, KITS, STREAK_REWARD, TASK_TEXT, THREATS, dayNumber, freshDaily, loginOffer, modDef, threatDef, type DailyTask } from "@/game/runmods";
+import { DAILY_CHEST, KITS, STREAK_REWARD, THREATS, dayNumber, freshDaily, loginOffer, modDef, threatDef } from "@/game/runmods";
 import { STAGE_COUNT } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
+import { taskText } from "./daily";
 
 type Sfx = { click?: () => void; buy?: () => void };
 
@@ -60,20 +61,6 @@ export function ThreatPicker({ sfx }: { sfx: Sfx }) {
 }
 
 /* ───────────── Ежедневное ───────────── */
-
-export function taskText(t: DailyTask, lang: Lang) {
-  return TASK_TEXT[t.kind][lang].replace("{n}", String(t.goal));
-}
-
-/** Есть ли что забрать сегодня: награда за вход, выполненное задание или сундук. */
-export function useDailyBadge() {
-  const meta = useGameStore((s) => s.meta);
-  const d = freshDaily(meta.daily, meta.threatMax);
-  const offer = loginOffer(d);
-  const ready = d.tasks.some((t) => t.prog >= t.goal && !t.claimed);
-  const chest = !d.chest && d.tasks.length > 0 && d.tasks.every((t) => t.claimed);
-  return !!offer || ready || chest;
-}
 
 function useCountdown() {
   const [, tick] = useState(0);

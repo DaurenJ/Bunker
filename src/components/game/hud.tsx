@@ -9,7 +9,7 @@ import { TokenIcon, UpgradeGlyph } from "./icons";
 import { ModChip, ModReveal, ThreatSkulls } from "./meta";
 import type { WeaponLoadout } from "@/game/types";
 
-export const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
+const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
   { at: 5, ru: "Неплохо", en: "Nice", color: "#ffe3a3" },
   { at: 10, ru: "Отлично", en: "Great", color: "#ffc247" },
   { at: 20, ru: "Бойня", en: "Carnage", color: "#ff9a3c" },
@@ -18,7 +18,7 @@ export const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[
   { at: 80, ru: "Легенда", en: "Legendary", color: "#e879f9" },
 ];
 
-export function comboTier(n: number) {
+function comboTier(n: number) {
   let tier = -1;
   for (let i = 0; i < COMBO_TIERS.length; i++) if (n >= COMBO_TIERS[i]!.at) tier = i;
   return tier;
