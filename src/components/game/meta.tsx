@@ -370,8 +370,9 @@ export function ModReveal() {
     last.current = key;
     if (!mod) return;
     // Карточка — после баннера с названием уровня.
-    const t1 = window.setTimeout(() => setShow({ id: mod, key: Date.now() }), 1400);
-    const t2 = window.setTimeout(() => setShow(null), 5200);
+    // Карточка — после баннера с названием уровня, чтобы они не наслаивались.
+    const t1 = window.setTimeout(() => setShow({ id: mod, key: Date.now() }), 2300);
+    const t2 = window.setTimeout(() => setShow(null), 6100);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -380,7 +381,7 @@ export function ModReveal() {
   const def = show ? modDef(show.id) : null;
   if (!def) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[44%] flex justify-center px-4">
+    <div className="pointer-events-none absolute inset-x-0 top-[44%] flex justify-center px-4 short:top-[34%]">
       <div key={show!.key} className="pop-in glass flex max-w-sm items-center gap-3 rounded-2xl py-2.5 pl-3 pr-4" style={{ borderColor: def.color + "88", boxShadow: `0 0 30px ${def.color}33` }}>
         <span className="text-3xl leading-none">{def.icon}</span>
         <div className="text-left">

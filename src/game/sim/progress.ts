@@ -52,10 +52,10 @@ export const progressMethods = {
           const dx = e.x - body.x;
           const dy = e.y - body.y;
           const d = Math.hypot(dx, dy) || 1;
-          if (d > 190) continue;
-          const k = 1 - d / 190;
-          e.kx += (dx / d) * 520 * k;
-          e.ky += (dy / d) * 520 * k;
+          if (d > 220) continue;
+          const k = 1 - d / 220;
+          e.kx += (dx / d) * 720 * k;
+          e.ky += (dy / d) * 720 * k;
         }
         this.ringBurst(body.x, body.y, 120);
         this.burst(body.x, body.y, 18, 120, 200, 255, 0.5, 260);

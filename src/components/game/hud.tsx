@@ -228,7 +228,7 @@ function Banner() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <div className="absolute inset-x-0 top-[30%] flex justify-center px-4">
+    <div className="pointer-events-none absolute inset-x-0 top-[34%] flex justify-center px-4 sm:top-[30%] short:top-[40%]">
       <div key={shown.id} className="banner-in text-center">
         <div className="mx-auto mb-2 h-px w-48 bg-gradient-to-r from-transparent via-accent to-transparent" />
         <p className="title-fire font-display text-3xl uppercase sm:text-5xl">{shown.text}</p>

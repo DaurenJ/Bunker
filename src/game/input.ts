@@ -154,6 +154,8 @@ export class Input {
     // Короткое нажатие могло уйти между кадрами — запоминаем его.
     if (e.code === "Escape" || e.code === "KeyP") this.pauseQueued = true;
     if (e.code === "KeyF") this.skillQueued = true;
+    if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") this.pickQueued = Number(e.code.slice(5)) - 1;
+    if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") this.dodgeQueued = true;
     if (GAME_CODES.has(e.code)) e.preventDefault();
   };
 
@@ -178,7 +180,8 @@ export class Input {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const now = performance.now();
-    if (now - this.lastTap < 280) this.dodgeQueued = true;
+    // Двойное касание — рывок. 330 мс: стандартное окно двойного касания на телефонах около 300 мс.
+    if (now - this.lastTap < 330) this.dodgeQueued = true;
     this.lastTap = now;
     this.stickPointer = e.pointerId;
     this.stickKind = e.pointerType || "touch";

@@ -633,7 +633,9 @@ export function AchievementsOverlay({ onBack }: { onBack: () => void }) {
 export function AchievementToast() {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const toast = useGameStore((s) => s.toast);
-  const cardsOpen = useGameStore((s) => s.screen === "levelup");
+  const screen = useGameStore((s) => s.screen);
+  const cardsOpen = screen === "levelup";
+  const inFight = screen === "playing";
   const daily = useGameStore((s) => s.meta.daily);
   const taskKind = toast?.startsWith("task:") ? (toast.slice(5) as TaskKind) : null;
   const task = taskKind ? daily?.tasks.find((x) => x.kind === taskKind) : null;
@@ -646,7 +648,12 @@ export function AchievementToast() {
       className={cn(
         "pointer-events-none absolute inset-x-0 z-40 flex justify-center px-4",
         // Во время выбора карты низ занят карточками — уведомление поднимается под верхнюю панель.
-        cardsOpen ? "top-[calc(max(10px,env(safe-area-inset-top))+128px)] sm:top-[92px]" : "bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))]",
+        // В меню, на паузе и в итогах — сверху, чтобы не закрывать кнопки.
+        cardsOpen
+          ? "top-[calc(max(10px,env(safe-area-inset-top))+128px)] sm:top-[92px]"
+          : inFight
+            ? "bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+7rem))] sm:inset-x-auto sm:right-4 sm:bottom-[max(6rem,calc(env(safe-area-inset-bottom)+5.5rem))] sm:justify-end"
+            : "top-[max(0.5rem,env(safe-area-inset-top))] sm:inset-x-auto sm:right-4 sm:justify-end",
       )}
     >
       <div key={item.id} className="pop-in glass flex items-center gap-3 rounded-2xl border-accent-2/40 py-2 pl-2 pr-5">
