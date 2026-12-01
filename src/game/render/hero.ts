@@ -1966,7 +1966,14 @@ function paintRobot(
   // Новый нарисованный герой; пока картинки грузятся — прежний, нарисованный кодом.
   const held = p.held && (p.heldT ?? 0) > 0 ? p.held : "";
   const weapon = slot <= 0 ? (_sim.gunShowT > 0 ? _sim.gunShow : handWeapon(_sim)) : held || "pulse";
-  if (!drawHeroSprite(ctx, p, t, ang, moving, kick, hurt, hop, weapon, muzzle)) {
+  const scene = {
+    threat: !!_sim.nearest(),
+    act: slot <= 0 && _sim.heroActT > 0 ? _sim.heroAct : "",
+    actK: _sim.heroActMax > 0 ? 1 - _sim.heroActT / _sim.heroActMax : 1,
+    victory: _sim.bannerT > 0 && _sim.banner === "БОСС ПОВЕРЖЕН",
+    spawnK: Math.min(1, _sim.stageT / 0.55),
+  };
+  if (!drawHeroSprite(ctx, p, t, ang, moving, kick, hurt, hop, weapon, scene, muzzle)) {
     drawHero(ctx, p, t, ang, walkAng, moving, speed, kick, hurt, hop, muzzle, injury, held, threat);
   }
   if ((p.eat ?? 0) > 0) {

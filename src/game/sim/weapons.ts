@@ -111,6 +111,7 @@ export const weaponsMethods = {
       if (e.poke > 0) continue;
       e.poke = 0.4;
       this.hurtEnemy(e, this.orbit.dmg * p.damageMul, e.x, e.y, events, false);
+      this.heroDo("melee", 0.32);
       const flame = this.weapons.find((w) => w.id === "well");
       if (flame) {
         e.burn = Math.max(e.burn, 1.4 + flame.level * 0.35);
@@ -201,6 +202,7 @@ export const weaponsMethods = {
         if (w.ammo <= 0) {
           w.cd = 3.2 * haste;
           w.ammo = w.mag;
+          this.heroDo("reload", 1.1);
           continue;
         }
         const fired = this.fireRocket(28 + lv * 10, events);
@@ -217,13 +219,17 @@ export const weaponsMethods = {
         if (fired) {
           this.flashGun("lance");
           this.showGun("lance", 0.6);
+          this.heroDo("pump", 0.5);
         }
         w.cd = fired ? 0.95 * haste : 0.1;
       } else if (w.id === "nova") {
         const rad = 72 + lv * 10;
         const fired = this.throwGrenade(20 + lv * 8, rad, events);
         w.cd = fired ? (1.9 - lv * 0.1) * haste : 0.12;
-        if (fired) p.shootT = 0.32;
+        if (fired) {
+          p.shootT = 0.32;
+          this.heroDo("throw", 0.45);
+        }
       } else if (w.id === "gl") {
         const fired = this.fireLauncher(events);
         if (!fired) {
@@ -303,6 +309,15 @@ export const weaponsMethods = {
     if (this.gunShowT > 0 && prio(id) < prio(this.gunShow)) return;
     this.gunShow = id;
     this.gunShowT = Math.max(this.gunShowT, hold);
+  },
+
+
+  /** Запускает действие героя на экране. Короткий удар ножом не перебивает бросок и перезарядку. */
+  heroDo(this: Sim, kind: string, dur: number): void {
+    if (this.heroActT > 0 && kind === "melee" && this.heroAct !== "melee") return;
+    this.heroAct = kind;
+    this.heroActT = dur;
+    this.heroActMax = dur;
   },
 
 

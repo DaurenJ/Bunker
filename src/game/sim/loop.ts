@@ -41,6 +41,7 @@ export const loopMethods = {
     if (p.comboT <= 0) p.combo = 0;
     p.novaFlash = Math.max(0, p.novaFlash - dt);
     this.gunShowT = Math.max(0, this.gunShowT - dt);
+    this.heroActT = Math.max(0, this.heroActT - dt);
     if (p.alive && !p.dying) {
       p.iframes = Math.max(0, p.iframes - dt);
       p.shootT = Math.max(0, p.shootT - dt);

@@ -3,7 +3,6 @@
 import { asset } from "../asset";
 import { GUN_ART, HERO_FRAMES, HERO_PX } from "./heroArt";
 
-type Frame = readonly [number, number, number, number, number, number, number, number];
 type GunId = keyof typeof GUN_ART;
 
 let atlas: HTMLImageElement | null = null;
@@ -69,12 +68,29 @@ type Body = {
   deadT: number;
 };
 
+/** Что происходит вокруг героя — от этого зависит анимация. */
+export type HeroScene = {
+  /** Есть ли в кого целиться. */
+  threat: boolean;
+  /** Особое действие: throw | melee | reload | pump, и его прогресс 0..1. */
+  act: string;
+  actK: number;
+  /** Победа над боссом — праздник. */
+  victory: boolean;
+  /** Прогресс «прыжка» в начале уровня 0..1 (1 — закончился). */
+  spawnK: number;
+};
+
+type Frame = readonly number[];
+
 // Сторона, в которую упал герой, — запоминаем на время смерти.
 const deadSide = new WeakMap<object, number>();
 
+const pickAt = (list: readonly Frame[], k: number) => list[Math.max(0, Math.min(list.length - 1, Math.floor(k * list.length)))]!;
+
 /**
  * Рисует героя. Возвращает false, если картинки ещё не загрузились.
- * muzzleOut — конец ствола относительно ног героя (по нему вылетают пули).
+ * muzzleOut — конец ствола относительно точки героя (по нему вылетают пули).
  */
 export function drawHeroSprite(
   ctx: CanvasRenderingContext2D,
@@ -86,110 +102,103 @@ export function drawHeroSprite(
   hurt: number,
   hop: number,
   weapon: string,
+  scene: HeroScene,
   muzzleOut?: { x: number; y: number },
 ): boolean {
   if (!atlas) return false;
-  const F = HERO_FRAMES;
+  const F = HERO_FRAMES as unknown as Record<string, readonly Frame[]>;
   const dead = p.dying;
   const dashing = !dead && p.dodgeT > 0;
   const aimSide = Math.cos(aim) >= 0 ? 1 : -1;
+  const sa = Math.sin(aim);
+  const speed = Math.hypot(p.vx, p.vy);
 
   let side = aimSide;
   let frame: Frame;
-  let armed = true;
+  // Дуло рисованного ружья: вспышку дорисовываем только там, где её нет в кадре.
+  let bakedFlash = false;
   if (dead) {
     if (!deadSide.has(p)) deadSide.set(p, aimSide);
     side = deadSide.get(p)!;
-    const k = Math.max(0, Math.min(0.999, 1 - Math.max(0, p.deadT) / 1.2));
-    frame = F.death[Math.floor(k * F.death.length)]!;
-    armed = false;
+    frame = pickAt(F.death!, 1 - Math.max(0, p.deadT) / 1.2);
   } else {
     deadSide.delete(p);
     if (dashing) {
-      // Рывок — по направлению движения, оружие убрано.
       side = Math.abs(p.vx) > 4 ? (p.vx >= 0 ? 1 : -1) : aimSide;
-      frame = F.dash[p.dodgeT > 0.15 ? 0 : 1]!;
-      armed = false;
-    } else if (hurt > 0.6) {
-      frame = F.hurt[hurt > 0.8 ? 0 : 1]!;
-      armed = false;
+      frame = pickAt(F.dash!, 1 - p.dodgeT / 0.3);
+    } else if (hurt > 0.45) {
+      frame = pickAt(F.hurt!, 1 - (hurt - 0.45) / 0.55);
+    } else if (scene.spawnK < 1) {
+      frame = pickAt(F.spawn!, scene.spawnK);
+    } else if (scene.act === "throw") {
+      frame = pickAt(F.throw!, scene.actK);
+    } else if (scene.act === "melee") {
+      frame = pickAt(F.melee!, scene.actK);
+    } else if (scene.act === "reload" && !moving) {
+      frame = F.reload![Math.floor(t * 9) % F.reload!.length]!;
     } else if (moving) {
-      // Бежит спиной вперёд (цель позади) — кадры бега идут в обратном порядке.
+      // Бежит спиной к цели — кадры бега идут в обратном порядке.
       const back = p.vx * aimSide < -20;
-      const n = F.run.length;
-      const i = Math.floor(p.animT / 4.4) % n;
-      frame = F.run[back ? (n - 1 - i + n) % n : i]!;
+      const list = speed < 120 ? F.walk! : F.run!;
+      const n = list.length;
+      const i = Math.floor(p.animT / (speed < 120 ? 6 : 4.4)) % n;
+      frame = list[back ? (n - 1 - i + n) % n : i]!;
+    } else if (scene.act === "pump") {
+      // После выстрела из дробовика — передёрнуть цевьё.
+      frame = scene.actK < 0.3 ? F.shoot![1]! : pickAt(F.reload!, (scene.actK - 0.3) / 0.7);
+      bakedFlash = scene.actK < 0.3;
+    } else if (scene.victory && !scene.threat) {
+      frame = F.victory![Math.floor(t * 4) % F.victory!.length]!;
+    } else if (scene.threat) {
+      // Целится: кадр по высоте цели; при выстреле — отдача.
+      if (kick > 0.55 && sa > -0.25) {
+        frame = F.shoot![1]!;
+        bakedFlash = true;
+      } else if (kick > 0.1 && sa > -0.25) frame = F.shoot![kick > 0.3 ? 2 : 3]!;
+      else frame = F.aim![sa < -0.45 ? 2 : sa < -0.2 ? 1 : 0]!;
     } else {
-      frame = F.idle[Math.floor(t * 5) % F.idle.length]!;
+      frame = F.idle![Math.floor(t * 5) % F.idle!.length]!;
     }
   }
 
-  const [fx, fy, fw, fh, ax, ay, hx, hy] = frame;
+  const [fx, fy, fw, fh, ax, ay, mx, my, ga] = frame as [number, number, number, number, number, number, number, number, number];
   const s = 1 / HERO_PX;
   // Ноги на тени (тень рисуется чуть ниже точки героя).
   const bodyY = p.y + 6 - hop * 0.35;
-  // Отдача: корпус чуть назад от цели.
-  const recoil = armed ? kick * 1.6 : 0;
-  const bx = p.x - Math.cos(aim) * recoil;
+  const recoil = !dead && !dashing ? kick * 1.4 : 0;
+  const bx = p.x - side * recoil;
 
-  const gunId: GunId = HAND_GUN[weapon] ?? "pulse";
-  const gun = guns[gunId];
-  const spec = GUN_ART[gunId];
-
-  // Точка хвата (рука) в мире.
-  const handX = bx + side * hx * s;
-  const handY = bodyY + hy * s;
-  const gs = spec[6] / spec[0]; // игровых единиц на пиксель оружия
-  const gx = spec[2];
-  const gy = spec[3];
-  const mxp = spec[4];
-  const myp = spec[5];
-  const flip = side; // оружие не должно переворачиваться «вверх ногами»
-  const back = kick * 4;
-  const ca = Math.cos(aim);
-  const sa = Math.sin(aim);
-  // Дуло в мире: от руки по стволу.
-  const lx = (mxp - gx) * gs - back;
-  const ly = (myp - gy) * gs * flip;
-  const muzX = handX + ca * lx - sa * ly;
-  const muzY = handY + sa * lx + ca * ly;
+  // Дуло в мире.
+  const hasGun = mx !== 0 || my !== 0;
+  const muzX = bx + side * mx * s;
+  const muzY = bodyY + my * s;
   if (muzzleOut) {
-    muzzleOut.x = muzX - p.x;
-    muzzleOut.y = muzY - p.y;
+    if (hasGun) {
+      muzzleOut.x = muzX - p.x;
+      muzzleOut.y = muzY - p.y;
+    } else {
+      muzzleOut.x = Math.cos(aim) * 18;
+      muzzleOut.y = -28 + Math.sin(aim) * 12;
+    }
   }
 
   const blink = !dead && !dashing && p.iframes > 0 && Math.sin(t * 38) > 0;
   ctx.save();
   if (blink) ctx.globalAlpha *= 0.55;
-
-  const drawGun = () => {
-    if (!armed || !gun) return;
-    ctx.save();
-    ctx.translate(handX, handY);
-    ctx.rotate(aim);
-    ctx.scale(1, flip);
-    ctx.translate(-back, 0);
-    ctx.drawImage(gun, -gx * gs, -gy * gs, spec[0] * gs, spec[1] * gs);
-    ctx.restore();
-  };
-
-  // Ствол вверх — оружие за спиной, иначе — перед героем.
-  const gunBehind = sa < -0.55;
-  if (gunBehind) drawGun();
-
   ctx.save();
   ctx.translate(bx, bodyY);
   ctx.scale(side * s, s);
   ctx.drawImage(atlas, fx, fy, fw, fh, -ax, -ay, fw, fh);
   ctx.restore();
 
-  if (!gunBehind) drawGun();
-
-  // Вспышка выстрела у дула.
-  if (armed && kick > 0.25 && weapon !== "well") {
+  // Вспышка выстрела у дула — по направлению ствола в кадре.
+  if (hasGun && !bakedFlash && kick > 0.25 && weapon !== "well" && !dead && !dashing) {
+    const gunId: GunId = HAND_GUN[weapon] ?? "pulse";
     const big = gunId === "bazooka" || gunId === "gl" ? 1.7 : gunId === "lance" || gunId === "mg" ? 1.2 : 1;
     const blue = gunId === "arc" || gunId === "pulse";
     const r = (5 + kick * 4) * big;
+    const dx = Math.cos(ga) * side;
+    const dy = Math.sin(ga);
     ctx.globalCompositeOperation = "lighter";
     const g = ctx.createRadialGradient(muzX, muzY, 0, muzX, muzY, r * 2.2);
     g.addColorStop(0, blue ? "rgba(200,240,255,0.95)" : "rgba(255,246,200,0.95)");
@@ -199,12 +208,11 @@ export function drawHeroSprite(
     ctx.beginPath();
     ctx.arc(muzX, muzY, r * 2.2, 0, Math.PI * 2);
     ctx.fill();
-    // Острый «язык» пламени по направлению выстрела.
     ctx.fillStyle = blue ? "rgba(190,235,255,0.9)" : "rgba(255,230,150,0.9)";
     ctx.beginPath();
-    ctx.moveTo(muzX + ca * r * 2.4, muzY + sa * r * 2.4);
-    ctx.lineTo(muzX - sa * r * 0.5, muzY + ca * r * 0.5);
-    ctx.lineTo(muzX + sa * r * 0.5, muzY - ca * r * 0.5);
+    ctx.moveTo(muzX + dx * r * 2.4, muzY + dy * r * 2.4);
+    ctx.lineTo(muzX - dy * r * 0.5, muzY + dx * r * 0.5);
+    ctx.lineTo(muzX + dy * r * 0.5, muzY - dx * r * 0.5);
     ctx.closePath();
     ctx.fill();
   }
