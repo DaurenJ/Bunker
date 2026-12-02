@@ -609,14 +609,16 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     if (g.block === 1) {
       // Рухнувший дом: гора обломков через край карты, горит; рядом пара сгоревших машин.
       // Картинки не поворачиваем (вид 3/4): на боковых краях две кучи одна над другой.
+      // Высота картинки кучи ≈ 0.45 ширины. Куча целиком внутри карты, задним краем у границы.
       const piles = horizontal ? [0] : [-0.3, 0.3];
       for (const k of piles) {
-        const size = horizontal ? g.w * 1.35 : g.w * 0.95;
-        const c = at(horizontal ? 0 : 20, k * g.w);
+        const size = horizontal ? Math.max(320, g.w * 1.5) : Math.max(230, g.w * 1.15);
+        const deep = horizontal ? size * 0.2 : size * 0.42;
+        const c = at(deep, k * g.w);
         const solids: Circle[] = [];
         for (let j = -1; j <= 1.001; j += 0.25) {
-          const q = horizontal ? at(24 + (1 - Math.abs(j)) * 40, j * size * 0.4) : at(20 + (1 - Math.abs(j)) * 30, k * g.w + j * size * 0.22);
-          solids.push({ x: q.x, y: q.y, r: 34 });
+          const q = horizontal ? at(deep, j * size * 0.4) : at(deep + j * size * 0.38, k * g.w);
+          solids.push({ x: q.x, y: q.y, r: size * 0.15 });
         }
         add("collapse", c.x, c.y, 0, { dmg: 0, fire: true, size, hue: horizontal ? 0 : 1, solids }, true);
       }
