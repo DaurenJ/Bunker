@@ -1,3 +1,4 @@
+import { fieldPattern } from "./fieldArt";
 import { arenaShape, Sim } from "../world";
 import { BIOME_GROUND } from "../stages";
 import { paintCinemaPicture } from "../cinema";
@@ -323,6 +324,12 @@ export function paintTiles(
   y1: number,
   tile: number,
 ) {
+  const art = fieldPattern(ctx, kind, 300);
+  if (art) {
+    ctx.fillStyle = art;
+    ctx.fillRect(x0, y0, x1 - x0 + tile, y1 - y0 + tile);
+    return;
+  }
   const baked = groundTile(kind);
   if (!baked) {
     ctx.fillStyle = kind === "desert" ? "#c6a15a" : kind === "meadow" ? "#2d6a34" : BIOME_GROUND.day;

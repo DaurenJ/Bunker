@@ -7,6 +7,7 @@ import { loadFacadeArt, loadRoofArt } from "./city/facadeArt";
 import { loadGroundArt } from "./city/ground";
 import { loadSmallArt } from "./city/smallArt";
 import { loadGirlArt } from "./render/girlArt";
+import { loadFieldArt } from "./render/fieldArt";
 import { loadHeli, loadHeroCar, loadWrecks } from "./render/heroCar";
 import { loadTunnelArt } from "./render/tunnelArt";
 import { loadItemArt } from "./render/itemArt";
@@ -57,6 +58,7 @@ export function loadArt() {
   loadGroundArt();
   loadSmallArt();
   loadGirlArt();
+  loadFieldArt();
   pending = (async () => {
     const [grass, coin, sack, bullet] = await Promise.all([
       load(asset("sprites/grass.png")),

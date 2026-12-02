@@ -1,3 +1,4 @@
+import { fieldPattern } from "./render/fieldArt";
 // Растительность: деревья, кусты, трава, цветы.
 // Только рисование — никакой игровой логики. Всё считается из времени и позиции,
 // поэтому состояния хранить не нужно.
@@ -512,12 +513,20 @@ export function paintDirt(
       }
     }
   }
+  const mud = fieldPattern(ctx, "mud", 220);
   ctx.fillStyle = col.edge;
   ctx.fill(edge);
-  ctx.fillStyle = col.mid;
-  ctx.fill(mid);
-  ctx.fillStyle = col.core;
-  ctx.fill(core);
+  if (mud) {
+    // Нарисованная грязь: тёмная кайма по краю, внутри текстура.
+    ctx.fillStyle = mud;
+    ctx.fill(mid);
+    ctx.fill(core);
+  } else {
+    ctx.fillStyle = col.mid;
+    ctx.fill(mid);
+    ctx.fillStyle = col.core;
+    ctx.fill(core);
+  }
   ctx.strokeStyle = "rgba(60, 40, 20, 0.35)";
   ctx.lineWidth = 1;
   ctx.lineCap = "round";
