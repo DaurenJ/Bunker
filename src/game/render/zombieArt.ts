@@ -2,38 +2,50 @@
 // Кадр: [x, y, w, h, центрX, земляY] в пикселях атласа.
 import { asset } from "../asset";
 
-export const ZOMBIE1 = {"idle": [[342, 2, 99, 151, 48.8, 150.9], [549, 2, 90, 150, 44.5, 150.0], [2, 156, 89, 149, 44.0, 149.1], [641, 2, 90, 150, 44.5, 150.0], [93, 156, 87, 149, 43.2, 149.1]], "shamble": [[733, 2, 99, 150, 48.8, 150.0], [513, 156, 102, 148, 50.6, 148.3], [182, 156, 98, 149, 48.4, 149.1], [502, 307, 108, 145, 53.6, 144.8], [398, 457, 92, 143, 45.8, 143.0]], "walk": [[617, 156, 112, 148, 55.4, 148.3], [385, 307, 115, 146, 57.1, 145.6], [612, 307, 105, 145, 51.9, 144.8], [719, 307, 112, 145, 55.8, 144.8], [833, 307, 103, 145, 51.0, 144.8], [144, 457, 109, 144, 54.1, 143.9], [284, 604, 121, 139, 60.2, 138.7], [492, 457, 123, 143, 61.0, 143.0], [226, 307, 157, 147, 78.1, 146.5]], "run": [[255, 457, 141, 144, 70.2, 143.9], [617, 457, 125, 143, 61.9, 143.0], [2, 604, 159, 140, 78.9, 140.4], [731, 156, 148, 148, 73.7, 148.3], [163, 604, 119, 140, 59.3, 140.4], [2, 2, 119, 152, 58.9, 151.7]], "hurt": [[407, 604, 109, 137, 54.1, 136.9], [863, 457, 142, 142, 70.6, 142.2], [744, 457, 117, 143, 58.0, 143.0]], "death": [[2, 457, 140, 145, 69.3, 144.8], [635, 604, 140, 133, 69.3, 137.8], [2, 746, 140, 115, 69.3, 118.6], [256, 746, 151, 97, 75.0, 107.3], [521, 746, 155, 91, 77.2, 102.9], [678, 746, 149, 91, 74.1, 101.2], [2, 863, 164, 65, 81.5, 75.0], [168, 863, 165, 58, 82.0, 68.0]], "attack": [[282, 156, 107, 149, 53.2, 149.4], [123, 2, 107, 152, 53.2, 151.7], [881, 156, 117, 148, 58.0, 147.7], [391, 156, 120, 149, 60.0, 149.4], [232, 2, 108, 152, 53.8, 151.7], [443, 2, 104, 151, 51.5, 151.1], [2, 307, 112, 148, 55.5, 148.3], [116, 307, 108, 148, 53.5, 147.7]], "rise": [[335, 863, 110, 53, 54.3, 54.3], [409, 746, 110, 93, 54.6, 93.4], [829, 746, 122, 86, 60.6, 86.6], [144, 746, 110, 105, 54.6, 105.3], [892, 604, 109, 118, 54.1, 118.3], [777, 604, 113, 119, 56.3, 120.0], [518, 604, 115, 136, 57.2, 135.8], [834, 2, 99, 150, 49.2, 150.0]]} as const;
-type Anim = keyof typeof ZOMBIE1;
+type Frame = readonly [number, number, number, number, number, number];
+type Anim = "idle" | "walk" | "run" | "attack" | "hurt" | "death";
+type Set = { file: string; frames: Partial<Record<string, readonly Frame[]>> };
+
+/** Нарисованные виды зомби: обычный и бегунья. Ключ — вид зомби в игре. */
+const SETS: Record<string, Set> = {
+  wisp: { file: "zombie1", frames: {"idle": [[342, 2, 99, 151, 48.8, 150.9], [549, 2, 90, 150, 44.5, 150.0], [2, 156, 89, 149, 44.0, 149.1], [641, 2, 90, 150, 44.5, 150.0], [93, 156, 87, 149, 43.2, 149.1]], "shamble": [[733, 2, 99, 150, 48.8, 150.0], [513, 156, 102, 148, 50.6, 148.3], [182, 156, 98, 149, 48.4, 149.1], [502, 307, 108, 145, 53.6, 144.8], [398, 457, 92, 143, 45.8, 143.0]], "walk": [[617, 156, 112, 148, 55.4, 148.3], [385, 307, 115, 146, 57.1, 145.6], [612, 307, 105, 145, 51.9, 144.8], [719, 307, 112, 145, 55.8, 144.8], [833, 307, 103, 145, 51.0, 144.8], [144, 457, 109, 144, 54.1, 143.9], [284, 604, 121, 139, 60.2, 138.7], [492, 457, 123, 143, 61.0, 143.0], [226, 307, 157, 147, 78.1, 146.5]], "run": [[255, 457, 141, 144, 70.2, 143.9], [617, 457, 125, 143, 61.9, 143.0], [2, 604, 159, 140, 78.9, 140.4], [731, 156, 148, 148, 73.7, 148.3], [163, 604, 119, 140, 59.3, 140.4], [2, 2, 119, 152, 58.9, 151.7]], "hurt": [[407, 604, 109, 137, 54.1, 136.9], [863, 457, 142, 142, 70.6, 142.2], [744, 457, 117, 143, 58.0, 143.0]], "death": [[2, 457, 140, 145, 69.3, 144.8], [635, 604, 140, 133, 69.3, 137.8], [2, 746, 140, 115, 69.3, 118.6], [256, 746, 151, 97, 75.0, 107.3], [521, 746, 155, 91, 77.2, 102.9], [678, 746, 149, 91, 74.1, 101.2], [2, 863, 164, 65, 81.5, 75.0], [168, 863, 165, 58, 82.0, 68.0]], "attack": [[282, 156, 107, 149, 53.2, 149.4], [123, 2, 107, 152, 53.2, 151.7], [881, 156, 117, 148, 58.0, 147.7], [391, 156, 120, 149, 60.0, 149.4], [232, 2, 108, 152, 53.8, 151.7], [443, 2, 104, 151, 51.5, 151.1], [2, 307, 112, 148, 55.5, 148.3], [116, 307, 108, 148, 53.5, 147.7]], "rise": [[335, 863, 110, 53, 54.3, 54.3], [409, 746, 110, 93, 54.6, 93.4], [829, 746, 122, 86, 60.6, 86.6], [144, 746, 110, 105, 54.6, 105.3], [892, 604, 109, 118, 54.1, 118.3], [777, 604, 113, 119, 56.3, 120.0], [518, 604, 115, 136, 57.2, 135.8], [834, 2, 99, 150, 49.2, 150.0]]} as unknown as Set["frames"] },
+  dart: { file: "zombie2", frames: {"idle": [[2, 2, 109, 150, 54.1, 150.0], [443, 2, 104, 149, 51.7, 149.2], [113, 2, 106, 150, 52.5, 150.0], [549, 2, 105, 149, 52.1, 149.2]], "walk": [[656, 2, 105, 149, 52.1, 149.2], [221, 2, 107, 150, 53.3, 150.0], [330, 2, 111, 150, 55.3, 150.0], [880, 2, 109, 148, 54.1, 148.4], [763, 2, 115, 149, 57.0, 149.2]], "run": [[2, 154, 111, 144, 55.3, 143.6], [115, 154, 110, 142, 54.1, 142.0], [227, 154, 109, 140, 54.1, 140.4], [338, 154, 111, 140, 54.9, 140.4], [451, 154, 107, 139, 52.9, 138.8], [697, 154, 109, 138, 54.1, 138.0], [808, 154, 108, 138, 53.7, 138.0], [274, 300, 111, 136, 54.9, 136.4], [387, 300, 125, 136, 62.2, 136.4]], "attack": [[514, 300, 136, 136, 67.4, 136.4], [2, 300, 130, 138, 64.6, 138.0], [560, 154, 135, 139, 67.0, 138.8], [134, 300, 138, 138, 68.6, 138.0]], "hurt": [[765, 300, 115, 124, 57.0, 124.3], [882, 300, 115, 124, 57.0, 123.5], [2, 440, 111, 120, 54.9, 120.3]], "death": [[652, 300, 111, 125, 54.9, 125.1], [115, 440, 127, 113, 63.0, 115.5], [244, 440, 142, 106, 70.6, 105.9], [388, 440, 152, 103, 75.4, 103.5], [542, 440, 149, 101, 74.2, 102.7], [693, 440, 151, 86, 75.0, 85.8], [846, 440, 149, 79, 74.2, 78.6], [2, 562, 134, 54, 66.6, 53.7]]} as unknown as Set["frames"] },
+};
 
 /** Стоящий зомби в атласе ≈ 150 px; в игре его рост ≈ r * 2.3 (с героя ростом при r = 26). */
 const STAND = 150;
 
-let atlas: HTMLImageElement | null = null;
+const atlases: Record<string, HTMLImageElement> = {};
 let started = false;
 
 export function loadZombieArt(): void {
   if (started || typeof Image === "undefined") return;
   started = true;
-  const im = new Image();
-  im.onload = () => {
-    atlas = im;
-  };
-  im.src = asset("sprites/zombie1.webp");
+  for (const [kind, set] of Object.entries(SETS)) {
+    const im = new Image();
+    im.onload = () => {
+      atlases[kind] = im;
+    };
+    im.src = asset(`sprites/${set.file}.webp`);
+  }
 }
 
-export function zombieArtReady(): boolean {
-  return !!atlas;
+/** Есть ли нарисованный зомби этого вида (и загружен ли он). */
+export function zombieArtFor(kind: string): boolean {
+  return !!atlases[kind];
 }
 
-function frame(a: Anim, i: number) {
-  const list = ZOMBIE1[a];
+function frame(kind: string, a: Anim, i: number): Frame {
+  const fr = SETS[kind]!.frames;
+  const list = fr[a] ?? fr.walk ?? fr.idle!;
   return list[((Math.floor(i) % list.length) + list.length) % list.length]!;
 }
 
 /** Рисует кадр ногами в (x, y). r — радиус зомби в игре, flip — смотрит влево. */
-export function drawZombieFrame(ctx: CanvasRenderingContext2D, a: Anim, i: number, x: number, y: number, r: number, flip: boolean, alpha = 1, flash = 0): void {
+export function drawZombieFrame(ctx: CanvasRenderingContext2D, kind: string, a: Anim, i: number, x: number, y: number, r: number, flip: boolean, alpha = 1, flash = 0): void {
+  const atlas = atlases[kind];
   if (!atlas) return;
-  const [fx, fy, fw, fh, ax, ay] = frame(a, i);
+  const [fx, fy, fw, fh, ax, ay] = frame(kind, a, i);
   const s = (r * 2.3) / STAND;
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -58,8 +70,9 @@ type Z = { x: number; y: number; vx: number; vy: number; r: number; speed: numbe
  * Живой обычный зомби. near — 0..1 насколько он вплотную к герою (атака).
  * Возвращает false, если атлас ещё не загружен.
  */
-export function drawZombie1(ctx: CanvasRenderingContext2D, e: Z, t: number, px: number, py: number, near: number): boolean {
-  if (!atlas) return false;
+export function drawZombie1(ctx: CanvasRenderingContext2D, kind: string, e: Z, t: number, px: number, py: number, near: number): boolean {
+  if (!atlases[kind]) return false;
+  const n = (a: Anim) => SETS[kind]!.frames[a]?.length ?? 1;
   const spd = Math.hypot(e.vx, e.vy);
   let left = facing.get(e) ?? px < e.x;
   if (spd > 6) left = e.vx < -2 ? true : e.vx > 2 ? false : left;
@@ -75,15 +88,15 @@ export function drawZombie1(ctx: CanvasRenderingContext2D, e: Z, t: number, px: 
   const feet = e.y + e.r * 0.25;
   const alpha = e.hide ? 0.14 : 1;
   if (e.flash > 0.05 && near < 0.3) {
-    drawZombieFrame(ctx, "hurt", (0.16 - e.flash) * 25, e.x, feet, e.r, left, alpha, e.flash);
+    drawZombieFrame(ctx, kind, "hurt", ((0.16 - e.flash) / 0.16) * n("hurt"), e.x, feet, e.r, left, alpha, e.flash);
   } else if (near > 0.3 || e.bite > 0) {
-    drawZombieFrame(ctx, "attack", t * 11 + seed, e.x, feet, e.r, left, alpha, e.flash);
-  } else if (spd > pace * 1.3) {
-    drawZombieFrame(ctx, "run", e.phase * 9, e.x, feet, e.r, left, alpha, e.flash);
+    drawZombieFrame(ctx, kind, "attack", t * 11 + seed, e.x, feet, e.r, left, alpha, e.flash);
+  } else if (spd > (kind === "dart" ? 40 : pace * 1.3)) {
+    drawZombieFrame(ctx, kind, "run", e.phase * 9, e.x, feet, e.r, left, alpha, e.flash);
   } else if (spd > 10) {
-    drawZombieFrame(ctx, "walk", e.phase * (4 + spd / 40), e.x, feet, e.r, left, alpha, e.flash);
+    drawZombieFrame(ctx, kind, "walk", e.phase * (4 + spd / 40), e.x, feet, e.r, left, alpha, e.flash);
   } else {
-    drawZombieFrame(ctx, "idle", t * 5 + seed, e.x, feet, e.r, left, alpha, e.flash);
+    drawZombieFrame(ctx, kind, "idle", t * 5 + seed, e.x, feet, e.r, left, alpha, e.flash);
   }
   if (e.burn > 0) {
     ctx.save();
@@ -99,14 +112,15 @@ export function drawZombie1(ctx: CanvasRenderingContext2D, e: Z, t: number, px: 
 }
 
 /** Труп обычного зомби: падает (кадры смерти), лежит, тает. */
-export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { x: number; y: number; r: number; age: number; life: number; dir: number; seed: number }): boolean {
-  if (!atlas) return false;
+export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { kind: string; x: number; y: number; r: number; age: number; life: number; dir: number; seed: number }): boolean {
+  if (!atlases[c.kind]) return false;
   const fallT = 0.55;
   const k = Math.min(1, c.age / fallT);
-  const i = Math.min(ZOMBIE1.death.length - 1, Math.floor(k * ZOMBIE1.death.length));
+  const total = SETS[c.kind]!.frames.death?.length ?? 1;
+  const i = Math.min(total - 1, Math.floor(k * total));
   // Падает от героя: удар справа — падает влево.
   const left = Math.cos(c.dir) < 0 || (Math.abs(Math.cos(c.dir)) < 0.25 && c.seed % 2 < 1);
   const alpha = Math.max(0, Math.min(1, (c.life - c.age) / 0.7));
-  drawZombieFrame(ctx, "death", i, c.x, c.y + c.r * 0.25, c.r, left, alpha);
+  drawZombieFrame(ctx, c.kind, "death", i, c.x, c.y + c.r * 0.25, c.r, left, alpha);
   return true;
 }

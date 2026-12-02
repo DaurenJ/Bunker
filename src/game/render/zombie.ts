@@ -2,7 +2,7 @@ import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
-import { drawZombie1, drawZombie1Corpse } from "./zombieArt";
+import { drawZombie1, drawZombie1Corpse, zombieArtFor } from "./zombieArt";
 
 // Зомби, блоки, обезьяны.
 // Тело рисуется в локальных координатах (центр = середина туловища, голова сверху, ноги снизу).
@@ -1640,7 +1640,7 @@ export function drawZombie(ctx: CanvasRenderingContext2D, e: ZombieView, t: numb
   const snap = (pull + thrust * 1.1) * near;
   const jaw = (cyc < 0.62 ? cyc / 0.62 : Math.max(0, 1 - (cyc - 0.62) / 0.12)) * near;
   // Обычный зомби — нарисованными кадрами.
-  if (e.kind === "wisp" && !e.boss && !e.prize && drawZombie1(ctx, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: e.r, speed: pace, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn }, t, px, py, near)) return;
+  if (!e.boss && !e.prize && zombieArtFor(e.kind) && drawZombie1(ctx, e.kind, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: e.r, speed: pace, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn }, t, px, py, near)) return;
   const cy0 = e.y - lift * 0.3;
 
   // аура босса — под телом
@@ -2240,7 +2240,7 @@ function easeOut(u: number) {
 
 /** Одно тело. Всё считается по возрасту: падение, подскок, судороги, отлетевшая голова, таяние. */
 function drawCorpse(ctx: Ctx, c: CorpseView, t: number, lod: number) {
-  if (c.kind === "wisp" && !c.boss && !c.prize && !c.melt) {
+  if (!c.boss && !c.prize && !c.melt && zombieArtFor(c.kind)) {
     // лужа под телом — как у остальных
     const pu = easeOut(clamp01(c.age / 1.0));
     const pa = clamp01((c.life - c.age) / 1.0);
