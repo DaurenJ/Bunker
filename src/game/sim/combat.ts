@@ -185,6 +185,7 @@ export const combatMethods = {
     p.kills += 1;
     p.combo += 1;
     if (p.combo > this.maxCombo) this.maxCombo = p.combo;
+    this.styleKill(e);
     const rm = this.runMul();
     p.comboT = 2.7;
     p.score += (e.xp * 8 + p.combo) * rm.score;

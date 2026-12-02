@@ -10,6 +10,10 @@ import type { Sim } from "./core";
 export const wavesMethods = {
 
   startWave(this: Sim, n: number): void {
+    if (n !== this.gStage) {
+      this.finishGrade();
+      if (!this.attract) this.beginGrade(n);
+    }
     this.stageN = n;
     this.wave = n;
     this.biome = stageDef(n).biome;

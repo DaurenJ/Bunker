@@ -77,6 +77,8 @@ export type HudSnapshot = {
   pending: boolean;
   goal: string;
   nudge: boolean;
+  /** Карточка оценки только что пройденного этапа. */
+  grade: import("./sim/shared").StageGrade | null;
 };
 
 export type RunStats = {
@@ -99,6 +101,8 @@ export type RunStats = {
   records?: ("score" | "stage" | "combo" | "kills" | "winTime")[];
   /** Победа открыла новый уровень угрозы. */
   threatUp?: boolean;
+  /** Оценки за этапы этого забега. */
+  grades?: string[];
 };
 
 export type DraftCard = {

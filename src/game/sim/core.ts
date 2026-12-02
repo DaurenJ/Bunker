@@ -45,12 +45,14 @@ import type { PersistenceApi } from "./persistence";
 import type { FxApi } from "./fx";
 import type { RemainsApi } from "./remains";
 import type { CorpsesApi } from "./corpses";
+import type { StyleApi } from "./style";
+import { styleMethods } from "./style";
 
 // Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
 // Слияние класса и интерфейса с одним именем — сознательное: так TypeScript знает о методах,
 // которые подключаются к Sim.prototype из соседних файлов (см. Object.assign в конце файла).
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi {}
+export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sim {
@@ -210,6 +212,26 @@ export class Sim {
   bossKills = 0;
 
   maxCombo = 0;
+
+  /** Язык игрока — для надписей на поле. */
+  lang: "ru" | "en" = "ru";
+
+  // Стиль и оценка этапа (sim/style.ts)
+  styleBurst = 0;
+  styleBurstT = 0;
+  styleX = 0;
+  styleY = 0;
+  styleCd = 0;
+  styleEdgeCd = 0;
+  gStage = 0;
+  gTaken0 = 0;
+  gCombo = 0;
+  gStyle = 0;
+  grades: string[] = [];
+  gradeShow: import("./shared").StageGrade | null = null;
+  gradeT = 0;
+  /** Просьба к движку на короткую заморозку кадра (стильное убийство). */
+  styleStop = 0;
 
   tele: { k: number; x: number; y: number; r: number; a: number; t: number; max: number } | null = null;
 
@@ -444,4 +466,4 @@ export class Sim {
   }
 }
 
-Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods);
+Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods);

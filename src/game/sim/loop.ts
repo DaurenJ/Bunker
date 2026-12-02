@@ -39,6 +39,7 @@ export const loopMethods = {
     this.wave = this.stageN;
     p.comboT -= dt / (this.mod === "frenzy" ? this.runMul().combo : 1);
     if (p.comboT <= 0) p.combo = 0;
+    this.stepStyle(dt);
     p.novaFlash = Math.max(0, p.novaFlash - dt);
     this.gunShowT = Math.max(0, this.gunShowT - dt);
     this.heroActT = Math.max(0, this.heroActT - dt);

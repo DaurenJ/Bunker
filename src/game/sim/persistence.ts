@@ -72,6 +72,7 @@ export const persistenceMethods = {
       nextEvent: this.nextEvent,
       nextGl: this.nextGl,
       nextHeart: this.nextHeart,
+      grades: [...this.grades],
       gems,
       offer: (() => {
         const pending = this.offers.get(0);
@@ -186,6 +187,8 @@ export const persistenceMethods = {
     this.banner = this.waveTitle(this.stageN);
     this.bannerT = 2.8;
     this.startObjective();
+    this.grades = [...(data.grades ?? [])];
+    this.beginGrade(this.stageN);
     if (this.stageN <= 2) this.enterStreet(this.stageN <= 1);
     else if (this.stageN === 3) this.enterTunnel();
     else if (this.stageN === 4) this.enterFieldDrive();
@@ -257,6 +260,7 @@ export const persistenceMethods = {
       wave: this.stageN,
       bosses: this.bossKills,
       combo: this.maxCombo,
+      grades: [...this.grades],
     };
   },
 };

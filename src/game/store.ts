@@ -36,6 +36,7 @@ const EMPTY_HUD: HudSnapshot = {
   pending: false,
   goal: "",
   nudge: false,
+  grade: null,
 };
 
 type GameStore = {

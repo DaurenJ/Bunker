@@ -161,6 +161,12 @@ export const PASSIVE_COPY: Record<
 
 const LIVE_EN: Record<string, string> = {
   "БОСС НЕ ВЫШЕЛ": "THE BOSS NEVER SHOWED",
+  "В РЫВКЕ!": "DASH KILL!",
+  "НА ГРАНИ!": "CLOSE CALL!",
+  "ВПЛОТНУЮ!": "POINT BLANK!",
+  "ДВОЙНОЕ!": "DOUBLE!",
+  "ТРОЙНОЕ!": "TRIPLE!",
+  "РЕЗНЯ!": "MASSACRE!",
   "БОСС ПОВЕРЖЕН": "BOSS DOWN",
   "ОСТАНКИ СЛИВАЮТСЯ": "THE REMAINS ARE MERGING",
   "ЗАДАНИЕ ВЫПОЛНЕНО": "OBJECTIVE COMPLETE",

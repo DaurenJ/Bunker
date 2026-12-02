@@ -260,7 +260,14 @@ export type Corpse = {
   /** Доля здоровья перед смертью не нужна: раны рисуются по умолчанию. */
   head: boolean;
 };
-export type Floater = { alive: boolean; x: number; y: number; vy: number; life: number; text: string; r: number; g: number; b: number };
+export type Floater = { alive: boolean; x: number; y: number; vy: number; life: number; text: string; r: number; g: number; b: number; big?: boolean };
+/** Оценка за этап. */
+export type StageGrade = {
+  stage: number;
+  letter: "S" | "A" | "B" | "C" | "D";
+  bonus: number;
+  lines: { key: "hurt" | "combo" | "style"; val: number; pts: number; max: number }[];
+};
 export type Drop = { alive: boolean; x: number; y: number; kind: "gl" | "mg" };
 export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number };
 

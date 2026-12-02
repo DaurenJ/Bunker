@@ -1,3 +1,4 @@
+import { liveText } from "../copy";
 import { Sim } from "../world";
 import { paintTurret } from "../bunker";
 import { nearView } from "./light";
@@ -358,17 +359,18 @@ export function drawFloaters(ctx: CanvasRenderingContext2D, sim: Sim) {
   for (const f of sim.floaters) {
     if (!f.alive || !nearView(sim, f.x, f.y)) continue;
     // Цифра выпрыгивает: в первые 0.12 с увеличена, потом тает.
-    const age = 0.6 - f.life;
-    const crit = f.r === 255 && f.g === 214;
+    const age = (f.big ? 1.1 : 0.6) - f.life;
+    const crit = f.big || (f.r === 255 && f.g === 214);
     const pop = age < 0.12 ? 1 + (1 - age / 0.12) * (crit ? 0.9 : 0.5) : 1;
-    const size = (crit ? 19 : 14) * pop;
+    const size = (f.big ? 17 : crit ? 19 : 14) * pop;
     ctx.font = `400 ${size.toFixed(1)}px "Russo One", Roboto, sans-serif`;
     ctx.globalAlpha = Math.min(1, f.life * 3);
     ctx.lineWidth = crit ? 4 : 3;
     ctx.strokeStyle = "rgba(20,10,6,0.85)";
-    ctx.strokeText(f.text, f.x, f.y);
+    const text = f.big ? (liveText(f.text, sim.lang) ?? f.text) : f.text;
+    ctx.strokeText(text, f.x, f.y);
     ctx.fillStyle = `rgb(${f.r},${f.g},${f.b})`;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(text, f.x, f.y);
   }
   ctx.globalAlpha = 1;
 }

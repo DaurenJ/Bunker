@@ -501,3 +501,24 @@ input[type="range"].range-game::-moz-range-thumb {
     height: 2.5rem;
   }
 }
+
+/* Карточка оценки этапа: выезжает слева, держится и тает. */
+.grade-in {
+  animation: grade-in 4.5s var(--ease-out-soft) 2.3s both;
+}
+@keyframes grade-in {
+  0% { opacity: 0; transform: translateX(-24px); }
+  7% { opacity: 1; transform: translateX(0); }
+  88% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(-12px); }
+}
+.grade-letter {
+  animation: grade-stamp 0.5s 2.65s var(--ease-back) both;
+}
+@keyframes grade-stamp {
+  0% { opacity: 0; transform: scale(2.4) rotate(-12deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grade-in, .grade-letter { animation: none; }
+}

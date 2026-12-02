@@ -21,6 +21,9 @@ type Sfx = { click?: () => void; buy?: () => void };
 
 /* ───────────────────────── Общие элементы ───────────────────────── */
 
+/** Цвета оценок за этапы — как на карточке в бою. */
+const STAGE_GRADE_COLOR: Record<string, string> = { S: "#ffd34a", A: "#7be08a", B: "#6fc3ff", C: "#d8cdb8", D: "#ff7a6a" };
+
 function Panel({ children, dim, wide }: { children: ReactNode; dim?: boolean; wide?: boolean }) {
   return (
     <div
@@ -820,6 +823,18 @@ export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => v
               {k === "score" ? (ru ? "счёт" : "score") : k === "stage" ? (ru ? "уровень" : "stage") : k === "combo" ? (ru ? "серия" : "streak") : k === "kills" ? (ru ? "убийства" : "kills") : ru ? "время победы" : "win time"}
             </span>
           ))}
+        </div>
+      ) : null}
+      {run.grades?.length ? (
+        <div className="mt-2.5 flex flex-col items-center">
+          <div className="font-cond text-[10px] uppercase tracking-[0.2em] text-muted">{ru ? "Оценки за этапы" : "Stage grades"}</div>
+          <div className="mt-1 flex flex-wrap justify-center gap-1">
+            {run.grades.map((g, i) => (
+              <span key={i} className="pop-in grid size-7 place-items-center rounded-lg bg-black/40 font-display text-base leading-none" style={{ color: STAGE_GRADE_COLOR[g] ?? "#fff", animationDelay: `${400 + i * 70}ms` }}>
+                {g}
+              </span>
+            ))}
+          </div>
         </div>
       ) : null}
       {run.threatUp ? (

@@ -67,6 +67,7 @@ export const directorMethods = {
       if (!this.bossAlive) {
         if (this.stageN >= STAGE_COUNT) {
           this.cleared = true;
+          this.finishGrade();
           this.bossKills += 1;
           this.phase = "clear";
           this.stageT = 0;

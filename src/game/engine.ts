@@ -445,6 +445,10 @@ export class PulsarEngine {
       return;
     }
     const events = this.sim.step(dt, actions);
+    if (this.sim.styleStop > 0) {
+      if (!store.meta.settings.reducedMotion) this.hitstop = Math.max(this.hitstop, this.sim.styleStop);
+      this.sim.styleStop = 0;
+    }
     for (const ev of events) {
       if (ev.type === "sfx") {
         if (ev.name === "shot") this.audio.shot(ev.gun);
@@ -627,6 +631,7 @@ export class PulsarEngine {
     const phase = this.sim.phase;
     const ghost = this.sim.coop && !p.alive && !p.dying;
     const lang = useGameStore.getState().meta.settings.lang;
+    this.sim.lang = lang;
     useGameStore.getState().setHud({
       hp: p.hp,
       maxHp: p.maxHp,
@@ -661,6 +666,7 @@ export class PulsarEngine {
       goal: liveText(this.sim.objectiveText(), lang) ?? "",
       nudge: !this.taught && this.sim.stageN <= 1 && this.mode === "play" && phase === "wave",
       pending: this.sim.offers.size > 0 && this.sim.offers.has(slot),
+      grade: this.sim.gradeT > 0 ? this.sim.gradeShow : null,
     });
   }
 

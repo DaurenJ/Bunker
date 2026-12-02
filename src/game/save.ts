@@ -118,6 +118,8 @@ export type RunSave = {
   nextEvent: number;
   nextGl: number;
   nextHeart: number;
+  /** Оценки пройденных этапов (S/A/B/C/D). */
+  grades?: string[];
   gems: { x: number; y: number; val: number; bag: boolean; heart: boolean }[];
   offer?: DraftCard[];
   /** Перки, уже учтённые в характеристиках сохранения. */
