@@ -1,3 +1,4 @@
+import { drawHeroCar } from "./heroCar";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
@@ -186,7 +187,8 @@ export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, al
 }
 
 
-export function drawTunnelCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, ride?: CityProp | null) {
+export function drawTunnelCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, ride?: CityProp | null, t = 0, lights = false, stalled = false) {
+  if (drawHeroCar(ctx, x, y, ang, t, lights, stalled)) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);

@@ -1,3 +1,4 @@
+import { drawHeroCar, heroCarReady } from "../render/heroCar";
 import { type Ctx, type CityProp, type City, SPEC, isVehicle } from "./model";
 import { hashSeed } from "./paint";
 import { drawVehicle } from "./vehicles";
@@ -74,6 +75,7 @@ export function paintCityProps(
       if (spriteBudget.n >= budget) continue;
       spriteBudget.n++;
     }
+    if (p.role === "getaway" && drawHeroCar(ctx, p.x, p.y, p.ang, t, (p.drive ?? 0) > 0.05, false)) continue;
     const s = spriteFor(p, wreck);
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -84,6 +86,8 @@ export function paintCityProps(
   // Едущая машина: свет фар и пыль из-под колёс.
   for (const p of list) {
     if (!p.drive || p.drive <= 0.05) continue;
+    // Машина героя рисует свои фары сама.
+    if (p.role === "getaway" && heroCarReady()) continue;
     const k = Math.min(1, p.drive);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";

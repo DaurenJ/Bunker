@@ -50,7 +50,7 @@ export function renderWorld(
 
   drawField(ctx, sim, cam, w, h, zoom, dpr);
   const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
-  if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride);
+  if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, !!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit"), sim.tunnel && sim.tunnelHold > 0);
   drawCovers(ctx, sim);
   drawWells(ctx, sim, t);
   drawGems(ctx, sim, t);
