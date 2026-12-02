@@ -123,7 +123,8 @@ export function drawHeroSprite(
 
   // Бег, шаг, стойка и прицел — в 8 направлениях; особые действия — в кадрах «вбок».
   // Рывок, ранение и смерть теперь тоже в 8 направлениях; «вбок» остались приземление, победа и особые действия.
-  const special = scene.spawnK < 1 || (scene.victory && !scene.threat && !moving && !dead);
+  // «Вбок» остались только победа и особые действия; приземление — кадром из рывка в 8 направлениях.
+  const special = scene.victory && !scene.threat && !moving && !dead;
   const sideAct = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
   if (atlas8 && !special && !sideAct) {
     draw8(ctx, p, t, aim, moving, kick, hurt, hop, weapon, scene, muzzleOut);
@@ -292,6 +293,10 @@ function draw8(
     armed = false;
   } else if (dashing) {
     frame = at(set.dash, 1 - p.dodgeT / 0.3);
+    armed = false;
+  } else if (scene.spawnK < 1 && !moving) {
+    // Начало уровня: приземление на колено (последний кадр рывка), потом встаёт.
+    frame = set.dash[set.dash.length - 1]!;
     armed = false;
   } else if (hurt > 0.45) {
     frame = at(set.hurt, 1 - (hurt - 0.45) / 0.55);
