@@ -104,7 +104,28 @@ const FURN = [
 type Furn = (typeof FURN)[number];
 const furnImgs: Partial<Record<Furn, HTMLImageElement>> = {};
 
+// Дверь бункера, завал и раскладушка с раненым — картинками.
+const DOOR = ["leaf", "leaf-broken", "jamb", "rubble", "rubble2", "cot"] as const;
+type DoorImg = (typeof DOOR)[number];
+const doorImgs: Partial<Record<DoorImg, HTMLImageElement>> = {};
+
+/** Картинка двери: центр (x, y), ширина w. false — не готова. */
+function doorArt(ctx: Ctx, k: DoorImg, x: number, y: number, w: number): boolean {
+  const im = doorImgs[k];
+  if (!im) return false;
+  const h = (im.height / im.width) * w;
+  ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+  return true;
+}
+
 function loadFurniture(): void {
+  for (const k of DOOR) {
+    const im = new Image();
+    im.onload = () => {
+      doorImgs[k] = im;
+    };
+    im.src = asset(`sprites/door/${k}.webp`);
+  }
   for (const k of FURN) {
     const im = new Image();
     im.onload = () => {
@@ -1033,7 +1054,9 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
   if (!vis(v, -140, y - 70, 280, 140)) return;
   const shut = Math.min(1, fix / 1.8);
   // Бетонные косяки по краям проёма.
-  for (const sx of [-1, 1]) {
+  const art = !!doorImgs.leaf && !!doorImgs["leaf-broken"] && !!doorImgs.jamb;
+  if (art) for (const sx of [-1, 1]) doorArt(ctx, "jamb", sx * 66, y + 3, 17);
+  else for (const sx of [-1, 1]) {
     ctx.fillStyle = OUT;
     ctx.fillRect(sx < 0 ? -76 : 56, y - 18, 20, 42);
     ctx.fillStyle = "#6d757d";
@@ -1042,7 +1065,12 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
     for (let i = 0; i < 3; i++) ctx.fillRect(sx < 0 ? -74 : 58, y - 14 + i * 12, 16, 5);
   }
   // Завал снаружи: доски и обломки, пока дверь сломана.
-  if (shut < 1) {
+  if (shut < 1 && doorImgs.rubble && doorImgs.rubble2) {
+    ctx.globalAlpha = 1 - shut;
+    doorArt(ctx, "rubble2", 26, y + 46, 76);
+    doorArt(ctx, "rubble", -20, y + 40, 84);
+    ctx.globalAlpha = 1;
+  } else if (shut < 1) {
     ctx.globalAlpha = 1 - shut;
     ctx.strokeStyle = OUT;
     ctx.lineCap = "round";
@@ -1085,6 +1113,19 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
       side * (0.75 * (1 - shut)) * -1 +
         (shut < 1 ? side * 0.06 * Math.sin(t * 7) * (fix > 0 ? 1 : 0) : 0),
     );
+    if (art) {
+      // Петля у края проёма; правая створка — зеркальная.
+      if (side > 0) ctx.scale(-1, 1);
+      const fixedK = Math.max(0, Math.min(1, (shut - 0.6) / 0.4));
+      if (fixedK < 1) doorArt(ctx, "leaf-broken", 26, 0, 56);
+      if (fixedK > 0) {
+        ctx.globalAlpha = fixedK;
+        doorArt(ctx, "leaf", 26, 0, 56);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      continue;
+    }
     const x0 = side < 0 ? 0 : -52;
     ctx.fillStyle = OUT;
     ctx.beginPath();
@@ -1322,6 +1363,13 @@ export function cot(ctx: Ctx, x: number, y: number, t: number, flip = false) {
   ctx.beginPath();
   ctx.ellipse(0, 9, 25, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (doorImgs.cot) {
+    // Раскладушка с раненым; одеяло чуть «дышит».
+    ctx.scale(s, 1 + Math.sin(t * 2 + x) * 0.012);
+    doorArt(ctx, "cot", 0, 1, 54);
+    ctx.restore();
+    return;
+  }
   // Рама и матрас.
   ctx.fillStyle = OUT;
   ctx.beginPath();
