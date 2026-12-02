@@ -507,7 +507,10 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       while (s < road.len - 320) {
         s += 640;
         const c = roadAt(road, s);
-        add("lamp", c.x - c.ty * sd * (road.w / 2 + 26), c.y + c.tx * sd * (road.w / 2 + 26), sd > 0 ? Math.PI : 0, { dmg: 0 });
+        const lx = c.x - c.ty * sd * (road.w / 2 + 26);
+        const ly = c.y + c.tx * sd * (road.w / 2 + 26);
+        // Фонарь «смотрит» на дорогу: туда указывает его рука.
+        add("lamp", lx, ly, Math.atan2(c.y - ly, c.x - lx), { dmg: 0 });
       }
     }
   }

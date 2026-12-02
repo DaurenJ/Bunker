@@ -5,6 +5,7 @@ import { hashSeed } from "./paint";
 import { drawVehicle } from "./vehicles";
 import { drawSmall } from "./small";
 import { blockArtReady, blockSize, drawBlock } from "./blockArt";
+import { drawSmallArt } from "./smallArt";
 
 // Кэш спрайтов и отрисовка предметов
 const SK = 2;
@@ -92,6 +93,7 @@ export function paintCityProps(
   list.sort((a, b) => a.y - b.y);
   for (const p of list) {
     const wreck = isVehicle(p.type) && !standing(p);
+    if (drawSmallArt(ctx, p)) continue;
     const key = spriteKey(p, wreck);
     if (!sprites.has(key)) {
       if (spriteBudget.n >= budget) continue;
