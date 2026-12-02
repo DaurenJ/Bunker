@@ -2,6 +2,7 @@ import { Sim } from "../world";
 import { art, drawGround } from "../sprites";
 import { glow, shadow } from "./common";
 import { nearView } from "./light";
+import { drawItem } from "./itemArt";
 
 // Колодцы огня, кристаллы, сердца, дропы
 
@@ -72,7 +73,8 @@ export function drawGems(ctx: CanvasRenderingContext2D, sim: Sim, _t: number) {
 
 function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number) {
   const s = 11;
-  shadow(ctx, x, y + 4, 8, 3.2);
+  shadow(ctx, x, y + 4, 9, 3.4);
+  if (drawItem(ctx, "medkit", x, y - 5, 30)) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = "#d63a48";
@@ -96,8 +98,17 @@ export function drawDrops(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     shadow(ctx, d.x, d.y, 12, 5);
     ctx.save();
     ctx.translate(d.x, d.y + bob);
+    const pulse = 0.35 + Math.sin(t * 4) * 0.15;
+    if (drawItem(ctx, d.kind === "mg" ? "mg" : "gl", 0, -4, d.kind === "mg" ? 60 : 48)) {
+      ctx.strokeStyle = `rgba(215, 164, 65, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 30, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     if (d.kind === "mg") {
-      const pulse = 0.35 + Math.sin(t * 4) * 0.15;
       ctx.strokeStyle = `rgba(215, 164, 65, ${pulse})`;
       ctx.lineWidth = 2;
       ctx.beginPath();

@@ -2,6 +2,7 @@ import { Sim } from "../world";
 import { paintTree } from "../flora";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
+import { coverKind, drawItem } from "./itemArt";
 
 // Укрытия и деревья
 export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
@@ -23,6 +24,17 @@ export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
     }
     const jolt = c.hit > 0 ? Math.sin(c.hit * 70) * 2.4 : 0;
     shadow(ctx, c.x + jolt, c.y + 4, c.r * 0.8, c.r * 0.28);
+    const kind = coverKind(c.x, c.y);
+    if (drawItem(ctx, kind.name, c.x + jolt, c.y - c.r * 0.35, c.r * kind.w)) {
+      if (c.burn > 0) {
+        ctx.fillStyle = "rgba(30, 14, 6, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y - c.r * 0.35, c.r * 0.9, c.r * 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      coverHp(ctx, c);
+      continue;
+    }
     ctx.fillStyle = c.burn > 0 ? "#5a3218" : "#6a4a2c";
     ctx.beginPath();
     ctx.ellipse(c.x + jolt, c.y, c.r, c.r * 0.72, 0, 0, Math.PI * 2);
@@ -37,13 +49,18 @@ export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
     ctx.beginPath();
     ctx.ellipse(c.x, c.y + 3, c.r * 0.7, c.r * 0.22, 0, 0, Math.PI * 2);
     ctx.stroke();
-    const ratio = Math.max(0, c.hp / c.max);
-    ctx.fillStyle = "rgba(16,12,8,0.65)";
-    ctx.fillRect(c.x - 12, c.y - c.r - 8, 24, 3);
-    ctx.fillStyle = "#d7a15a";
-    ctx.fillRect(c.x - 12, c.y - c.r - 8, 24 * ratio, 3);
-    if (c.burn > 0) drawFire(ctx, c.x, c.y - c.r * 0.4, 0.8, Math.sin(performance.now() / 70 + c.x));
+    coverHp(ctx, c);
   }
+}
+
+
+function coverHp(ctx: CanvasRenderingContext2D, c: { x: number; y: number; r: number; hp: number; max: number; burn: number }) {
+  const ratio = Math.max(0, c.hp / c.max);
+  ctx.fillStyle = "rgba(16,12,8,0.65)";
+  ctx.fillRect(c.x - 12, c.y - c.r * 1.6 - 8, 24, 3);
+  ctx.fillStyle = "#d7a15a";
+  ctx.fillRect(c.x - 12, c.y - c.r * 1.6 - 8, 24 * ratio, 3);
+  if (c.burn > 0) drawFire(ctx, c.x, c.y - c.r * 0.6, 0.8, Math.sin(performance.now() / 70 + c.x));
 }
 
 

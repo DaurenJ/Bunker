@@ -2,6 +2,7 @@ import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
 import { loadHeroCar, loadWrecks } from "./render/heroCar";
 import { loadTunnelArt } from "./render/tunnelArt";
+import { loadItemArt } from "./render/itemArt";
 
 export const art = {
   player: null as HTMLImageElement | null,
@@ -37,6 +38,7 @@ export function loadArt() {
   loadHeroCar();
   loadWrecks();
   loadTunnelArt();
+  loadItemArt();
   pending = (async () => {
     const [grass, coin, sack, bullet] = await Promise.all([
       load(asset("sprites/grass.png")),
