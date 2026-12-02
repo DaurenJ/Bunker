@@ -105,7 +105,7 @@ type Furn = (typeof FURN)[number];
 const furnImgs: Partial<Record<Furn, HTMLImageElement>> = {};
 
 // Дверь бункера, завал и раскладушка с раненым — картинками.
-const DOOR = ["leaf", "leaf-broken", "jamb", "rubble", "rubble2", "cot"] as const;
+const DOOR = ["leaf", "leaf-broken", "jamb", "rubble", "rubble2", "cot", "door34", "door34-broken", "rubble34", "cot34"] as const;
 type DoorImg = (typeof DOOR)[number];
 const doorImgs: Partial<Record<DoorImg, HTMLImageElement>> = {};
 
@@ -1053,6 +1053,8 @@ function dorm(ctx: Ctx, t: number, v?: View) {
 function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
   const y = b - 20; // центр южной стены
   if (!vis(v, -140, y - 70, 280, 140)) return;
+  // Дверь в 3/4 рисуется поверх героя (drawDoorFront): за ней прячутся те, кто стоит у двери внутри.
+  if (door34Ready()) return;
   const shut = Math.min(1, fix / 1.8);
   // Бетонные косяки по краям проёма.
   const art = !!doorImgs.leaf && !!doorImgs["leaf-broken"] && !!doorImgs.jamb;
@@ -1206,11 +1208,103 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
   }
 }
 
+function door34Ready(): boolean {
+  return !!doorImgs.door34 && !!doorImgs["door34-broken"] && !!doorImgs.rubble34;
+}
+
+/** Низ передней стороны южной стены и ширина проёма (как в стенах 3/4). */
+const DOOR_BASE = 616;
+const DOOR_W = 124;
+
+/**
+ * Дверь бункера в 3/4: вписана в проём южной стены, сломанная плавно сменяется целой по ходу ремонта.
+ * Рисуется после героя и зомби. Сверху завал (пока дверь сломана), сварка и табло.
+ */
+export function drawDoorFront(ctx: Ctx, fix: number, t: number): void {
+  if (!door34Ready()) return;
+  const shut = Math.min(1, fix / 1.8);
+  const whole = Math.max(0, Math.min(1, (shut - 0.6) / 0.4));
+  const im = doorImgs.door34!;
+  const h = (im.height / im.width) * DOOR_W;
+  const top = DOOR_BASE - h;
+  ctx.save();
+  if (whole < 1) ctx.drawImage(doorImgs["door34-broken"]!, -DOOR_W / 2, top, DOOR_W, h);
+  if (whole > 0) {
+    ctx.globalAlpha = whole;
+    ctx.drawImage(im, -DOOR_W / 2, top, DOOR_W, h);
+    ctx.globalAlpha = 1;
+  }
+  // Завал перед дверью, пока она сломана.
+  // Завал разбирают в начале ремонта, дальше видна сломанная дверь.
+  const clear = Math.max(0, 1 - shut / 0.35);
+  if (clear > 0) {
+    const r = doorImgs.rubble34!;
+    const rw = DOOR_W * 1.08;
+    const rh = (r.height / r.width) * rw;
+    ctx.globalAlpha = clear;
+    ctx.drawImage(r, -rw / 2, DOOR_BASE + 8 - rh, rw, rh);
+    ctx.globalAlpha = 1;
+  }
+  // Сварка: искры по шву посередине двери.
+  if (fix > 0 && shut < 1) {
+    ctx.globalCompositeOperation = "lighter";
+    const wx = -4;
+    const wy = top + h * 0.45;
+    const fl = 0.6 + Math.random() * 0.4;
+    ctx.fillStyle = `rgba(150, 190, 255, ${(0.35 * fl).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(240, 248, 255, ${fl.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 214, 120, 0.9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = hash(Math.floor(t * 30) + i) * Math.PI * 2;
+      const d = 6 + hash(Math.floor(t * 30) + i + 20) * 18;
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + Math.cos(a) * d, wy + Math.sin(a) * d * 0.8);
+    }
+    ctx.stroke();
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // Табло над дверью: красная мигающая лампа или зелёная, когда починено.
+  const ty = top - 2;
+  const blink = shut >= 1 ? true : Math.sin(t * 7) > 0;
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.roundRect(-30, ty - 18, 60, 18, 4);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "#1c4a2a" : "#4a1c1a";
+  ctx.beginPath();
+  ctx.roundRect(-28, ty - 16, 56, 14, 3);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "#58e07a" : blink ? "#ff5a4a" : "#7a2a24";
+  ctx.beginPath();
+  ctx.arc(-18, ty - 9, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = shut >= 1 ? "rgba(88,224,122,0.95)" : "rgba(255,120,100,0.9)";
+  ctx.fillRect(-9, ty - 11, 30, 3.4);
+  ctx.fillRect(-9, ty - 6, 20, 2);
+  if (shut < 1 && blink) {
+    ctx.globalCompositeOperation = "lighter";
+    const rg = ctx.createRadialGradient(0, ty - 9, 2, 0, ty - 9, 110);
+    rg.addColorStop(0, "rgba(255, 70, 50, 0.3)");
+    rg.addColorStop(1, "rgba(255, 70, 50, 0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(-110, ty - 119, 220, 220);
+  }
+  ctx.restore();
+}
+
 function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, v?: View) {
   const work = fix > 0;
   const walk = Math.min(1, fix / 0.5);
   const x = -120 + 70 * walk;
-  const y = b - 130 + 56 * walk;
+  const y = b - 130 + (door34Ready() ? 18 : 56) * walk;
   if (!vis(v, x - 40, y - 60, 90, 100)) return;
   const bob = work
     ? Math.sin(t * 16) * 0.8
@@ -1364,6 +1458,15 @@ export function cot(ctx: Ctx, x: number, y: number, t: number, flip = false) {
   ctx.beginPath();
   ctx.ellipse(0, 9, 25, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (doorImgs.cot34) {
+    // Раскладушка в 3/4: не отражаем (у картинки есть перёд), подушка всегда слева.
+    const w = 58;
+    const im = doorImgs.cot34;
+    const h = (im.height / im.width) * w;
+    ctx.drawImage(im, -w / 2, 10 - h, w, h);
+    ctx.restore();
+    return;
+  }
   if (doorImgs.cot) {
     // Раскладушка с раненым; одеяло чуть «дышит».
     ctx.scale(s, 1 + Math.sin(t * 2 + x) * 0.012);
