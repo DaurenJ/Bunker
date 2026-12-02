@@ -1,11 +1,12 @@
 // Герой из нарисованных кадров (бег, стойка, рывок, ранение, смерть) и оружие в руках.
 // Кадры смотрят вправо; влево герой отражается. Оружие поворачивается к цели, при выстреле — отдача и вспышка.
 import { asset } from "../asset";
-import { GUN_ART, HERO_FRAMES, HERO_PX } from "./heroArt";
+import { GUN_ART, HERO8, HERO8_PX, HERO_FRAMES, HERO_PX } from "./heroArt";
 
 type GunId = keyof typeof GUN_ART;
 
 let atlas: HTMLImageElement | null = null;
+let atlas8: HTMLImageElement | null = null;
 const guns: Partial<Record<GunId, HTMLImageElement>> = {};
 let started = false;
 
@@ -18,6 +19,11 @@ export function loadHeroArt(): void {
     atlas = img;
   };
   img.src = asset("sprites/hero.webp");
+  const img8 = new Image();
+  img8.onload = () => {
+    atlas8 = img8;
+  };
+  img8.src = asset("sprites/hero8.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
     const g = new Image();
     g.onload = () => {
@@ -112,6 +118,14 @@ export function drawHeroSprite(
   const aimSide = Math.cos(aim) >= 0 ? 1 : -1;
   const sa = Math.sin(aim);
   const speed = Math.hypot(p.vx, p.vy);
+
+  // Бег, шаг, стойка и прицел — в 8 направлениях; особые действия — в кадрах «вбок».
+  const special = dead || dashing || hurt > 0.45 || scene.spawnK < 1 || (scene.victory && !scene.threat && !moving);
+  const sideAct = (scene.act === "throw" || scene.act === "melee" || scene.act === "pump" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
+  if (atlas8 && !special && !sideAct) {
+    draw8(ctx, p, t, aim, moving, kick, hop, weapon, muzzleOut);
+    return true;
+  }
 
   let side = aimSide;
   let frame: Frame;
@@ -218,4 +232,101 @@ export function drawHeroSprite(
   }
   ctx.restore();
   return true;
+}
+
+
+// ───────────── Герой в 8 направлениях ─────────────
+
+type Dir8 = keyof typeof HERO8;
+/** Сектор 45° → направление в атласе и отражение. Углы экрана: 0 — вправо, π/2 — вниз. */
+const SECTORS: readonly [Dir8, number][] = [
+  ["E", 1],
+  ["SE", 1],
+  ["S", 1],
+  ["SE", -1],
+  ["E", -1],
+  ["NE", -1],
+  ["N", 1],
+  ["NE", 1],
+];
+
+function draw8(
+  ctx: CanvasRenderingContext2D,
+  p: Body,
+  t: number,
+  aim: number,
+  moving: boolean,
+  kick: number,
+  hop: number,
+  weapon: string,
+  muzzleOut?: { x: number; y: number },
+) {
+  const img = atlas8!;
+  const sec = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
+  const [dir, flip] = SECTORS[sec]!;
+  const set = HERO8[dir];
+  let frame: readonly number[];
+  let breathe = 0;
+  if (moving) {
+    // Бежит спиной вперёд (движение против взгляда) — шаги назад.
+    const ca = Math.cos(aim);
+    const sa = Math.sin(aim);
+    const back = p.vx * ca + p.vy * sa < -20;
+    const n = set.run.length;
+    const i = Math.floor(p.animT / 4.4) % n;
+    frame = set.run[back ? (n - 1 - i + n) % n : i]!;
+  } else {
+    frame = set.idle[0]!;
+    breathe = Math.sin(t * 3.2) * 0.012;
+  }
+  const [fx, fy, fw, fh, ax, ay, mx, my] = frame as unknown as number[];
+  const s = 1 / HERO8_PX;
+  const bodyY = p.y + 6 - hop * 0.35;
+  const recoil = kick * 1.6;
+  const bx = p.x - Math.cos(aim) * recoil;
+  const by = bodyY - Math.sin(aim) * recoil * 0.6;
+  const muzX = bx + flip * mx * s;
+  const muzY = by + my * s * (1 + breathe);
+  if (muzzleOut) {
+    muzzleOut.x = muzX - p.x;
+    muzzleOut.y = muzY - p.y;
+  }
+  const blink = !p.dying && p.iframes > 0 && Math.sin(t * 38) > 0;
+  ctx.save();
+  if (blink) ctx.globalAlpha *= 0.55;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.scale(flip * s, s * (1 + breathe));
+  ctx.drawImage(img, fx!, fy!, fw!, fh!, -ax!, -ay!, fw!, fh!);
+  ctx.restore();
+  if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
+  ctx.restore();
+}
+
+/** Вспышка у дула по направлению выстрела. */
+function muzzleFlash(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, kick: number, weapon: string) {
+  const gunId: GunId = HAND_GUN[weapon] ?? "pulse";
+  const big = gunId === "bazooka" || gunId === "gl" ? 1.7 : gunId === "lance" || gunId === "mg" ? 1.2 : 1;
+  const blue = gunId === "arc" || gunId === "pulse";
+  const r = (5 + kick * 4) * big;
+  const dx = Math.cos(ang);
+  const dy = Math.sin(ang);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+  g.addColorStop(0, blue ? "rgba(200,240,255,0.95)" : "rgba(255,246,200,0.95)");
+  g.addColorStop(0.35, blue ? "rgba(80,190,255,0.6)" : "rgba(255,170,60,0.6)");
+  g.addColorStop(1, "rgba(255,120,30,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = blue ? "rgba(190,235,255,0.9)" : "rgba(255,230,150,0.9)";
+  ctx.beginPath();
+  ctx.moveTo(x + dx * r * 2.4, y + dy * r * 2.4);
+  ctx.lineTo(x - dy * r * 0.5, y + dx * r * 0.5);
+  ctx.lineTo(x + dy * r * 0.5, y - dx * r * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
