@@ -44,7 +44,7 @@ function spriteFor(p: CityProp, wreck: boolean) {
   g.translate(w / 2, h / 2);
   if (isVeh && hasArt(p, wreck)) {
     if (wreck || p.dmg > 0.85) drawWreckArt(g, p.id, 0, 0, 0, sp!.len);
-    else drawCarArt(g, p.type, sp!.len);
+    else drawCarArt(g, p.type, sp!.len, sp!.wid);
   } else if (isVeh) drawVehicle(g, p, wreck);
   else drawSmall(g, p, wreck);
   const e = { cv, w, h, k: SK };

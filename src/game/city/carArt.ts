@@ -2,7 +2,7 @@
 import { asset } from "../asset";
 import type { Ctx, PropType } from "./model";
 
-const CARS = ["hatch", "sedan", "suv", "pickup", "van", "taxi", "police"] as const;
+const CARS = ["hatch", "sedan", "suv", "pickup", "van", "taxi", "police", "ambulance", "truck", "bus"] as const;
 const imgs: Partial<Record<string, HTMLImageElement>> = {};
 let started = false;
 
@@ -23,12 +23,13 @@ export function carArtReady(type: PropType): boolean {
   return !!imgs[type];
 }
 
-/** Рисует машину длиной len в (0, 0), передом по +x. false — картинки нет. */
-export function drawCarArt(g: Ctx, type: PropType, len: number): boolean {
+/** Рисует машину длиной len и шириной до wid в (0, 0), передом по +x. false — картинки нет. */
+export function drawCarArt(g: Ctx, type: PropType, len: number, wid: number): boolean {
   const im = imgs[type];
   if (!im) return false;
   const h = len * 1.04;
-  const w = (im.width / im.height) * h;
+  // Длинные машины на картинке шире, чем в игре: слегка сужаем.
+  const w = Math.min((im.width / im.height) * h, wid * 1.18);
   g.save();
   g.fillStyle = "rgba(10,10,8,0.36)";
   g.beginPath();
