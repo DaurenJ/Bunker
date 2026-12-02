@@ -995,7 +995,7 @@ function dorm(ctx: Ctx, t: number, v?: View) {
   for (let i = 0; i < 3; i++) {
     const by = 242 + i * 112;
     if (!vis(v, -494, by, 110, 100)) continue;
-    if (!furn(ctx, "bunk", -486, by - 6, 54)) {
+    if (!furn(ctx, "bunk", -488, by - 8, 100)) {
       box(ctx, -490, by, 64, 96, 16, "#6d7a86", "#4a5560");
       const blankets = ["#a8484a", "#4a7ab0", "#5a8a6a"];
       ctx.fillStyle = blankets[i]!;
