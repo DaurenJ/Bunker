@@ -1,5 +1,6 @@
 import { type Ctx, type P, type City, mulberry, hash } from "./model";
 import { OUT } from "./paint";
+import { drawFacade } from "./facadeArt";
 
 // Дома по краю и заборы
 // ───────── Рисование: здания по краю арены ─────────
@@ -55,6 +56,8 @@ export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: n
       const out = nxn * mx + nyn * my > 0 ? 1 : -1;
       if (nyn * out <= 0) continue;
       const sh = Math.abs(nxn) / (Math.hypot(nxn, nyn) || 1);
+      // Нарисованный фасад: этажи из картинок (дома не повёрнуты, стена ровная).
+      if (Math.abs(ey) < 0.5 && drawFacade(ctx, b.tone, b.seed, Math.min(a[0], c[0]), a[1], Math.abs(ex), b.h)) continue;
       ctx.fillStyle = OUT;
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
