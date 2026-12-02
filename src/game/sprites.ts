@@ -1,6 +1,6 @@
 import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
-import { loadHeroCar, loadWrecks } from "./render/heroCar";
+import { loadHeli, loadHeroCar, loadWrecks } from "./render/heroCar";
 import { loadTunnelArt } from "./render/tunnelArt";
 import { loadItemArt } from "./render/itemArt";
 
@@ -37,6 +37,7 @@ export function loadArt() {
   loadHeroArt();
   loadHeroCar();
   loadWrecks();
+  loadHeli();
   loadTunnelArt();
   loadItemArt();
   pending = (async () => {

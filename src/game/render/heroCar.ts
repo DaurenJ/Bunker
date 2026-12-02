@@ -98,6 +98,58 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number,
   return true;
 }
 
+// Вертолёт эвакуации: корпус и лопасти отдельными картинками (нос смотрит вверх).
+let heliBody: HTMLImageElement | null = null;
+let heliRotor: HTMLImageElement | null = null;
+let heliStarted = false;
+
+export function loadHeli(): void {
+  if (heliStarted || typeof Image === "undefined") return;
+  heliStarted = true;
+  const b = new Image();
+  b.onload = () => {
+    heliBody = b;
+  };
+  b.src = asset("sprites/heli.webp");
+  const r = new Image();
+  r.onload = () => {
+    heliRotor = r;
+  };
+  r.src = asset("sprites/rotor.webp");
+}
+
+/** Длина вертолёта в игровых единицах; втулка винта — на трети длины от носа. */
+const HELI_LEN = 150;
+const HUB_X = 0.496;
+const HUB_Y = 0.328;
+
+/** Корпус и винт над тенью. alt — высота (0 — на земле), rotor — угол лопастей. false — картинки не готовы. */
+export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number): boolean {
+  if (!heliBody || !heliRotor) return false;
+  const h = HELI_LEN * (1 + alt * 0.12);
+  const w = (heliBody.width / heliBody.height) * h;
+  const left = x - w * HUB_X;
+  const top = y - h * HUB_Y;
+  ctx.drawImage(heliBody, left, top, w, h);
+  const d = h * 0.95;
+  const blur = 0.35 + alt * 0.45;
+  ctx.save();
+  ctx.translate(x, y);
+  // два полупрозрачных положения лопастей — винт крутится смазанно
+  for (const [da, a] of [
+    [0, 0.55 + blur * 0.4],
+    [0.22, blur * 0.45],
+  ] as const) {
+    ctx.save();
+    ctx.rotate(rotor + da);
+    ctx.globalAlpha = a;
+    ctx.drawImage(heliRotor, -d / 2, -d / 2, d, d);
+    ctx.restore();
+  }
+  ctx.restore();
+  return true;
+}
+
 // Разбитые машины в туннеле: пикап, внедорожник, хэтчбек с открытыми дверями, седан.
 const wrecks: (HTMLImageElement | null)[] = [null, null, null, null];
 let wrecksStarted = false;

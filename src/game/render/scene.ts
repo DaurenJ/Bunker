@@ -1,4 +1,4 @@
-import { drawHeroCar, drawWreckArt } from "./heroCar";
+import { drawHeliArt, drawHeroCar, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
@@ -161,10 +161,11 @@ export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, al
   ctx.translate(x, y + 8);
   ctx.fillStyle = `rgba(12, 14, 10, ${0.28 + (1 - alt) * 0.2})`;
   ctx.beginPath();
-  ctx.ellipse(0, lift * 0.15, 34 + alt * 10, 14 + alt * 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, lift * 0.15, 46 + alt * 12, 22 + alt * 6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
+  if (drawHeliArt(ctx, x, y - lift, alt, rotor)) return;
   ctx.save();
   ctx.translate(x, y - lift);
   ctx.rotate(-Math.PI / 2);
