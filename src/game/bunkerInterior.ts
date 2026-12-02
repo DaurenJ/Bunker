@@ -1301,6 +1301,9 @@ export function drawDoorFront(ctx: Ctx, fix: number, t: number): void {
   ctx.restore();
 }
 
+/** Когда механик начала ждать героя (для «задремала»). */
+let waitSince = -1;
+
 function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, v?: View, danger = 1e9) {
   const work = fix > 0;
   const walk = Math.min(1, fix / 0.5);
@@ -1311,12 +1314,20 @@ function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, 
     // Девушка-механик: зовёт героя, бежит к двери, варит, радуется; в бою пугается и прячется.
     const feet = y + 17;
     if (work && fix >= 1.5) drawGirl(ctx, "cheer", Math.floor((fix - 1.5) * 12), x, feet, false, Math.floor((fix - 1.5) * 12) === 1 ? 5 : 0);
-    else if (work && walk < 1) drawGirl(ctx, "run", Math.floor(t * 14), x, feet);
+    else if (work && walk < 1) drawGirl(ctx, "walk", Math.floor(t * 8), x, feet);
     else if (work) drawGirl(ctx, "weld", Math.floor(t * 8), x, feet);
     else if (danger < 80) drawGirl(ctx, "hide", 2 + (Math.floor(t * 8) % 2), x, feet);
     else if (danger < 170) drawGirl(ctx, "scared", 2 + (Math.floor(t * 3) % 2), x, feet);
-    else if (wait) drawGirl(ctx, "wave", Math.floor(t * 6), x, feet);
+    else if (wait) {
+      // Ждёт героя: сначала машет, потом садится и задрёмывает.
+      if (waitSince < 0) waitSince = t;
+      const w = t - waitSince;
+      if (w < 7) drawGirl(ctx, "wave", Math.floor(t * 6), x, feet);
+      else if (w < 8.2) drawGirl(ctx, "sit", w < 7.6 ? 0 : 1, x, feet);
+      else drawGirl(ctx, "sleep", 0, x, feet);
+    } else if (t % 9 < 2.2) drawGirl(ctx, "fidget", Math.floor(t * 4), x, feet);
     else drawGirl(ctx, "idle", Math.floor(t * 4), x, feet);
+    if (!wait || work) waitSince = -1;
     return;
   }
   const bob = work
