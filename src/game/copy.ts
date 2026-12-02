@@ -164,6 +164,10 @@ const LIVE_EN: Record<string, string> = {
   "БОСС ПОВЕРЖЕН": "BOSS DOWN",
   "ОСТАНКИ СЛИВАЮТСЯ": "THE REMAINS ARE MERGING",
   "ЗАДАНИЕ ВЫПОЛНЕНО": "OBJECTIVE COMPLETE",
+  "МОТОР ЗАГЛОХ — ПРИКРОЙ МАШИНУ!": "ENGINE STALLED — GUARD THE CAR!",
+  "ПРОРЫВ С ВЫЕЗДА!": "THEY'RE COMING FROM BEHIND!",
+  "МАШИНА ЗАВЕЛАСЬ!": "THE CAR IS RUNNING!",
+  "Вернись к машине!": "Get back to the car!",
   "ОПАСНОСТЬ! ЗОНА СЖИМАЕТСЯ!": "DANGER! THE ZONE IS SHRINKING!",
   "УСИЛЕНИЕ": "POWER-UP",
   "ПАТРОНЫ": "AMMO",
@@ -189,6 +193,8 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (!text || lang === "ru") return text;
   const hit = LIVE_EN[text];
   if (hit) return hit;
+  const eng = /^Мотор заводится: (\d+) с$/.exec(text);
+  if (eng) return `Engine starting: ${eng[1]} s`;
   const m = /^Задание: (.+?) (\d+)\/(\d+)( с)?$/.exec(text);
   if (m) return `Objective: ${LIVE_EN[m[1]!] ?? m[1]} ${m[2]}/${m[3]}${m[4] ? " s" : ""}`;
   return text;

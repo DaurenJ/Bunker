@@ -77,6 +77,17 @@ export function renderWorld(
     drawVignette(ctx, w, h, shade);
   }
   if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
+  // Туннель, мотор заглох: аварийный красный свет пульсирует.
+  if (sim.tunnel && sim.tunnelHold > 0 && !reduced) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    ctx.save();
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, "rgba(255,40,30,0)");
+    g.addColorStop(1, `rgba(200,20,20,${(0.18 + pulse * 0.22).toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
   else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced);
   drawGrade(ctx, sim, cam, w, h, t, reduced);
   drawScreenFx(ctx, sim, w, h, t, reduced);

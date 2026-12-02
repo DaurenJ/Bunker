@@ -1,5 +1,6 @@
 import { stageDef, STAGE_COUNT } from "../stages";
-import { type SimEvent } from "./shared";
+import { TUNNEL_B, type SimEvent } from "./shared";
+import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
 // Директор волн: темп, подсказки, сюжетные реплики
@@ -131,6 +132,10 @@ export const directorMethods = {
       }
       this.nextApe = this.player.time + 42 + this.rng() * 22;
     }
+    if (this.tunnel && this.tunnelHold > 0) {
+      this.stepTunnelHold(dt, events);
+      return;
+    }
     if (this.waveSpawned >= this.waveBudget && this.fieldClear()) {
       for (const e of this.enemies) if (e.alive && e.bits === 1) e.alive = false;
       if (this.street) {
@@ -144,8 +149,14 @@ export const directorMethods = {
         return;
       }
       if (this.tunnel) {
-        this.beginTunnelLeave();
-        return;
+        if (this.tunnelHold < 0) {
+          this.startTunnelHold(events);
+          return;
+        }
+        if (this.tunnelHold === 0) {
+          this.beginTunnelLeave();
+          return;
+        }
       }
       if (this.indoors) {
         if (this.stageN < 6) {
@@ -197,6 +208,62 @@ export const directorMethods = {
 
   waveTitle(n: number): string {
     return stageDef(n).name.ru;
+  },
+
+
+  /** Туннель зачищен, но мотор глохнет: держаться, пока машина заводится. Зомби лезут с обоих концов. */
+  startTunnelHold(this: Sim, events: SimEvent[]): void {
+    const max = 26;
+    this.tunnelHold = max;
+    this.tunnelHoldMax = max;
+    this.tunnelRushT = 9;
+    this.banner = "МОТОР ЗАГЛОХ — ПРИКРОЙ МАШИНУ!";
+    this.bannerT = 2.6;
+    this.kick(2, 3);
+    this.spawnAcc = 0;
+    events.push({ type: "sfx", name: "stagger" });
+  },
+
+
+  stepTunnelHold(this: Sim, dt: number, events: SimEvent[]): void {
+    // Мотор заводится, только пока герой прикрывает машину.
+    const car = this.tunnelCar;
+    const p = this.player;
+    this.tunnelGuard = !car || Math.hypot(p.x - car.x, p.y - car.y) < 170;
+    if (this.tunnelGuard) this.tunnelHold = Math.max(0, this.tunnelHold - dt);
+    if (this.tunnelHold === 0) {
+      // Машина завелась — остальные зомби не успевают.
+      this.banner = "МАШИНА ЗАВЕЛАСЬ!";
+      this.bannerT = 1.8;
+      events.push({ type: "sfx", name: "levelup" });
+      this.beginTunnelLeave();
+      return;
+    }
+    // Ровный поток с обоих концов, ближе к концу — гуще.
+    const k = 1 - this.tunnelHold / this.tunnelHoldMax;
+    const rate = 0.85 - k * 0.35;
+    this.spawnAcc += dt;
+    while (this.spawnAcc >= rate) {
+      this.spawnAcc -= rate;
+      if (this.aliveEnemies() >= Math.min(this.enemyCap, 26)) break;
+      this.tunnelSpawn(this.rng() < 0.5, this.pickKind(this.stageT));
+    }
+    // Прорыв: пачка бегунов с выезда, за спиной у героя.
+    this.tunnelRushT -= dt;
+    if (this.tunnelRushT <= 0) {
+      this.tunnelRushT = 8.5;
+      this.banner = "ПРОРЫВ С ВЫЕЗДА!";
+      this.bannerT = 1.6;
+      events.push({ type: "sfx", name: "zgroan", vol: 0.8, big: true });
+      for (let i = 0; i < 5 + Math.floor(k * 4); i++) this.tunnelSpawn(true, i % 3 === 0 ? "brute" : "dart");
+    }
+  },
+
+
+  /** Зомби в туннеле: из тёмного конца или с выезда за спиной. */
+  tunnelSpawn(this: Sim, fromExit: boolean, kind: EnemyKind): void {
+    const at = fromExit ? { x: (this.rng() - 0.5) * 150, y: TUNNEL_B - 30 - this.rng() * 40 } : this.tunnelSpot();
+    this.spawnEnemy(kind, false, at, false, true);
   },
 
 

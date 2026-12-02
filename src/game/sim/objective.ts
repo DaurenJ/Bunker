@@ -94,6 +94,7 @@ export const objectiveMethods = {
 
 
   objectiveText(this: Sim): string {
+    if (this.tunnel && this.tunnelHold > 0) return this.tunnelGuard ? `Мотор заводится: ${Math.ceil(this.tunnelHold)} с` : "Вернись к машине!";
     if (!this.objKind || this.phase !== "wave") return "";
     if (this.objDone) return "Задание выполнено";
     if (this.objKind === "kills" || this.objKind === "any" || this.objKind === "remains") return `Задание: ${this.objName} ${this.objProg}/${this.objGoal}`;

@@ -231,6 +231,7 @@ export const lifecycleMethods = {
     this.stageT = 0;
     this.mod = null;
     this.revUsed = false;
+    this.tunnelHold = -1;
     this.skillShots = 0;
     this.prizeKills = 0;
     this.waveBudget = Math.round(waveBudget(1) * this.runMul().budget);
