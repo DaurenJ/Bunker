@@ -125,7 +125,9 @@ export function drawHeroSprite(
   // Рывок, ранение и смерть теперь тоже в 8 направлениях; «вбок» остались приземление, победа и особые действия.
   // «Вбок» остались только победа и особые действия; приземление — кадром из рывка в 8 направлениях.
   const special = scene.victory && !scene.threat && !moving && !dead;
-  const sideAct = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
+  // Бросок и нож: если для этого направления есть нарисованные кадры — рисуем в 8 направлениях.
+  const act8 = (scene.act === "throw" || scene.act === "melee") && has8Act(aim, scene.act);
+  const sideAct = !act8 && (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
   if (atlas8 && !special && !sideAct) {
     draw8(ctx, p, t, aim, moving, kick, hurt, hop, weapon, scene, muzzleOut);
     return true;
@@ -254,6 +256,13 @@ const SECTORS: readonly [Dir8, number][] = [
   ["NE", 1],
 ];
 
+/** Есть ли кадры действия (бросок, нож) для направления взгляда. */
+function has8Act(aim: number, act: string): boolean {
+  const sec = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
+  const set = HERO8[SECTORS[sec]![0]] as Record<string, unknown>;
+  return !!set[act];
+}
+
 function draw8(
   ctx: CanvasRenderingContext2D,
   p: Body,
@@ -281,7 +290,10 @@ function draw8(
   }
   const sec = ((Math.round(look / (Math.PI / 4)) % 8) + 8) % 8;
   const [dir, flip] = SECTORS[sec]!;
-  const set = HERO8[dir] as unknown as Record<"run" | "idle" | "shoot" | "dash" | "hurt" | "death", readonly number[][]>;
+  const set = HERO8[dir] as unknown as Record<"run" | "idle" | "shoot" | "dash" | "hurt" | "death", readonly number[][]> & {
+    throw?: readonly number[][];
+    melee?: readonly number[][];
+  };
   const sh = set.shoot;
   let frame: readonly number[];
   // Нарисованная в кадре вспышка: тогда свою не дорисовываем. У «вправо-вверх» ствол в кадре выстрела задран — берём прицел.
@@ -300,6 +312,12 @@ function draw8(
     armed = false;
   } else if (hurt > 0.45) {
     frame = at(set.hurt, 1 - (hurt - 0.45) / 0.55);
+    armed = false;
+  } else if (scene.act === "throw" && set.throw) {
+    frame = at(set.throw, scene.actK);
+    armed = false;
+  } else if (scene.act === "melee" && set.melee) {
+    frame = at(set.melee, scene.actK);
     armed = false;
   } else if (moving) {
     // Бежит спиной вперёд (движение против взгляда) — шаги назад.
