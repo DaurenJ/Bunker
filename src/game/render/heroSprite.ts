@@ -121,9 +121,9 @@ export function drawHeroSprite(
 
   // Бег, шаг, стойка и прицел — в 8 направлениях; особые действия — в кадрах «вбок».
   const special = dead || dashing || hurt > 0.45 || scene.spawnK < 1 || (scene.victory && !scene.threat && !moving);
-  const sideAct = (scene.act === "throw" || scene.act === "melee" || scene.act === "pump" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
+  const sideAct = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
   if (atlas8 && !special && !sideAct) {
-    draw8(ctx, p, t, aim, moving, kick, hop, weapon, muzzleOut);
+    draw8(ctx, p, t, aim, moving, kick, hop, weapon, scene, muzzleOut);
     return true;
   }
 
@@ -259,34 +259,43 @@ function draw8(
   kick: number,
   hop: number,
   weapon: string,
+  scene: HeroScene,
   muzzleOut?: { x: number; y: number },
 ) {
   const img = atlas8!;
   const sec = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
   const [dir, flip] = SECTORS[sec]!;
-  const set = HERO8[dir];
+  const set = HERO8[dir] as unknown as { run: readonly number[][]; idle: readonly number[][]; shoot: readonly number[][] };
+  const sh = set.shoot;
   let frame: readonly number[];
-  let breathe = 0;
+  // Нарисованная в кадре вспышка: тогда свою не дорисовываем. У «вправо-вверх» ствол в кадре выстрела задран — берём прицел.
+  let baked = false;
   if (moving) {
     // Бежит спиной вперёд (движение против взгляда) — шаги назад.
-    const ca = Math.cos(aim);
-    const sa = Math.sin(aim);
-    const back = p.vx * ca + p.vy * sa < -20;
+    const back = p.vx * Math.cos(aim) + p.vy * Math.sin(aim) < -20;
     const n = set.run.length;
     const i = Math.floor(p.animT / 4.4) % n;
     frame = set.run[back ? (n - 1 - i + n) % n : i]!;
-  } else {
-    frame = set.idle[0]!;
-    breathe = Math.sin(t * 3.2) * 0.012;
-  }
+  } else if (scene.act === "pump") {
+    // Выстрел из дробовика: вспышка, отдача, затем цевьё назад-вперёд.
+    const k = scene.actK;
+    frame = k < 0.18 ? (dir === "NE" ? sh[2]! : sh[3]!) : k < 0.34 ? sh[4]! : k < 0.5 ? sh[5]! : k < 0.75 ? sh[6]! : sh[7]!;
+    baked = k < 0.18 && dir !== "NE";
+  } else if (kick > 0.75) {
+    frame = dir === "NE" ? sh[2]! : sh[3]!;
+    baked = dir !== "NE";
+  } else if (kick > 0.4) frame = sh[4]!;
+  else if (kick > 0.1) frame = sh[5]!;
+  else if (scene.threat) frame = sh[2]!;
+  else frame = sh[Math.floor(t * 1.6) % 2]!;
   const [fx, fy, fw, fh, ax, ay, mx, my] = frame as unknown as number[];
   const s = 1 / HERO8_PX;
   const bodyY = p.y + 6 - hop * 0.35;
-  const recoil = kick * 1.6;
+  const recoil = moving ? kick * 1.6 : 0;
   const bx = p.x - Math.cos(aim) * recoil;
   const by = bodyY - Math.sin(aim) * recoil * 0.6;
-  const muzX = bx + flip * mx * s;
-  const muzY = by + my * s * (1 + breathe);
+  const muzX = bx + flip * mx! * s;
+  const muzY = by + my! * s;
   if (muzzleOut) {
     muzzleOut.x = muzX - p.x;
     muzzleOut.y = muzY - p.y;
@@ -296,10 +305,10 @@ function draw8(
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();
   ctx.translate(bx, by);
-  ctx.scale(flip * s, s * (1 + breathe));
+  ctx.scale(flip * s, s);
   ctx.drawImage(img, fx!, fy!, fw!, fh!, -ax!, -ay!, fw!, fh!);
   ctx.restore();
-  if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
+  if (!baked && kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
   ctx.restore();
 }
 
