@@ -2,6 +2,8 @@
 // Только рисование. Размеры подогнаны под стены из world.ts (внешняя стена на ±500 / -620 / 600,
 // внутренние на x=-190, x=210 и y=-250, проёмы в них — на (−190,30), (210,140), (0,−250) и (0,600)).
 
+import { asset } from "./asset";
+
 type Ctx = CanvasRenderingContext2D;
 
 export type View = { x0: number; y0: number; x1: number; y1: number };
@@ -33,7 +35,42 @@ function pattern(ctx: Ctx, key: string, size: number, draw: (g: Ctx, s: number) 
   return p;
 }
 
+// Нарисованные полы (бесшовные квадраты 512 px). Пока не загрузились — узоры кодом ниже.
+const FLOOR_ART = { kitchen: 230, medical: 200, metal: 260, hall: 250, wood: 230, storage: 320 } as const;
+type FloorArt = keyof typeof FLOOR_ART;
+const floorImgs: Partial<Record<FloorArt, HTMLImageElement>> = {};
+let floorsStarted = false;
+
+export function loadFloorArt(): void {
+  if (floorsStarted || typeof Image === "undefined") return;
+  floorsStarted = true;
+  for (const k of Object.keys(FLOOR_ART) as FloorArt[]) {
+    const im = new Image();
+    im.onload = () => {
+      floorImgs[k] = im;
+    };
+    im.src = asset(`sprites/floors/${k}.webp`);
+  }
+}
+
+/** Узор из картинки пола: квадрат картинки = FLOOR_ART[k] игровых единиц. */
+function floorArt(ctx: Ctx, k: FloorArt): CanvasPattern | null {
+  const im = floorImgs[k];
+  if (!im) return null;
+  const key = `art-${k}`;
+  const hit = patterns.get(key);
+  if (hit && hit.ctx === ctx) return hit.p;
+  const p = ctx.createPattern(im, "repeat");
+  if (!p) return null;
+  const sc = FLOOR_ART[k] / im.width;
+  p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0]));
+  patterns.set(key, { ctx, p });
+  return p;
+}
+
 function floorChecker(ctx: Ctx) {
+  const art = floorArt(ctx, "kitchen");
+  if (art) return art;
   return pattern(ctx, "kitchen", 56, (g, s) => {
     g.fillStyle = "#d8cfae";
     g.fillRect(0, 0, s, s);
@@ -53,6 +90,8 @@ function floorChecker(ctx: Ctx) {
 }
 
 function floorMedical(ctx: Ctx) {
+  const art = floorArt(ctx, "medical");
+  if (art) return art;
   return pattern(ctx, "medical", 48, (g, s) => {
     g.fillStyle = "#dfe8e2";
     g.fillRect(0, 0, s, s);
@@ -65,7 +104,9 @@ function floorMedical(ctx: Ctx) {
   });
 }
 
-function floorMetal(ctx: Ctx) {
+function floorMetal(ctx: Ctx, art: FloorArt = "metal") {
+  const img = floorArt(ctx, art);
+  if (img) return img;
   return pattern(ctx, "metal", 64, (g, s) => {
     g.fillStyle = "#6a7279";
     g.fillRect(0, 0, s, s);
@@ -92,7 +133,9 @@ function floorMetal(ctx: Ctx) {
   });
 }
 
-function floorConcrete(ctx: Ctx) {
+function floorConcrete(ctx: Ctx, art: FloorArt = "storage") {
+  const img = floorArt(ctx, art);
+  if (img) return img;
   return pattern(ctx, "concrete", 96, (g, s) => {
     g.fillStyle = "#84817a";
     g.fillRect(0, 0, s, s);
@@ -107,6 +150,8 @@ function floorConcrete(ctx: Ctx) {
 }
 
 function floorWood(ctx: Ctx) {
+  const art = floorArt(ctx, "wood");
+  if (art) return art;
   return pattern(ctx, "wood", 80, (g, s) => {
     const cols = ["#98703f", "#a67a45", "#8c6838", "#a07440"];
     for (let i = 0; i < 4; i++) {
@@ -482,7 +527,7 @@ function infirmary(ctx: Ctx, t: number, v?: View) {
 
 function command(ctx: Ctx, t: number, v?: View) {
   // Правый верхний угол: комната связи. Стены между ней и лазаретом нет, пол другой.
-  ctx.fillStyle = floorConcrete(ctx);
+  ctx.fillStyle = floorConcrete(ctx, "metal");
   ctx.fillRect(214, -624, 306, 372);
   ctx.fillStyle = "rgba(20, 30, 40, 0.32)";
   ctx.fillRect(214, -624, 306, 372);
@@ -587,7 +632,7 @@ function command(ctx: Ctx, t: number, v?: View) {
 }
 
 function hall(ctx: Ctx, t: number, v?: View) {
-  ctx.fillStyle = floorMetal(ctx);
+  ctx.fillStyle = floorMetal(ctx, "hall");
   ctx.fillRect(-194, -254, 408, 874);
   // Разметка: жёлтые края и стрелки к выходу.
   ctx.fillStyle = "rgba(232, 185, 32, 0.8)";
