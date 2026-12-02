@@ -1,4 +1,5 @@
 import { drawHeroCar, drawWreckArt } from "./heroCar";
+import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
@@ -9,47 +10,57 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   const r = TUNNEL_R;
   const top = TUNNEL_T;
   const bot = TUNNEL_B;
-  ctx.fillStyle = "#2a2e34";
-  ctx.fillRect(l - 80, top - 80, r - l + 160, bot - top + 160);
-  ctx.fillStyle = "#3a3e44";
-  ctx.fillRect(l + 18, top, r - l - 36, bot - top);
-  ctx.strokeStyle = "#6a6558";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(l + 28, top);
-  ctx.lineTo(l + 28, bot);
-  ctx.moveTo(r - 28, top);
-  ctx.lineTo(r - 28, bot);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(230, 210, 140, 0.35)";
-  ctx.setLineDash([16, 22]);
-  ctx.beginPath();
-  ctx.moveTo(0, top + 20);
-  ctx.lineTo(0, bot - 20);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  for (let y = top + 40; y < bot; y += 92) {
-    const flick = Math.sin(t * 6 + y) > 0.92 ? 0.15 : 0.55;
-    ctx.fillStyle = `rgba(255, 214, 140, ${flick})`;
-    ctx.fillRect(-10, y, 20, 6);
+  const art = drawTunnelArt(ctx, top - 80, bot + 80);
+  if (!art) {
+    ctx.fillStyle = "#2a2e34";
+    ctx.fillRect(l - 80, top - 80, r - l + 160, bot - top + 160);
+    ctx.fillStyle = "#3a3e44";
+    ctx.fillRect(l + 18, top, r - l - 36, bot - top);
+    ctx.strokeStyle = "#6a6558";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(l + 28, top);
+    ctx.lineTo(l + 28, bot);
+    ctx.moveTo(r - 28, top);
+    ctx.lineTo(r - 28, bot);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(230, 210, 140, 0.35)";
+    ctx.setLineDash([16, 22]);
+    ctx.beginPath();
+    ctx.moveTo(0, top + 20);
+    ctx.lineTo(0, bot - 20);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let y = top + 40; y < bot; y += 92) {
+      const flick = Math.sin(t * 6 + y) > 0.92 ? 0.15 : 0.55;
+      ctx.fillStyle = `rgba(255, 214, 140, ${flick})`;
+      ctx.fillRect(-10, y, 20, 6);
+    }
   }
+  // затемнение вглубь и дневной свет у въезда — на всю ширину вместе со стенами
+  const gl = art ? -TUNNEL_ART_HALF : l;
+  const gw = art ? TUNNEL_ART_HALF * 2 : r - l;
   const dark = ctx.createLinearGradient(0, top, 0, top + 220);
   dark.addColorStop(0, "rgba(4, 6, 10, 0.92)");
   dark.addColorStop(1, "rgba(4, 6, 10, 0)");
   ctx.fillStyle = dark;
-  ctx.fillRect(l, top, r - l, 240);
+  ctx.fillRect(gl, top - 80, gw, 320);
   const day = ctx.createLinearGradient(0, bot - 180, 0, bot);
   day.addColorStop(0, "rgba(255, 236, 190, 0)");
   day.addColorStop(1, "rgba(255, 236, 190, 0.55)");
   ctx.fillStyle = day;
-  ctx.fillRect(l, bot - 180, r - l, 180);
-  ctx.fillStyle = "#1c2128";
-  ctx.fillRect(l - 46, top, 46, bot - top);
-  ctx.fillRect(r, top, 46, bot - top);
-  ctx.fillStyle = "#4a515a";
-  for (let y = top; y < bot; y += 28) {
-    ctx.fillRect(l - 8, y, 10, 16);
-    ctx.fillRect(r - 2, y, 10, 16);
+  ctx.fillRect(gl, bot - 180, gw, 180);
+  ctx.fillStyle = "rgba(255, 236, 190, 0.55)";
+  ctx.fillRect(gl, bot - 0.5, gw, 80.5);
+  if (!art) {
+    ctx.fillStyle = "#1c2128";
+    ctx.fillRect(l - 46, top, 46, bot - top);
+    ctx.fillRect(r, top, 46, bot - top);
+    ctx.fillStyle = "#4a515a";
+    for (let y = top; y < bot; y += 28) {
+      ctx.fillRect(l - 8, y, 10, 16);
+      ctx.fillRect(r - 2, y, 10, 16);
+    }
   }
   ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
   ctx.beginPath();
@@ -60,10 +71,10 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
     ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
   }
   const order = TUNNEL_WRECKS.map((w, i) => ({ ...w, i })).sort((a, b) => a.y - b.y);
-  let art = true;
-  for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { art = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
+  let wreckArt = true;
+  for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { wreckArt = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
   // доски и пыль поверх — только у машин, нарисованных кодом
-  if (!art) drawDebris(ctx);
+  if (!wreckArt) drawDebris(ctx);
   if (sealing && fixT > 0) {
     const k = Math.min(1, fixT / 1.5);
     ctx.fillStyle = "#5c584e";
