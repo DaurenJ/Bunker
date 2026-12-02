@@ -91,6 +91,15 @@ const FURN = [
   "maptable",
   "pallet",
   "lockers",
+  "shelf",
+  "fridge",
+  "barrels",
+  "generator",
+  "medcab",
+  "monitor",
+  "gurney",
+  "ammo",
+  "crates",
 ] as const;
 type Furn = (typeof FURN)[number];
 const furnImgs: Partial<Record<Furn, HTMLImageElement>> = {};
@@ -403,20 +412,23 @@ function kitchen(ctx: Ctx, t: number, v?: View) {
       ctx.fill();
     }
     // Холодильник.
-    box(ctx, -322, -240, 40, 52, 22, "#d6dde0", "#a8b3b8");
-    ctx.fillStyle = "#6c777e";
-    ctx.fillRect(-296, -226, 2.6, 18);
-    ctx.fillRect(-296, -200, 2.6, 10);
-    ctx.fillStyle = "rgba(255,255,255,0.6)";
-    ctx.fillRect(-317, -234, 26, 3);
+    if (!furn(ctx, "fridge", -326, -244, 46)) {
+      box(ctx, -322, -240, 40, 52, 22, "#d6dde0", "#a8b3b8");
+      ctx.fillStyle = "#6c777e";
+      ctx.fillRect(-296, -226, 2.6, 18);
+      ctx.fillRect(-296, -200, 2.6, 10);
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.fillRect(-317, -234, 26, 3);
+    }
     ctx.restore();
   }
   // Стеллаж с банками у западной стены.
   if (vis(v, -496, -150, 56, 230)) {
     ctx.save();
     ctx.translate(16, 0);
-    box(ctx, -494, -150, 26, 230, 10, "#7d6a4a", "#5a4a32");
-    for (let i = 0; i < 9; i++) {
+    const art = furn(ctx, "shelf", -498, -152, 40) && furn(ctx, "shelf", -498, -32, 40);
+    if (!art) box(ctx, -494, -150, 26, 230, 10, "#7d6a4a", "#5a4a32");
+    for (let i = 0; i < (art ? 0 : 9); i++) {
       const cy = -142 + i * 25;
       const col = ["#c4483c", "#e2b84a", "#6a8a48", "#d8d2c4", "#4a7ab0"][i % 5]!;
       ctx.fillStyle = col;
@@ -544,13 +556,15 @@ function infirmary(ctx: Ctx, t: number, v?: View) {
       void i;
     });
     // Аптечный шкаф.
-    box(ctx, -226, -616, 70, 38, 16, "#e6ebec", "#b4bdc0");
-    ctx.fillStyle = "rgba(160,205,225,0.55)";
-    ctx.fillRect(-220, -610, 26, 24);
-    ctx.fillRect(-188, -610, 26, 24);
-    ctx.fillStyle = "#c4483c";
-    ctx.fillRect(-208, -610, 5, 16);
-    ctx.fillRect(-213, -605, 15, 5);
+    if (!furn(ctx, "medcab", -230, -618, 78)) {
+      box(ctx, -226, -616, 70, 38, 16, "#e6ebec", "#b4bdc0");
+      ctx.fillStyle = "rgba(160,205,225,0.55)";
+      ctx.fillRect(-220, -610, 26, 24);
+      ctx.fillRect(-188, -610, 26, 24);
+      ctx.fillStyle = "#c4483c";
+      ctx.fillRect(-208, -610, 5, 16);
+      ctx.fillRect(-213, -605, 15, 5);
+    }
     // Занавески-разделители.
     ctx.strokeStyle = "rgba(120,170,190,0.9)";
     ctx.lineWidth = 3;
@@ -563,7 +577,7 @@ function infirmary(ctx: Ctx, t: number, v?: View) {
     ctx.restore();
   }
   // Кардиомонитор на тумбе с бегущей линией.
-  if (vis(v, -100, -500, 70, 60)) {
+  if (vis(v, -100, -500, 70, 60) && !furn(ctx, "monitor", -98, -510, 58)) {
     box(ctx, -96, -498, 54, 34, 14, "#8d979f", "#5c666e");
     ctx.fillStyle = "#0b1410";
     ctx.fillRect(-90, -494, 40, 20);
@@ -579,7 +593,7 @@ function infirmary(ctx: Ctx, t: number, v?: View) {
     ctx.stroke();
   }
   // Каталка и лоток с инструментами.
-  if (vis(v, 90, -440, 120, 90)) {
+  if (vis(v, 90, -440, 120, 90) && !furn(ctx, "gurney", 90, -448, 112)) {
     for (const wx of [100, 140]) {
       ctx.fillStyle = OUT;
       ctx.beginPath();
@@ -808,8 +822,9 @@ function storage(ctx: Ctx, t: number, v?: View) {
   for (let i = 0; i < 3; i++) {
     const sy = -216 + i * 176;
     if (!vis(v, 480, sy, 44, 150)) continue;
-    box(ctx, 462, sy, 38, 150, 10, "#6d7a86", "#4a5560");
-    for (let j = 0; j < 6; j++) {
+    const art = furn(ctx, "shelf", 458, sy - 4, 48);
+    if (!art) box(ctx, 462, sy, 38, 150, 10, "#6d7a86", "#4a5560");
+    for (let j = 0; j < (art ? 0 : 6); j++) {
       const by = sy + 6 + j * 24;
       const col = ["#8a6234", "#6a8a48", "#c4483c", "#4a7ab0", "#e2b84a", "#8a6234"][(i + j) % 6]!;
       ctx.fillStyle = col;
@@ -823,7 +838,7 @@ function storage(ctx: Ctx, t: number, v?: View) {
   }
   ctx.restore();
   // Ящики и штабель у входа.
-  if (vis(v, 232, -226, 130, 110)) {
+  if (vis(v, 232, -226, 130, 110) && !furn(ctx, "crates", 236, -232, 108)) {
     box(ctx, 238, -222, 56, 44, 18, "#a47a44", "#7a5a30");
     ctx.strokeStyle = "rgba(40,28,14,0.7)";
     ctx.lineWidth = 2;
@@ -837,7 +852,7 @@ function storage(ctx: Ctx, t: number, v?: View) {
     box(ctx, 250, -176, 40, 30, 12, "#b08650", "#82602f");
   }
   // Бочки.
-  if (vis(v, 380, -230, 80, 80)) {
+  if (vis(v, 380, -230, 80, 80) && !furn(ctx, "barrels", 378, -226, 74)) {
     for (const [bx, by, col] of [
       [400, -200, "#3a6ea8"],
       [430, -190, "#c4483c"],
@@ -882,7 +897,7 @@ function storage(ctx: Ctx, t: number, v?: View) {
     }
   }
   // Ящики с патронами.
-  if (vis(v, 360, 390, 120, 70)) {
+  if (vis(v, 360, 390, 120, 70) && !furn(ctx, "ammo", 366, 398, 100)) {
     for (const [ax, ay] of [
       [372, 400],
       [420, 408],
@@ -894,7 +909,14 @@ function storage(ctx: Ctx, t: number, v?: View) {
     }
   }
   // Генератор с мигающей лампой и трубами.
-  if (vis(v, 380, 490, 120, 100)) {
+  if (vis(v, 380, 490, 120, 100) && furn(ctx, "generator", 378, 494, 108)) {
+    // нарисованный генератор: поверх только мигающая лампа
+    const on = Math.sin(t * 5) > 0;
+    ctx.fillStyle = on ? "rgba(255,122,46,0.95)" : "rgba(106,58,26,0.9)";
+    ctx.beginPath();
+    ctx.arc(392, 504, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (vis(v, 380, 490, 120, 100)) {
     box(ctx, 386, 500, 80, 56, 20, "#5a6a76", "#3c4852");
     ctx.fillStyle = "#e8b920";
     ctx.fillRect(392, 548, 68, 5);
