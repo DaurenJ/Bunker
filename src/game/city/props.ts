@@ -4,6 +4,7 @@ import { type Ctx, type CityProp, type City, SPEC, isVehicle } from "./model";
 import { hashSeed } from "./paint";
 import { drawVehicle } from "./vehicles";
 import { drawSmall } from "./small";
+import { blockArtReady, blockSize, drawBlock } from "./blockArt";
 
 // Кэш спрайтов и отрисовка предметов
 const SK = 2;
@@ -17,7 +18,10 @@ const sprites = new Map<string, { cv: HTMLCanvasElement; w: number; h: number; k
 
 
 /** Нарисованная картинка вместо машины из кода: целая — своя, сгоревшая — остов из туннеля. */
+const BLOCKS = new Set(["collapse", "sinkhole", "junk"]);
+
 function hasArt(p: CityProp, wreck: boolean): boolean {
+  if (BLOCKS.has(p.type)) return blockArtReady(p);
   if (!isVehicle(p.type)) return false;
   const burnt = wreck || p.dmg > 0.85;
   if (burnt) return SPEC[p.type]!.len <= 130 && wreckArtReady();
@@ -34,8 +38,9 @@ function spriteFor(p: CityProp, wreck: boolean) {
   if (hit) return hit;
   const isVeh = isVehicle(p.type);
   const sp = SPEC[p.type];
-  const w = isVeh ? sp!.len + 70 : p.type === "lamp" ? 96 : p.type === "busstop" ? 100 : p.type === "fence" ? 230 : p.type === "rubble" ? 130 : 90;
-  const h = isVeh ? sp!.wid + 56 : p.type === "lamp" ? 96 : p.type === "fence" ? 50 : p.type === "rubble" ? 90 : 70;
+  const blk = BLOCKS.has(p.type) ? blockSize(p) : null;
+  const w = blk ? blk[0] : isVeh ? sp!.len + 70 : p.type === "lamp" ? 96 : p.type === "busstop" ? 100 : p.type === "fence" ? 230 : p.type === "rubble" ? 130 : 90;
+  const h = blk ? blk[1] : isVeh ? sp!.wid + 56 : p.type === "lamp" ? 96 : p.type === "fence" ? 50 : p.type === "rubble" ? 90 : 70;
   const cv = document.createElement("canvas");
   cv.width = Math.ceil(w * SK);
   cv.height = Math.ceil(h * SK);
@@ -46,6 +51,7 @@ function spriteFor(p: CityProp, wreck: boolean) {
     if (wreck || p.dmg > 0.85) drawWreckArt(g, p.id, 0, 0, 0, sp!.len);
     else drawCarArt(g, p.type, sp!.len, sp!.wid);
   } else if (isVeh) drawVehicle(g, p, wreck);
+  else if (blk) drawBlock(g, p);
   else drawSmall(g, p, wreck);
   const e = { cv, w, h, k: SK };
   sprites.set(key, e);
@@ -79,7 +85,7 @@ export function paintCityProps(
   // Сначала то, что стоит дальше (меньше y) — чтобы нижние перекрывали верхние.
   const list: CityProp[] = [];
   for (const p of city.props) {
-    const reach = isVehicle(p.type) ? SPEC[p.type]!.len : 80;
+    const reach = isVehicle(p.type) ? SPEC[p.type]!.len : BLOCKS.has(p.type) ? (p.size ?? 80) : 80;
     if (p.x < x0 - reach || p.x > x1 + reach || p.y < y0 - reach || p.y > y1 + reach) continue;
     list.push(p);
   }
@@ -128,6 +134,42 @@ export function paintCityProps(
       ctx.arc(bx + Math.sin(i * 2.1) * 8, by + Math.cos(i * 1.7) * 6, 5 + q * 22, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  // Рухнувший дом горит: несколько очагов по куче и столб дыма.
+  for (const p of list) {
+    if (p.type !== "collapse" || !p.fire) continue;
+    const w = p.size ?? 200;
+    for (let i = 0; i < 6; i++) {
+      const k = (t * 0.3 + i / 6 + hashSeed(p.seed + i)) % 1;
+      ctx.fillStyle = `rgba(60, 58, 60, ${((1 - k) * 0.38).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x + (hashSeed(p.seed + i * 5) - 0.5) * w * 0.6 + Math.sin(t + i) * 6 * k, p.y - 20 - k * 120, 10 + k * 30, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 4; i++) {
+      const fx = p.x + (hashSeed(p.seed + i * 7) - 0.5) * w * 0.55;
+      const fy = p.y + (hashSeed(p.seed + i * 11) - 0.5) * w * 0.2;
+      const h = 22 + Math.sin(t * 11 + i * 2 + p.seed) * 6;
+      const gl = ctx.createRadialGradient(fx, fy - 8, 2, fx, fy - 8, 46);
+      gl.addColorStop(0, "rgba(255, 150, 60, 0.35)");
+      gl.addColorStop(1, "rgba(255, 150, 60, 0)");
+      ctx.fillStyle = gl;
+      ctx.fillRect(fx - 46, fy - 54, 92, 92);
+      ctx.fillStyle = "rgba(255, 120, 30, 0.75)";
+      ctx.beginPath();
+      ctx.moveTo(fx - 9, fy);
+      ctx.quadraticCurveTo(fx - 3, fy - h * 0.7, fx + Math.sin(t * 8 + i) * 3, fy - h);
+      ctx.quadraticCurveTo(fx + 4, fy - h * 0.5, fx + 9, fy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 230, 150, 0.8)";
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 4, 3, h * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   // Живые детали: мигалки, дым, огонь.
   for (const p of list) {

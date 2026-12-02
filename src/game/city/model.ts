@@ -44,7 +44,13 @@ export type PropType =
   | "fence"
   | "rubble"
   | "weeds"
-  | "pallet";
+  | "pallet"
+  /** Рухнувшее здание поперёк улицы (горит). */
+  | "collapse"
+  /** Провал дороги. */
+  | "sinkhole"
+  /** Куча мусора в щели между домами. */
+  | "junk";
 
 
 export type CityProp = {
@@ -74,11 +80,24 @@ export type CityProp = {
   role?: "getaway";
   /** Едет прямо сейчас: 0 стоит, 1 на полном ходу (включает фары и пыль). */
   drive?: number;
+  /** Ширина картинки для завалов и провалов. */
+  size?: number;
 };
 
 
 /** Ворота в заборе по краю карты: у каждой дороги, выходящей за границу. */
-export type Gate = { x: number; y: number; w: number; side: 0 | 1 | 2 | 3; exit: boolean; open: number };
+export type Gate = {
+  x: number;
+  y: number;
+  w: number;
+  side: 0 | 1 | 2 | 3;
+  exit: boolean;
+  open: number;
+  /** Чем перекрыт конец улицы: 0 — завал машин, 1 — рухнувшее здание, 2 — провал. Выезд не перекрыт. */
+  block: 0 | 1 | 2;
+  /** Въезд главной улицы: здесь стоит машина героя, ставим только завал машин. */
+  entry: boolean;
+};
 
 /** Кусок забора или стены по краю карты: у каждого свой материал, длина и состояние. */
 export type WallSeg = { x0: number; y0: number; x1: number; y1: number; kind: number; seed: number };
@@ -307,12 +326,21 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
         if (inside(c.x, c.y, 0)) {
           const nearV = Math.abs(Math.abs(c.y) - hh) < Math.abs(Math.abs(c.x) - hw);
           const sd: 0 | 1 | 2 | 3 = nearV ? (c.y < 0 ? 0 : 1) : c.x < 0 ? 2 : 3;
-          gates.push({ x: nearV ? c.x : sd === 2 ? -hw : hw, y: nearV ? (sd === 0 ? -hh : hh) : c.y, w: road.w + 40, side: sd, exit: ri === 0 && end === 1, open: 0 });
+          gates.push({ x: nearV ? c.x : sd === 2 ? -hw : hw, y: nearV ? (sd === 0 ? -hh : hh) : c.y, w: road.w + 40, side: sd, exit: ri === 0 && end === 1, open: 0, block: 0, entry: ri === 0 && end === 0 });
           break;
         }
       }
     }
   });
+
+  // У каждой перекрытой улицы свой завал: по кругу машины, рухнувший дом, провал.
+  {
+    let k = Math.floor(r() * 3);
+    for (const g of gates) {
+      if (g.exit) continue;
+      g.block = g.entry ? 0 : ((k++ % 3) as 0 | 1 | 2);
+    }
+  }
 
   const free = (x: number, y: number, rad: number, margin = 6) => {
     for (const c of taken) if (Math.hypot(c.x - x, c.y - y) < c.r + rad + margin) return false;
@@ -327,6 +355,7 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     else if (type === "dumpster") solids = [-1, 1].map((k) => ({ x: x + Math.cos(ang) * 11 * k, y: y + Math.sin(ang) * 11 * k, r: 14 }));
     else if (type === "kiosk") solids = [{ x, y, r: 22 }];
     else if (type === "busstop") solids = [-1, 1].map((k) => ({ x: x + Math.cos(ang) * 24 * k, y: y + Math.sin(ang) * 24 * k, r: 12 }));
+    else if (o.solids) solids = o.solids;
     if (!force) for (const c of solids) if (!free(c.x, c.y, c.r, 4)) return null;
     if (!force && solids.length === 0 && !free(x, y, 6, 2)) return null;
     const prop: CityProp = {
@@ -379,28 +408,6 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     if (p) {
       getaway = props.length - 1;
       p.hue = 0;
-    }
-  }
-
-  // Завалы у выездов: поперёк дороги свалены машины, баррикады и покрышки; у ворот выезда полоса свободна.
-  for (const g of gates) {
-    const inward = g.side === 0 ? [0, 1] : g.side === 1 ? [0, -1] : g.side === 2 ? [1, 0] : [-1, 0];
-    const along = [-inward[1]!, inward[0]!];
-    const n = g.exit ? 1 : 2;
-    let placed = 0;
-    for (let i = 0; i < n * 8 && placed < n; i++) {
-      const dist = 70 + r() * 150;
-      const off = (r() - 0.5) * (g.exit ? g.w * 1.7 : g.w * 0.95);
-      if (g.exit && Math.abs(off) < g.w * 0.55) continue;
-      const x = g.x + inward[0]! * dist + along[0]! * off;
-      const y = g.y + inward[1]! * dist + along[1]! * off;
-      const type = r() < 0.18 ? "truck" : pickVehicle(r);
-      const ang = Math.atan2(along[1]!, along[0]!) + (r() - 0.5) * (g.exit ? 0.9 : 2.2);
-      const p = add(type, x, y, ang, { ...wear(type), dmg: 0.4 + r() * 0.6, door: r() < 0.4 ? (r() < 0.5 ? -1 : 1) : 0 });
-      if (p) {
-        placed++;
-        if (p.dmg > 0.9 && r() < 0.4) p.fire = true;
-      }
     }
   }
 
@@ -562,6 +569,79 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     getaway = props.indexOf(car);
   }
 
+  // Концы улиц: у выезда пара брошенных машин сбоку (полоса свободна), остальные перекрыты завалами.
+  for (const g of gates) {
+    const inward = g.side === 0 ? [0, 1] : g.side === 1 ? [0, -1] : g.side === 2 ? [1, 0] : [-1, 0];
+    const along = [-inward[1]!, inward[0]!];
+    const at = (dist: number, off: number) => ({ x: g.x + inward[0]! * dist + along[0]! * off, y: g.y + inward[1]! * dist + along[1]! * off });
+    const alongA = Math.atan2(along[1]!, along[0]!);
+    if (g.exit) {
+      for (let i = 0, placed = 0; i < 8 && placed < 1; i++) {
+        const off = (r() - 0.5) * g.w * 1.7;
+        if (Math.abs(off) < g.w * 0.55) continue;
+        const q = at(70 + r() * 150, off);
+        const type = pickVehicle(r);
+        if (add(type, q.x, q.y, alongA + (r() - 0.5) * 0.9, { ...wear(type), dmg: 0.4 + r() * 0.6 })) placed++;
+      }
+      continue;
+    }
+    if (g.block === 0) {
+      // Завал машин: вплотную поперёк улицы, часть за краем карты, пара горит.
+      let fires = 0;
+      for (let i = 0; i < 7; i++) {
+        const q = at(-40 - r() * 70, ((i / 6) * 2 - 1) * g.w * 0.55);
+        const type = r() < 0.25 ? "bus" : r() < 0.4 ? "truck" : pickVehicle(r);
+        add(type, q.x, q.y, alongA + (r() - 0.5) * 1.6, { ...wear(type), dmg: 0.6 + r() * 0.4 }, true);
+      }
+      for (let i = 0, placed = 0; i < 24 && placed < 5; i++) {
+        const q = at(30 + r() * 150, (r() - 0.5) * g.w * 1.1);
+        const type = r() < 0.15 ? "truck" : pickVehicle(r);
+        const burn = fires < 2 && r() < 0.5;
+        const p = add(type, q.x, q.y, alongA + (r() - 0.5) * 2.4, { ...wear(type), dmg: burn ? 0.92 : 0.45 + r() * 0.5, fire: burn, door: r() < 0.4 ? (r() < 0.5 ? -1 : 1) : 0 });
+        if (p) {
+          placed++;
+          if (burn) fires++;
+        }
+      }
+      continue;
+    }
+    const horizontal = g.side < 2;
+    if (g.block === 1) {
+      // Рухнувший дом: гора обломков через край карты, горит; рядом пара сгоревших машин.
+      // Картинки не поворачиваем (вид 3/4): на боковых краях две кучи одна над другой.
+      const piles = horizontal ? [0] : [-0.3, 0.3];
+      for (const k of piles) {
+        const size = horizontal ? g.w * 1.35 : g.w * 0.95;
+        const c = at(horizontal ? 0 : 20, k * g.w);
+        const solids: Circle[] = [];
+        for (let j = -1; j <= 1.001; j += 0.25) {
+          const q = horizontal ? at(24 + (1 - Math.abs(j)) * 40, j * size * 0.4) : at(20 + (1 - Math.abs(j)) * 30, k * g.w + j * size * 0.22);
+          solids.push({ x: q.x, y: q.y, r: 34 });
+        }
+        add("collapse", c.x, c.y, 0, { dmg: 0, fire: true, size, hue: horizontal ? 0 : 1, solids }, true);
+      }
+      for (let i = 0, placed = 0; i < 12 && placed < 2; i++) {
+        const q = at(160 + r() * 120, (r() - 0.5) * g.w);
+        const type = pickVehicle(r);
+        if (add(type, q.x, q.y, alongA + (r() - 0.5) * 2.4, { ...wear(type), dmg: 0.92, fire: r() < 0.4 })) placed++;
+      }
+      continue;
+    }
+    // Провал: яма во всю ширину дороги прямо у края, вокруг трещины.
+    {
+      const size = g.w * 1.4;
+      const rx = size * 0.42;
+      const ry = rx / 1.4;
+      const c = at((horizontal ? ry : rx) * 0.9, 0);
+      const solids: Circle[] = [];
+      for (let j = -1; j <= 1.001; j += 0.25) solids.push({ x: c.x + j * (rx - ry * 0.5), y: c.y, r: ry * 0.85 * Math.sqrt(1 - j * j * 0.5) });
+      add("sinkhole", c.x, c.y, 0, { dmg: 0, size, solids }, true);
+      const q = at((horizontal ? ry : rx) * 2 + 60, (r() < 0.5 ? -1 : 1) * g.w * 0.3);
+      const type = pickVehicle(r);
+      add(type, q.x, q.y, alongA + (r() - 0.5) * 1.2, { ...wear(type), dmg: 0.5 + r() * 0.4 });
+    }
+  }
+
   // Дома стоят ровными рядами вплотную к границе, лицом к городу. Проёмы дорог оставлены под ворота.
   const blocks: Building[] = [];
   const GAP = 20;
@@ -601,7 +681,15 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
         y = mid;
       }
       blocks.push({ x, y, w: bw, d: bd, rot: 0, side: sd, h, seed: Math.floor(r() * 1e6), tone: Math.floor(r() * 6), roof: Math.floor(r() * 5) });
-      t += w + (r() < 0.55 ? 0 : 6 + r() * 30);
+      const gap = r() < 0.55 ? 0 : 6 + r() * 30;
+      t += w + gap;
+      // Щель между домами завалена мусором — ясно, почему туда не пройти.
+      if (gap > 0 && !gapAt(sd, t - gap / 2) && Math.abs(t) < (horizontal ? hw : hh)) {
+        const m = t - gap / 2;
+        const jx = horizontal ? m : sd === 2 ? -hw - 14 : hw + 14;
+        const jy = horizontal ? (sd === 0 ? -hh - 14 : hh + 14) : m;
+        add("junk", jx, jy, 0, { dmg: 0, size: 56 + r() * 16, hue: Math.floor(r() * 2), solids: [] }, true);
+      }
     }
   };
   row(0);
@@ -609,27 +697,18 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   row(2);
   row(3);
 
-  // Забор по всей границе: сплошной, но у каждого куска свой материал и состояние. У ворот — разрыв под ворота.
+  // Забора нет: край города — стены домов. Только у ворот выезда короткие куски забора до соседних домов.
   const walls: WallSeg[] = [];
-  const wallLine = (x0: number, y0: number, x1: number, y1: number, sd: number) => {
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    const ux = (x1 - x0) / len;
-    const uy = (y1 - y0) / len;
-    let t = 0;
-    while (t < len - 1) {
-      const l = Math.min(len - t, 60 + r() * 90);
-      const mt = t + l / 2;
-      const px = x0 + ux * mt;
-      const py = y0 + uy * mt;
-      const g = gates.find((q) => q.side === sd && Math.hypot(q.x - px, q.y - py) < q.w / 2 + l / 2 - 6);
-      if (!g) walls.push({ x0: x0 + ux * t, y0: y0 + uy * t, x1: x0 + ux * (t + l), y1: y0 + uy * (t + l), kind: Math.floor(r() * 4), seed: Math.floor(r() * 1e6) });
-      t += l;
+  for (const g of gates) {
+    if (!g.exit) continue;
+    const horizontal = g.side < 2;
+    for (const sd of [-1, 1]) {
+      const a = g.w / 2;
+      const b = g.w / 2 + 40;
+      if (horizontal) walls.push({ x0: g.x + sd * a, y0: g.y, x1: g.x + sd * b, y1: g.y, kind: 0, seed: Math.floor(r() * 1e6) });
+      else walls.push({ x0: g.x, y0: g.y + sd * a, x1: g.x, y1: g.y + sd * b, kind: 0, seed: Math.floor(r() * 1e6) });
     }
-  };
-  wallLine(-hw, -hh, hw, -hh, 0);
-  wallLine(-hw, hh, hw, hh, 1);
-  wallLine(-hw, -hh, -hw, hh, 2);
-  wallLine(hw, -hh, hw, hh, 3);
+  }
 
   return { seed, gen, roads, props, decals, blocks, crossings, lot, hw, hh, gates, walls, getaway, main: 0 };
 }
@@ -658,7 +737,8 @@ function vehicleBlock(p: CityProp): Circle[] {
 export function citySolids(city: City) {
   const out: { x: number; y: number; r: number; hp: number; prop: number; ghost: boolean }[] = [];
   city.props.forEach((p, i) => {
-    const hp = SPEC[p.type]?.hp ?? (p.type === "barrier" ? 400 : p.type === "dumpster" ? 120 : 90);
+    const fixed = p.type === "collapse" || p.type === "sinkhole" || p.type === "junk";
+    const hp = SPEC[p.type]?.hp ?? (fixed ? 1e9 : p.type === "barrier" ? 400 : p.type === "dumpster" ? 120 : 90);
     const veh = isVehicle(p.type);
     const circles = veh ? vehicleBlock(p) : p.solids;
     for (const c of circles) out.push({ x: c.x, y: c.y, r: c.r, hp, prop: i, ghost: veh });

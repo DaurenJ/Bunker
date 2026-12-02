@@ -331,6 +331,8 @@ export function paintCityWalls(ctx: Ctx, city: City, x0: number, y0: number, x1:
   }
   // Ворота.
   for (const g of city.gates) {
+    // Ворота только у выезда: остальные концы улиц перекрыты завалами.
+    if (!g.exit) continue;
     if (g.x < x0 - 220 || g.x > x1 + 220 || g.y < y0 - 220 || g.y > y1 + 220) continue;
     const horizontal = g.side < 2;
     const half = g.w / 2;
