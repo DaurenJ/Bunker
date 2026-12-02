@@ -19,7 +19,12 @@ function hash(i: number) {
 
 const patterns = new Map<string, { ctx: Ctx; p: CanvasPattern }>();
 
-function pattern(ctx: Ctx, key: string, size: number, draw: (g: Ctx, s: number) => void): CanvasPattern | string {
+function pattern(
+  ctx: Ctx,
+  key: string,
+  size: number,
+  draw: (g: Ctx, s: number) => void,
+): CanvasPattern | string {
   const hit = patterns.get(key);
   if (hit && hit.ctx === ctx) return hit.p;
   if (typeof document === "undefined") return "#777";
@@ -36,7 +41,14 @@ function pattern(ctx: Ctx, key: string, size: number, draw: (g: Ctx, s: number) 
 }
 
 // Нарисованные полы (бесшовные квадраты 512 px). Пока не загрузились — узоры кодом ниже.
-const FLOOR_ART = { kitchen: 230, medical: 200, metal: 260, hall: 250, wood: 230, storage: 320 } as const;
+const FLOOR_ART = {
+  kitchen: 230,
+  medical: 200,
+  metal: 260,
+  hall: 250,
+  wood: 230,
+  storage: 320,
+} as const;
 type FloorArt = keyof typeof FLOOR_ART;
 const floorImgs: Partial<Record<FloorArt, HTMLImageElement>> = {};
 let floorsStarted = false;
@@ -51,6 +63,7 @@ export function loadFloorArt(): void {
     };
     im.src = asset(`sprites/floors/${k}.webp`);
   }
+  loadFurniture();
 }
 
 /** Узор из картинки пола: квадрат картинки = FLOOR_ART[k] игровых единиц. */
@@ -66,6 +79,38 @@ function floorArt(ctx: Ctx, k: FloorArt): CanvasPattern | null {
   p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0]));
   patterns.set(key, { ctx, p });
   return p;
+}
+
+// Нарисованная мебель (вид сверху). Пока не загрузилась — рисуется кодом, как раньше.
+const FURN = [
+  "bunk",
+  "medbed",
+  "table",
+  "stove",
+  "comms",
+  "maptable",
+  "pallet",
+  "lockers",
+] as const;
+type Furn = (typeof FURN)[number];
+const furnImgs: Partial<Record<Furn, HTMLImageElement>> = {};
+
+function loadFurniture(): void {
+  for (const k of FURN) {
+    const im = new Image();
+    im.onload = () => {
+      furnImgs[k] = im;
+    };
+    im.src = asset(`sprites/furniture/${k}.webp`);
+  }
+}
+
+/** Мебель картинкой: левый верхний угол (x, y), ширина w. false — картинка не готова. */
+function furn(ctx: Ctx, k: Furn, x: number, y: number, w: number): boolean {
+  const im = furnImgs[k];
+  if (!im) return false;
+  ctx.drawImage(im, x, y, w, (im.height / im.width) * w);
+  return true;
 }
 
 function floorChecker(ctx: Ctx) {
@@ -141,7 +186,12 @@ function floorConcrete(ctx: Ctx, art: FloorArt = "storage") {
     g.fillRect(0, 0, s, s);
     for (let i = 0; i < 70; i++) {
       g.fillStyle = hash(i) > 0.5 ? "rgba(255,255,255,0.07)" : "rgba(30,28,24,0.1)";
-      g.fillRect(hash(i + 100) * s, hash(i + 200) * s, 2 + hash(i + 300) * 4, 2 + hash(i + 400) * 3);
+      g.fillRect(
+        hash(i + 100) * s,
+        hash(i + 200) * s,
+        2 + hash(i + 300) * 4,
+        2 + hash(i + 400) * 3,
+      );
     }
     g.strokeStyle = "rgba(40,38,34,0.5)";
     g.lineWidth = 2;
@@ -185,7 +235,16 @@ function shade(ctx: Ctx, x: number, y: number, w: number, h: number, a = 0.28) {
 }
 
 /** Объёмная коробка: тень, передняя грань, верх с бликом, контур. */
-function box(ctx: Ctx, x: number, y: number, w: number, h: number, depth: number, top: string, front: string) {
+function box(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  depth: number,
+  top: string,
+  front: string,
+) {
   shade(ctx, x, y + depth, w, h);
   ctx.fillStyle = OUT;
   ctx.beginPath();
@@ -201,7 +260,15 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, depth: number
   ctx.fillRect(x + 1.5, y + 1.5, w - 3, 2.2);
 }
 
-function stain(ctx: Ctx, x: number, y: number, rx: number, ry: number, rot: number, color = "rgba(110, 16, 20, 0.62)") {
+function stain(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  rot: number,
+  color = "rgba(110, 16, 20, 0.62)",
+) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
@@ -226,7 +293,15 @@ function scratches(ctx: Ctx, x: number, y: number, seed: number) {
 }
 
 /** Световое пятно от лампы: мягкое, тёплое, чуть мерцает. */
-function lightPool(ctx: Ctx, x: number, y: number, r: number, t: number, seed: number, warm = true) {
+function lightPool(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  t: number,
+  seed: number,
+  warm = true,
+) {
   const flick = 0.9 + Math.sin(t * 11 + seed * 3) * 0.05 + Math.sin(t * 29 + seed) * 0.04;
   const g = ctx.createRadialGradient(x, y, 2, x, y, r);
   const c = warm ? "255, 226, 150" : "190, 230, 255";
@@ -265,66 +340,68 @@ function kitchen(ctx: Ctx, t: number, v?: View) {
   if (vis(v, -490, -240, 260, 100)) {
     ctx.save();
     ctx.translate(0, 16);
-    // Рабочая стойка вдоль северной стены: плита, раковина, разделочный стол.
-    box(ctx, -476, -238, 150, 34, 12, "#aab3ba", "#6c767e");
-    // Плита: 4 конфорки.
-    for (let i = 0; i < 4; i++) {
-      const bx = -462 + (i % 2) * 26;
-      const by = -228 + Math.floor(i / 2) * 14;
-      ctx.fillStyle = "#23292f";
+    if (!furn(ctx, "stove", -482, -244, 152)) {
+      // Рабочая стойка вдоль северной стены: плита, раковина, разделочный стол.
+      box(ctx, -476, -238, 150, 34, 12, "#aab3ba", "#6c767e");
+      // Плита: 4 конфорки.
+      for (let i = 0; i < 4; i++) {
+        const bx = -462 + (i % 2) * 26;
+        const by = -228 + Math.floor(i / 2) * 14;
+        ctx.fillStyle = "#23292f";
+        ctx.beginPath();
+        ctx.arc(bx, by, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = i === 0 ? "#ff7a2e" : "#59636b";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Кастрюля на плите с паром.
+      ctx.fillStyle = OUT;
       ctx.beginPath();
-      ctx.arc(bx, by, 6, 0, Math.PI * 2);
+      ctx.arc(-462, -228, 9.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = i === 0 ? "#ff7a2e" : "#59636b";
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#8c96a0";
       ctx.beginPath();
-      ctx.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx.arc(-462, -228, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#c4483c";
+      ctx.beginPath();
+      ctx.arc(-462, -228, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.5 + i / 3) % 1;
+        ctx.fillStyle = `rgba(235,240,244,${((1 - p) * 0.35).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(-462 + Math.sin(t * 2 + i) * 2, -232 - p * 20, 3 + p * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Раковина и капля.
+      ctx.fillStyle = OUT;
+      ctx.beginPath();
+      ctx.roundRect(-396, -233, 34, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = "#7f8a94";
+      ctx.beginPath();
+      ctx.roundRect(-394, -231, 30, 16, 3);
+      ctx.fill();
+      ctx.fillStyle = "#4a5660";
+      ctx.beginPath();
+      ctx.ellipse(-379, -223, 9, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#c8d0d6";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-379, -236);
+      ctx.lineTo(-379, -228);
       ctx.stroke();
-    }
-    // Кастрюля на плите с паром.
-    ctx.fillStyle = OUT;
-    ctx.beginPath();
-    ctx.arc(-462, -228, 9.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#8c96a0";
-    ctx.beginPath();
-    ctx.arc(-462, -228, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#c4483c";
-    ctx.beginPath();
-    ctx.arc(-462, -228, 5.2, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 3; i++) {
-      const p = (t * 0.5 + i / 3) % 1;
-      ctx.fillStyle = `rgba(235,240,244,${((1 - p) * 0.35).toFixed(3)})`;
+      const drip = (t * 1.2) % 1;
+      ctx.fillStyle = `rgba(140,200,240,${(1 - drip).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(-462 + Math.sin(t * 2 + i) * 2, -232 - p * 20, 3 + p * 5, 0, Math.PI * 2);
+      ctx.arc(-379, -228 + drip * 10, 1.6, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Раковина и капля.
-    ctx.fillStyle = OUT;
-    ctx.beginPath();
-    ctx.roundRect(-396, -233, 34, 20, 4);
-    ctx.fill();
-    ctx.fillStyle = "#7f8a94";
-    ctx.beginPath();
-    ctx.roundRect(-394, -231, 30, 16, 3);
-    ctx.fill();
-    ctx.fillStyle = "#4a5660";
-    ctx.beginPath();
-    ctx.ellipse(-379, -223, 9, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#c8d0d6";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-379, -236);
-    ctx.lineTo(-379, -228);
-    ctx.stroke();
-    const drip = (t * 1.2) % 1;
-    ctx.fillStyle = `rgba(140,200,240,${(1 - drip).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(-379, -228 + drip * 10, 1.6, 0, Math.PI * 2);
-    ctx.fill();
     // Холодильник.
     box(ctx, -322, -240, 40, 52, 22, "#d6dde0", "#a8b3b8");
     ctx.fillStyle = "#6c777e";
@@ -353,7 +430,7 @@ function kitchen(ctx: Ctx, t: number, v?: View) {
     ctx.restore();
   }
   // Стол со стульями.
-  if (vis(v, -400, -40, 120, 120)) {
+  if (vis(v, -400, -40, 120, 120) && !furn(ctx, "table", -405, -42, 150)) {
     for (const [cx, cy, rot] of [
       [-368, -4, 0.1],
       [-292, -4, -0.1],
@@ -427,25 +504,27 @@ function infirmary(ctx: Ctx, t: number, v?: View) {
       [70, "#c9a24a"],
     ];
     cots.forEach(([cx, blanket], i) => {
-      box(ctx, cx, -606, 78, 38, 10, "#e8ecee", "#aeb6ba");
-      ctx.fillStyle = "#f6f7f2";
-      ctx.beginPath();
-      ctx.roundRect(cx + 4, -602, 20, 28, 6);
-      ctx.fill();
-      ctx.fillStyle = blanket;
-      ctx.beginPath();
-      ctx.roundRect(cx + 28, -602, 46, 30, 3);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
-      ctx.fillRect(cx + 30, -600, 42, 3);
-      ctx.strokeStyle = "rgba(0,0,0,0.22)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx + 44, -602);
-      ctx.lineTo(cx + 44, -572);
-      ctx.moveTo(cx + 58, -602);
-      ctx.lineTo(cx + 58, -572);
-      ctx.stroke();
+      if (!furn(ctx, "medbed", cx + 17, -614, 44)) {
+        box(ctx, cx, -606, 78, 38, 10, "#e8ecee", "#aeb6ba");
+        ctx.fillStyle = "#f6f7f2";
+        ctx.beginPath();
+        ctx.roundRect(cx + 4, -602, 20, 28, 6);
+        ctx.fill();
+        ctx.fillStyle = blanket;
+        ctx.beginPath();
+        ctx.roundRect(cx + 28, -602, 46, 30, 3);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(cx + 30, -600, 42, 3);
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + 44, -602);
+        ctx.lineTo(cx + 44, -572);
+        ctx.moveTo(cx + 58, -602);
+        ctx.lineTo(cx + 58, -572);
+        ctx.stroke();
+      }
       // Капельница рядом.
       const ix = cx + 88;
       ctx.strokeStyle = "#aab4ba";
@@ -534,72 +613,76 @@ function command(ctx: Ctx, t: number, v?: View) {
   stain(ctx, 420, -300, 22, 9, 0.3);
   stain(ctx, 300, -360, 14, 6, -0.4);
   if (vis(v, 226, -610, 260, 360)) {
-    // Радио- и серверные стойки у северной стены с мигающими огоньками.
-    for (const [rx, tone] of [
-      [236, "#3d4a56"],
-      [300, "#3a4652"],
-      [364, "#44505c"],
-    ] as const) {
-      box(ctx, rx, -596, 54, 36, 22, tone, "#262f38");
-      ctx.fillStyle = "#0b1410";
-      ctx.fillRect(rx + 5, -590, 22, 12);
-      ctx.strokeStyle = "#58e07a";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let i = 0; i <= 22; i++) {
-        const yy = Math.sin(i * 0.9 + t * 4 + rx) * 3;
-        if (i === 0) ctx.moveTo(rx + 5, -584 + yy);
-        else ctx.lineTo(rx + 5 + i, -584 + yy);
-      }
-      ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const on = Math.sin(t * (3 + i) + rx * 0.3 + i) > 0;
-        ctx.fillStyle = on ? ["#58e07a", "#ffb84a", "#4aa0ff", "#ff5a4a"][i]! : "#2a3138";
+    if (!furn(ctx, "comms", 248, -606, 152)) {
+      // Радио- и серверные стойки у северной стены с мигающими огоньками.
+      for (const [rx, tone] of [
+        [236, "#3d4a56"],
+        [300, "#3a4652"],
+        [364, "#44505c"],
+      ] as const) {
+        box(ctx, rx, -596, 54, 36, 22, tone, "#262f38");
+        ctx.fillStyle = "#0b1410";
+        ctx.fillRect(rx + 5, -590, 22, 12);
+        ctx.strokeStyle = "#58e07a";
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(rx + 34 + (i % 2) * 8, -588 + Math.floor(i / 2) * 7, 2.2, 0, Math.PI * 2);
+        for (let i = 0; i <= 22; i++) {
+          const yy = Math.sin(i * 0.9 + t * 4 + rx) * 3;
+          if (i === 0) ctx.moveTo(rx + 5, -584 + yy);
+          else ctx.lineTo(rx + 5 + i, -584 + yy);
+        }
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const on = Math.sin(t * (3 + i) + rx * 0.3 + i) > 0;
+          ctx.fillStyle = on ? ["#58e07a", "#ffb84a", "#4aa0ff", "#ff5a4a"][i]! : "#2a3138";
+          ctx.beginPath();
+          ctx.arc(rx + 34 + (i % 2) * 8, -588 + Math.floor(i / 2) * 7, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#c4ccd2";
+        ctx.beginPath();
+        ctx.arc(rx + 12, -566, 3.4, 0, Math.PI * 2);
+        ctx.arc(rx + 26, -566, 3.4, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = "#c4ccd2";
+      // Провода по полу.
+      ctx.strokeStyle = "#1a1f24";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(rx + 12, -566, 3.4, 0, Math.PI * 2);
-      ctx.arc(rx + 26, -566, 3.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(262, -562);
+      ctx.quadraticCurveTo(250, -520, 290, -500);
+      ctx.moveTo(326, -562);
+      ctx.quadraticCurveTo(340, -520, 310, -500);
+      ctx.stroke();
     }
-    // Провода по полу.
-    ctx.strokeStyle = "#1a1f24";
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(262, -562);
-    ctx.quadraticCurveTo(250, -520, 290, -500);
-    ctx.moveTo(326, -562);
-    ctx.quadraticCurveTo(340, -520, 310, -500);
-    ctx.stroke();
     // Стол с картой, булавками и лампой.
-    box(ctx, 258, -498, 120, 70, 12, "#8a6a40", "#654c2c");
-    ctx.fillStyle = "#e6dcb8";
-    ctx.beginPath();
-    ctx.roundRect(268, -490, 100, 52, 3);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(60,90,120,0.6)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(268, -468);
-    ctx.bezierCurveTo(290, -480, 310, -450, 340, -462);
-    ctx.lineTo(368, -452);
-    ctx.moveTo(300, -490);
-    ctx.lineTo(312, -438);
-    ctx.stroke();
-    for (const [px, py, col] of [
-      [290, -472, "#c4483c"],
-      [326, -458, "#c4483c"],
-      [348, -478, "#4a7ab0"],
-      [310, -448, "#e2b84a"],
-    ] as const) {
-      ctx.fillStyle = col;
+    if (!furn(ctx, "maptable", 254, -500, 128)) {
+      box(ctx, 258, -498, 120, 70, 12, "#8a6a40", "#654c2c");
+      ctx.fillStyle = "#e6dcb8";
       ctx.beginPath();
-      ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+      ctx.roundRect(268, -490, 100, 52, 3);
       ctx.fill();
+      ctx.strokeStyle = "rgba(60,90,120,0.6)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(268, -468);
+      ctx.bezierCurveTo(290, -480, 310, -450, 340, -462);
+      ctx.lineTo(368, -452);
+      ctx.moveTo(300, -490);
+      ctx.lineTo(312, -438);
+      ctx.stroke();
+      for (const [px, py, col] of [
+        [290, -472, "#c4483c"],
+        [326, -458, "#c4483c"],
+        [348, -478, "#4a7ab0"],
+        [310, -448, "#e2b84a"],
+      ] as const) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     // Стулья.
     for (const [cx, cy] of [
@@ -678,13 +761,22 @@ function hall(ctx: Ctx, t: number, v?: View) {
     for (let i = 0; i < 9; i++) {
       ctx.fillStyle = cans[i % 4]!;
       ctx.beginPath();
-      ctx.ellipse(60 + hash(i) * 110, 420 + hash(i + 5) * 40, 4.6, 3.2, hash(i + 9) * 3, 0, Math.PI * 2);
+      ctx.ellipse(
+        60 + hash(i) * 110,
+        420 + hash(i + 5) * 40,
+        4.6,
+        3.2,
+        hash(i + 9) * 3,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
   }
   // Гильзы.
   ctx.fillStyle = "#d9b44a";
-  for (let i = 0; i < 14; i++) ctx.fillRect(-60 + hash(i + 40) * 120, 420 + hash(i + 50) * 120, 3, 1.6);
+  for (let i = 0; i < 14; i++)
+    ctx.fillRect(-60 + hash(i + 40) * 120, 420 + hash(i + 50) * 120, 3, 1.6);
   // Пороги в проёмах: металлические пластины.
   for (const [px, py, pw, ph] of [
     [-216, -20, 52, 96],
@@ -728,7 +820,8 @@ function storage(ctx: Ctx, t: number, v?: View) {
       ctx.fillStyle = "rgba(255,255,255,0.3)";
       ctx.fillRect(468, by + 2, 10, 2);
     }
-  }  ctx.restore();
+  }
+  ctx.restore();
   // Ящики и штабель у входа.
   if (vis(v, 232, -226, 130, 110)) {
     box(ctx, 238, -222, 56, 44, 18, "#a47a44", "#7a5a30");
@@ -776,7 +869,7 @@ function storage(ctx: Ctx, t: number, v?: View) {
     }
   }
   // Поддон с мешками.
-  if (vis(v, 240, 270, 120, 80)) {
+  if (vis(v, 240, 270, 120, 80) && !furn(ctx, "pallet", 238, 262, 104)) {
     box(ctx, 244, 280, 92, 54, 8, "#8a6a40", "#654c2c");
     for (let i = 0; i < 6; i++) {
       ctx.fillStyle = i % 2 ? "#d9cfa8" : "#cdc29a";
@@ -859,35 +952,38 @@ function dorm(ctx: Ctx, t: number, v?: View) {
   for (let i = 0; i < 3; i++) {
     const by = 242 + i * 112;
     if (!vis(v, -494, by, 110, 100)) continue;
-    box(ctx, -490, by, 64, 96, 16, "#6d7a86", "#4a5560");
-    const blankets = ["#a8484a", "#4a7ab0", "#5a8a6a"];
-    ctx.fillStyle = blankets[i]!;
-    ctx.beginPath();
-    ctx.roundRect(-484, by + 24, 52, 66, 4);
-    ctx.fill();
-    ctx.fillStyle = "#f2efe4";
-    ctx.beginPath();
-    ctx.roundRect(-482, by + 4, 28, 18, 5);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
-    ctx.fillRect(-482, by + 26, 48, 3);
-    // Лесенка.
-    ctx.strokeStyle = "#aab4ba";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-422, by + 20);
-    ctx.lineTo(-422, by + 82);
-    ctx.moveTo(-430, by + 20);
-    ctx.lineTo(-430, by + 82);
-    for (let k = 0; k < 4; k++) {
-      ctx.moveTo(-430, by + 28 + k * 16);
-      ctx.lineTo(-422, by + 28 + k * 16);
+    if (!furn(ctx, "bunk", -486, by - 6, 54)) {
+      box(ctx, -490, by, 64, 96, 16, "#6d7a86", "#4a5560");
+      const blankets = ["#a8484a", "#4a7ab0", "#5a8a6a"];
+      ctx.fillStyle = blankets[i]!;
+      ctx.beginPath();
+      ctx.roundRect(-484, by + 24, 52, 66, 4);
+      ctx.fill();
+      ctx.fillStyle = "#f2efe4";
+      ctx.beginPath();
+      ctx.roundRect(-482, by + 4, 28, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(-482, by + 26, 48, 3);
+      // Лесенка.
+      ctx.strokeStyle = "#aab4ba";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-422, by + 20);
+      ctx.lineTo(-422, by + 82);
+      ctx.moveTo(-430, by + 20);
+      ctx.lineTo(-430, by + 82);
+      for (let k = 0; k < 4; k++) {
+        ctx.moveTo(-430, by + 28 + k * 16);
+        ctx.lineTo(-422, by + 28 + k * 16);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
     scratches(ctx, -484, by + 100, i * 3);
-  }  ctx.restore();
+  }
+  ctx.restore();
   // Шкаф и сундук.
-  if (vis(v, -330, 230, 130, 60)) {
+  if (vis(v, -330, 230, 130, 60) && !furn(ctx, "lockers", -336, 222, 126)) {
     box(ctx, -330, 238, 64, 40, 20, "#7d5a34", "#58401f");
     ctx.fillStyle = "#c9a24a";
     ctx.fillRect(-300, 246, 3, 22);
@@ -946,7 +1042,15 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
     ctx.fillStyle = "#6d757d";
     for (let i = 0; i < 6; i++) {
       ctx.beginPath();
-      ctx.ellipse(-50 + i * 20 + hash(i) * 8, y + 36 + hash(i + 4) * 14, 5 + hash(i + 8) * 4, 3 + hash(i + 2) * 3, hash(i) * 3, 0, Math.PI * 2);
+      ctx.ellipse(
+        -50 + i * 20 + hash(i) * 8,
+        y + 36 + hash(i + 4) * 14,
+        5 + hash(i + 8) * 4,
+        3 + hash(i + 2) * 3,
+        hash(i) * 3,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -955,7 +1059,10 @@ function drawDoor(ctx: Ctx, b: number, fix: number, t: number, v?: View) {
   for (const side of [-1, 1] as const) {
     ctx.save();
     ctx.translate(side * 56, y);
-    ctx.rotate(side * (0.75 * (1 - shut)) * -1 + (shut < 1 ? side * 0.06 * Math.sin(t * 7) * (fix > 0 ? 1 : 0) : 0));
+    ctx.rotate(
+      side * (0.75 * (1 - shut)) * -1 +
+        (shut < 1 ? side * 0.06 * Math.sin(t * 7) * (fix > 0 ? 1 : 0) : 0),
+    );
     const x0 = side < 0 ? 0 : -52;
     ctx.fillStyle = OUT;
     ctx.beginPath();
@@ -1041,7 +1148,11 @@ function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, 
   const x = -120 + 70 * walk;
   const y = b - 130 + 56 * walk;
   if (!vis(v, x - 40, y - 60, 90, 100)) return;
-  const bob = work ? Math.sin(t * 16) * 0.8 : wait ? Math.sin(t * 2.4) * 1.1 : Math.sin(t * 1.6) * 0.6;
+  const bob = work
+    ? Math.sin(t * 16) * 0.8
+    : wait
+      ? Math.sin(t * 2.4) * 1.1
+      : Math.sin(t * 1.6) * 0.6;
   const face = work ? 1 : 0.4;
   ctx.save();
   ctx.translate(x, y);
