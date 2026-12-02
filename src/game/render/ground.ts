@@ -1,4 +1,4 @@
-import { fieldPattern } from "./fieldArt";
+import { drawFieldObj, fieldPattern } from "./fieldArt";
 import { arenaShape, Sim } from "../world";
 import { BIOME_GROUND } from "../stages";
 import { paintCinemaPicture } from "../cinema";
@@ -172,6 +172,8 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
     const s = bit.s;
     if (bit.k === 0 || bit.k === 1) {
       paintBush(ctx, bit.x + jolt * 0.4, y, s, now, { burn: bit.burn > 0, hit: bit.hit, seed: bit.x * 0.13 + bit.y * 0.07, blossom: bit.k === 1 });
+    } else if ((bit.k === 2 || bit.k === 3) && drawFieldObj(ctx, "rocks", bit.x + jolt, y + 6 * s, (bit.k === 3 ? 30 : 22) * s, 0, false, bit.x % 2 > 1)) {
+      // нарисованные камни
     } else if (bit.k === 2 || bit.k === 3) {
       shadow(ctx, x, y + 4, 12 * s, 4);
       ctx.fillStyle = "#8d8a84";
@@ -412,7 +414,9 @@ export function drawRim(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: n
     const y = Math.sin(a) * rr;
     if (!nearView(sim, x, y)) continue;
     const sz = 0.7 + hash1(i + 90) * 0.9;
-    if (kind < 0.58) {
+    if (kind < 0.58 && drawFieldObj(ctx, "rocks", x, y + 6 * sz, 30 * sz, 0, false, i % 2 === 1)) {
+      // нарисованные камни
+    } else if (kind < 0.58) {
       shadow(ctx, x, y + 5, 15 * sz, 5 * sz);
       ctx.fillStyle = i % 2 ? "#6e6860" : "#4a453e";
       ctx.beginPath();

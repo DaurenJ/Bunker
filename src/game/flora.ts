@@ -1,4 +1,4 @@
-import { fieldPattern } from "./render/fieldArt";
+import { drawFieldObj, fieldPattern } from "./render/fieldArt";
 // Растительность: деревья, кусты, трава, цветы.
 // Только рисование — никакой игровой логики. Всё считается из времени и позиции,
 // поэтому состояния хранить не нужно.
@@ -130,6 +130,17 @@ export function paintTree(
   opts: { burn?: boolean; hit?: number; seed?: number } = {},
 ) {
   const seed = opts.seed ?? x * 0.37 + y * 0.91;
+  {
+    // Нарисованное дерево (3/4): лиственное, ель или сухое; обгоревшее — сухое и тёмное.
+    const q = hash(seed + 5);
+    const kind = opts.burn ? "dead" : q < 0.5 ? "tree" : q < 0.82 ? "pine" : "dead";
+    const H = r * (kind === "pine" ? 3.6 : 3.2);
+    const jolt0 = opts.hit && opts.hit > 0 ? Math.sin(opts.hit * 80) * 0.12 : 0;
+    const lean0 = (wind(x, y, t) * 0.1 + bend(x, y - r * 0.4, r * 1.1) * 0.06 + jolt0) * H;
+    if (drawFieldObj(ctx, kind, x, y + 4, H, lean0, !!opts.burn, hash(seed + 9) < 0.5)) {
+      return { x: x + lean0 * 0.7, y: y - H * 0.7, h: H };
+    }
+  }
   const pal = opts.burn ? BURNT : TREE_PALETTES[Math.floor(hash(seed) * TREE_PALETTES.length) % TREE_PALETTES.length]!;
   const h = r * 2.55;
   const w = wind(x, y, t);
@@ -309,6 +320,12 @@ export function paintBush(
   opts: { burn?: boolean; hit?: number; seed?: number; blossom?: boolean } = {},
 ) {
   const seed = opts.seed ?? x * 0.21 + y * 0.57;
+  {
+    const H = 15 * s * (opts.blossom ? 1.9 : 2.2);
+    const jolt0 = opts.hit && opts.hit > 0 ? Math.sin(opts.hit * 60) * 0.12 : 0;
+    const lean0 = (wind(x, y, t) * 0.12 + bend(x, y - 6 * s, 17 * s) * 0.08 + jolt0) * H;
+    if (drawFieldObj(ctx, opts.blossom ? "bush-small" : "bush", x, y + 5 * s, H, lean0, !!opts.burn, hash(seed + 3) < 0.5)) return;
+  }
   const pal = opts.burn ? BUSH_BURNT : BUSH_PALETTES[Math.floor(hash(seed) * BUSH_PALETTES.length) % BUSH_PALETTES.length]!;
   const u = 15 * s;
   const w = wind(x, y, t);

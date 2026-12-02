@@ -4,6 +4,14 @@ import { asset } from "../asset";
 const NAMES = ["field", "meadow", "desert", "mud"] as const;
 export type FieldTex = (typeof NAMES)[number];
 const imgs: Partial<Record<FieldTex, HTMLImageElement>> = {};
+// Объекты поля в 3/4: бункер, деревья, кусты, камни.
+const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks"] as const;
+export type FieldObj = (typeof OBJS)[number];
+const objs: Partial<Record<FieldObj, HTMLImageElement>> = {};
+
+export function fieldObj(n: FieldObj): HTMLImageElement | null {
+  return objs[n] ?? null;
+}
 let started = false;
 
 export function loadFieldArt(): void {
@@ -16,6 +24,35 @@ export function loadFieldArt(): void {
     };
     im.src = asset(`sprites/field/${n}.webp`);
   }
+  for (const n of OBJS) {
+    const im = new Image();
+    im.onload = () => {
+      objs[n] = im;
+    };
+    im.src = asset(`sprites/field/${n}.webp`);
+  }
+}
+
+/**
+ * Рисует объект основанием в (x, y), высотой h. lean — наклон верхушки (ветер), burn — обгорел.
+ * false — картинка не готова.
+ */
+export function drawFieldObj(ctx: CanvasRenderingContext2D, n: FieldObj, x: number, y: number, h: number, lean = 0, burn = false, flip = false): boolean {
+  const im = objs[n];
+  if (!im) return false;
+  const w = (im.width / im.height) * h;
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 10, 8, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(x + 3, y + 2, w * 0.36, w * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(x, y);
+  // Наклон: низ стоит, верх качается.
+  ctx.transform(flip ? -1 : 1, 0, -lean / h, 1, 0, 0);
+  if (burn) ctx.filter = "brightness(0.42) sepia(0.5)";
+  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.restore();
+  return true;
 }
 
 const cache = new Map<string, CanvasPattern>();

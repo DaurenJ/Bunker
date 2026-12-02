@@ -3,6 +3,8 @@
 // стальная дверь, вентиляция, мачта, мешки с песком. Он стоит всегда, даже без турели.
 
 import { cot } from "./bunkerInterior";
+import { fieldObj } from "./render/fieldArt";
+import { BUNKER_MOUNT_Y } from "./sim/shared";
 
 export { drawBunkerInside } from "./bunkerInterior";
 
@@ -306,9 +308,9 @@ function bunkerStatic(ctx: Ctx, x: number, y: number) {
 }
 
 /** Живая часть: шахта и створки, пар, огонёк мачты, лампы табло, кольцо отстройки, госпиталь. */
-function bunkerDynamic(ctx: Ctx, x: number, y: number, t: number, st: BunkerState) {
+function bunkerDynamic(ctx: Ctx, x: number, y: number, t: number, st: BunkerState, art?: { lampY: number; doorY: number }) {
   const mx = x;
-  const my = y - 6;
+  const my = art ? y + BUNKER_MOUNT_Y : y - 6;
   // Шахта: темнота, внутри ступени вниз.
   const open = st.alive || st.build < 1 ? Math.max(st.rise, st.build < 1 ? 0.35 : 0) : 0;
   const shaftRx = 22 * (0.55 + 0.45 * open);
@@ -361,8 +363,8 @@ function bunkerDynamic(ctx: Ctx, x: number, y: number, t: number, st: BunkerStat
     ctx.fill();
   }
 
-  const ax = x - 56;
-  const ay = y - 22;
+  const ax = art ? x : x - 56;
+  const ay = art ? art.lampY + 41 : y - 22;
   const blink = Math.sin(t * 3.2) > 0.2;
   ctx.fillStyle = blink ? "#ff4a3a" : "#6a2a24";
   ctx.beginPath();
@@ -390,10 +392,18 @@ function bunkerDynamic(ctx: Ctx, x: number, y: number, t: number, st: BunkerStat
 
   // Снаружи у двери лечат своих: две койки с ранеными.
   if (st.tending) {
-    cot(ctx, x - 32, y + 56, t, false);
-    cot(ctx, x + 32, y + 60, t, true);
+    // У нарисованного бункера фасад ниже — койки ставим перед ним.
+    const cy = art ? y + 98 : y + 56;
+    cot(ctx, x - 32, cy, t, false);
+    cot(ctx, x + 32, cy + 4, t, true);
   }
-  if (st.leaving) {
+  if (st.leaving && art) {
+    // Круглый люк открыт: тёмный проём.
+    ctx.fillStyle = "#0b0e12";
+    ctx.beginPath();
+    ctx.ellipse(x + 2, art.doorY, 22, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (st.leaving) {
     const dx = x - 48;
     const dy = y + 12;
     ctx.fillStyle = "#12161a";
@@ -441,7 +451,25 @@ function getStatic(): HTMLCanvasElement | null {
 }
 
 /** Бункер снаружи: рисуется в слое земли, под героями и врагами. */
+// Нарисованный бункер: ширина в мире и доли картинки (площадка турели, лампа, дверь).
+const ART_W = 190;
+const PAD_FY = 0.24;
+const LAMP_FY = 0.444;
+const DOOR_FY = 0.695;
+
 export function paintBunker(ctx: Ctx, x: number, y: number, t: number, st: BunkerState) {
+  const im = fieldObj("bunker");
+  if (im) {
+    const h = (im.height / im.width) * ART_W;
+    const top = y + BUNKER_MOUNT_Y - PAD_FY * h;
+    ctx.fillStyle = "rgba(10, 10, 8, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(x + 6, top + h * 0.86, ART_W * 0.48, h * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(im, x - ART_W * 0.495, top, ART_W, h);
+    bunkerDynamic(ctx, x, y, t, st, { lampY: top + LAMP_FY * h, doorY: top + DOOR_FY * h });
+    return;
+  }
   const layer = getStatic();
   if (layer) {
     ctx.drawImage(layer, x - CACHE_L, y - CACHE_T, CACHE_W, CACHE_H);

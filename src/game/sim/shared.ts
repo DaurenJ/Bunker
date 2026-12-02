@@ -320,7 +320,8 @@ export const KIND: Record<
 /** Бункер в центре арены: площадка, на которую ставится турель (люк чуть выше центра). */
 export const BUNKER_X = 0;
 export const BUNKER_Y = 0;
-export const BUNKER_MOUNT_Y = -6;
+/** Площадка турели на крыше нарисованного бункера (вид 3/4). */
+export const BUNKER_MOUNT_Y = -64;
 /** Через сколько секунд бункер отстроит разрушенную турель. */
 export const TURRET_REBUILD = 16;
 
