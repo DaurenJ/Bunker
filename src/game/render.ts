@@ -10,6 +10,7 @@ import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
 import { drawCovers } from "./render/props";
+import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawPlayer } from "./render/hero";
 import { drawTele, drawScorches, drawFlame, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters } from "./render/effects";
 
@@ -62,6 +63,11 @@ export function renderWorld(
   drawTele(ctx, sim);
   drawOrbit(ctx, sim, t, 0);
   drawPlayer(ctx, sim, t);
+  if (sim.indoors && !sim.street && !sim.tunnel) {
+    const bodies = [{ x: sim.player.x, y: sim.player.y }];
+    for (const e of sim.enemies) if (e.alive) bodies.push({ x: e.x, y: e.y });
+    drawBunkerWallsFront(ctx, bodies);
+  }
   if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor);
   drawFlame(ctx, sim);
   drawScorches(ctx, sim);

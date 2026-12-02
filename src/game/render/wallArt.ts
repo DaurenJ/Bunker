@@ -2,14 +2,14 @@
 import { asset } from "../asset";
 import { BUNKER_WALL_LINES, WALL_R, WALL_STEP } from "../sim/shared";
 
-type WallImg = "h" | "v" | "pillar";
+type WallImg = "h" | "v" | "pillar" | "h3" | "v3" | "vend3";
 const imgs: Partial<Record<WallImg, HTMLImageElement>> = {};
 let started = false;
 
 export function loadWallArt(): void {
   if (started || typeof Image === "undefined") return;
   started = true;
-  for (const n of ["h", "v", "pillar"] as const) {
+  for (const n of ["h", "v", "pillar", "h3", "v3", "vend3"] as const) {
     const im = new Image();
     im.onload = () => {
       imgs[n] = im;
@@ -21,7 +21,7 @@ export function loadWallArt(): void {
 /** Толщина нарисованной стены в игровых единицах. */
 const T = WALL_R * 2 + 4;
 
-type Run = { x0: number; y0: number; x1: number; y1: number };
+type Run = { x0: number; y0: number; x1: number; y1: number; gapBefore: boolean };
 
 // Куски стен без проёмов — так же, как их раскладывает wallLine.
 let runs: Run[] | null = null;
@@ -39,6 +39,7 @@ function wallRuns(): Run[] {
         y0: y0 + ((y1 - y0) * start) / n,
         x1: x0 + ((x1 - x0) * last) / n,
         y1: y0 + ((y1 - y0) * last) / n,
+        gapBefore: start > 0,
       });
       start = -1;
     };
@@ -68,8 +69,100 @@ function pattern(ctx: CanvasRenderingContext2D, im: HTMLImageElement): CanvasPat
   return p;
 }
 
+/** Глубина верха стены и высота её передней стороны (вид 3/4). */
+const T3 = 34;
+const F3 = Math.round((T3 * 104) / 81);
+
+/**
+ * Стены в 3/4: стена растёт вверх от пола. У горизонтальных видна передняя сторона и верх над ней,
+ * у вертикальных — только верх (поднят на высоту стены) и торец там, где стена обрывается.
+ */
+function drawWalls34(ctx: CanvasRenderingContext2D): boolean {
+  const h = imgs.h3;
+  const v = imgs.v3;
+  const end = imgs.vend3;
+  if (!h || !v || !end) return false;
+  const ph = pattern(ctx, h);
+  const pv = pattern(ctx, v);
+  if (!ph || !pv) return false;
+  const half = WALL_R;
+  const all = wallRuns();
+  const isH = (r: Run) => Math.abs(r.y1 - r.y0) <= Math.abs(r.x1 - r.x0);
+  ctx.save();
+  // Сначала вертикальные: их нижние концы закроют горизонтальные стены.
+  for (const r of all) {
+    if (isH(r)) continue;
+    const ya = Math.min(r.y0, r.y1);
+    const yb = Math.max(r.y0, r.y1);
+    // Верх после прохода не поднимаем — иначе проход «закроется».
+    const top = r.gapBefore ? ya - half : ya - half - F3;
+    const bottom = yb + half - F3;
+    const sc = T3 / v.width;
+    pv.setTransform(new DOMMatrix([sc, 0, 0, sc, r.x0 - T3 / 2, top]));
+    ctx.fillStyle = pv;
+    ctx.fillRect(r.x0 - T3 / 2, top, T3, bottom - top);
+    ctx.drawImage(end, r.x0 - T3 / 2, bottom, T3, F3);
+    ctx.strokeStyle = "#1d2228";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x0 - T3 / 2, top, T3, bottom + F3 - top);
+  }
+  const hs = all.filter(isH).sort((a, b) => a.y0 - b.y0);
+  for (const r of hs) {
+    const xa = Math.min(r.x0, r.x1) - half;
+    const xb = Math.max(r.x0, r.x1) + half;
+    const base = r.y0 + half;
+    const top = base - F3 - T3;
+    const sc = (T3 + F3) / h.height;
+    ph.setTransform(new DOMMatrix([sc, 0, 0, sc, xa, top]));
+    ctx.fillStyle = ph;
+    ctx.fillRect(xa, top, xb - xa, T3 + F3);
+    ctx.strokeStyle = "#1d2228";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(xa, top, xb - xa, T3 + F3);
+  }
+  ctx.restore();
+  return true;
+}
+
+/**
+ * Второй проход после героя и зомби: горизонтальные стены закрывают тех, кто стоит за ними (севернее),
+ * но не тех, кто стоит перед стеной — их прямоугольники вырезаются из клипа.
+ */
+export function drawBunkerWallsFront(ctx: CanvasRenderingContext2D, bodies: { x: number; y: number }[]): void {
+  const h = imgs.h3;
+  if (!h || !imgs.v3 || !imgs.vend3) return;
+  const ph = pattern(ctx, h);
+  if (!ph) return;
+  const half = WALL_R;
+  const sc = (T3 + F3) / h.height;
+  for (const r of wallRuns()) {
+    if (Math.abs(r.y1 - r.y0) > Math.abs(r.x1 - r.x0)) continue;
+    const xa = Math.min(r.x0, r.x1) - half;
+    const xb = Math.max(r.x0, r.x1) + half;
+    const base = r.y0 + half;
+    const top = base - F3 - T3;
+    // Есть ли кто-то за стеной, кого она должна закрыть.
+    if (!bodies.some((b) => b.y < base && b.y > top - 10 && b.x > xa - 40 && b.x < xb + 40)) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(xa, top, xb - xa, T3 + F3);
+    for (const b of bodies) {
+      if (b.y >= base && b.y - 90 < base && b.x > xa - 40 && b.x < xb + 40) ctx.rect(b.x - 40, b.y - 90, 80, 96);
+    }
+    ctx.clip("evenodd");
+    ph.setTransform(new DOMMatrix([sc, 0, 0, sc, xa, top]));
+    ctx.fillStyle = ph;
+    ctx.fillRect(xa, top, xb - xa, T3 + F3);
+    ctx.strokeStyle = "#1d2228";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(xa, top, xb - xa, T3 + F3);
+    ctx.restore();
+  }
+}
+
 /** Рисует все стены бункера. false — картинки ещё не загрузились (тогда рисуются старые блоки). */
 export function drawBunkerWalls(ctx: CanvasRenderingContext2D): boolean {
+  if (drawWalls34(ctx)) return true;
   const h = imgs.h;
   const v = imgs.v;
   const pil = imgs.pillar;
