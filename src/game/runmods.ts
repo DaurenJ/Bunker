@@ -89,7 +89,6 @@ export type KitId = "mg" | "nova" | "well" | "orbit" | "bazooka" | "lance";
 export const KITS: { id: KitId; need: string }[] = [
   { id: "nova", need: "kill100" },
   { id: "mg", need: "boss" },
-  { id: "orbit", need: "stage4" },
   { id: "well", need: "stage7" },
   { id: "lance", need: "kill1000" },
   { id: "bazooka", need: "clear" },

@@ -364,7 +364,6 @@ export function clipSize(id: "mg" | "gl", level: number) {
 export function unlocksFromRun(time: number, _kills: number): WeaponId[] {
   const u: WeaponId[] = [];
   if (time >= 50) u.push("mg");
-  if (time >= 90) u.push("orbit");
   if (time >= 120) u.push("arc");
   if (time >= 150) u.push("bazooka");
   if (time >= 180) u.push("nova");

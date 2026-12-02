@@ -1,4 +1,4 @@
-import { clampDisk, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
+import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Оружие героя: стрельба, штыки, турели
@@ -98,7 +98,10 @@ export const weaponsMethods = {
 
 
   stabBayonets(this: Sim, events: SimEvent[]): void {
-    if (this.orbit.count <= 0) return;
+    if (this.orbit.count <= 0) {
+      this.stabKnife(events);
+      return;
+    }
     const p = this.player;
     for (const e of this.enemies) {
       if (!e.alive || e.prize || e.atk === 6) continue;
@@ -117,6 +120,26 @@ export const weaponsMethods = {
         e.burn = Math.max(e.burn, 1.4 + flame.level * 0.35);
         this.dropScorch(e.x, e.y, 12);
       }
+    }
+  },
+
+
+  /** Нож в руках: зомби вплотную — короткий удар с отбросом. Всегда есть, не прокачивается. */
+  stabKnife(this: Sim, events: SimEvent[]): void {
+    const p = this.player;
+    if (p.dying || p.dodgeT > 0) return;
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize || e.atk === 6 || e.hide >= 2 || e.poke > 0) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > e.r + PLAYER_R + 12) continue;
+      e.kx += (dx / d) * 60;
+      e.ky += (dy / d) * 60;
+      e.poke = 0.55;
+      this.hurtEnemy(e, 10 * p.damageMul, e.x, e.y, events, false);
+      this.heroDo("melee", 0.32);
+      return;
     }
   },
 

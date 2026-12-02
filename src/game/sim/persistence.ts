@@ -146,7 +146,9 @@ export const persistenceMethods = {
     delete this.passives.multi;
     delete this.passives.thorns;
     this.player.thorns = 0;
-    this.orbit = { ...data.orbit };
+    // Штыков в игре больше нет: из старых сохранений убираем.
+    this.orbit = { ...data.orbit, count: 0, dmg: 0, level: 0 };
+    this.weapons = this.weapons.filter((w) => w.id !== "orbit");
     this.bayonetAng = [];
     this.bayonetReach = this.orbit.radius;
     this.stageN = Math.min(STAGE_COUNT, Math.max(1, data.stageN));

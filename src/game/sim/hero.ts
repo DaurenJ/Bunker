@@ -101,7 +101,7 @@ export const heroMethods = {
     this.skillLeft[slot] = 0;
     if (slot <= 0) {
       arm();
-      if (this.kit && !this.attract) this.addWeapon(this.kit);
+      if (this.kit && this.kit !== "orbit" && !this.attract) this.addWeapon(this.kit);
       return;
     }
     this.ensureAlly(slot);

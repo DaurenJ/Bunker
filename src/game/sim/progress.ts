@@ -283,7 +283,8 @@ export const progressMethods = {
 
   draft(this: Sim): DraftCard[] {
     const bag: DraftCard[] = [];
-    const arms: WeaponId[] = ["mg", "bazooka", "orbit", "nova", "lance", "well"];
+    // Штыков вокруг героя больше нет: вместо них у героя всегда нож в руках.
+    const arms: WeaponId[] = ["mg", "bazooka", "nova", "lance", "well"];
     if (!this.street && !this.tunnel && !this.indoors) arms.push("turret");
     for (const id of arms) {
       const owned = this.weapons.find((w) => w.id === id);
