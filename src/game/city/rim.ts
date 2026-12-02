@@ -1,6 +1,6 @@
 import { type Ctx, type P, type City, mulberry, hash } from "./model";
 import { OUT } from "./paint";
-import { drawFacade } from "./facadeArt";
+import { drawFacade, drawRoof } from "./facadeArt";
 
 // Дома по краю и заборы
 // ───────── Рисование: здания по краю арены ─────────
@@ -14,13 +14,22 @@ const WALLS = [
   ["#c4a89a", "#9c8274"],
 ];
 
-
 const ROOFS = ["#4a4e54", "#5a4a42", "#3e4a46", "#58585c", "#4e463e"];
 
-
 /** Здания: крыша, видимая южная стена с окнами, у каждого своя высота, цвет и повреждения. */
-export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: number, y1: number, light: number, t: number) {
-  const list = city.blocks.filter((b) => b.x > x0 - 400 && b.x < x1 + 400 && b.y > y0 - 500 && b.y < y1 + 400);
+export function paintCityRim(
+  ctx: Ctx,
+  city: City,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  light: number,
+  t: number,
+) {
+  const list = city.blocks.filter(
+    (b) => b.x > x0 - 400 && b.x < x1 + 400 && b.y > y0 - 500 && b.y < y1 + 400,
+  );
   list.sort((a, b) => a.y - b.y);
   for (const b of list) {
     const rnd = mulberry(b.seed);
@@ -39,7 +48,9 @@ export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: n
     // Тень на земле от здания вправо-вниз.
     ctx.fillStyle = "rgba(8,8,6,0.3)";
     ctx.beginPath();
-    corners.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px + 20, py + 14) : ctx.lineTo(px + 20, py + 14)));
+    corners.forEach(([px, py], i) =>
+      i === 0 ? ctx.moveTo(px + 20, py + 14) : ctx.lineTo(px + 20, py + 14),
+    );
     ctx.closePath();
     ctx.fill();
     // Стены: те, что смотрят на нас (южные), рисуем с окнами.
@@ -57,7 +68,11 @@ export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: n
       if (nyn * out <= 0) continue;
       const sh = Math.abs(nxn) / (Math.hypot(nxn, nyn) || 1);
       // Нарисованный фасад: этажи из картинок (дома не повёрнуты, стена ровная).
-      if (Math.abs(ey) < 0.5 && drawFacade(ctx, b.tone, b.seed, Math.min(a[0], c[0]), a[1], Math.abs(ex), b.h)) continue;
+      if (
+        Math.abs(ey) < 0.5 &&
+        drawFacade(ctx, b.tone, b.seed, Math.min(a[0], c[0]), a[1], Math.abs(ex), b.h)
+      )
+        continue;
       ctx.fillStyle = OUT;
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
@@ -124,55 +139,70 @@ export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: n
       }
     }
     // Крыша с парапетом, кондиционерами, баками и антеннами.
-    ctx.fillStyle = OUT;
-    ctx.beginPath();
-    roofC.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = ROOFS[b.roof % ROOFS.length]!;
-    ctx.beginPath();
-    roofC.forEach(([px, py], i) => {
-      const cxr = b.x;
-      const cyr = b.y - b.h;
-      const k = 0.94;
-      const qx = cxr + (px - cxr) * k;
-      const qy = cyr + (py - cyr) * k;
-      if (i === 0) ctx.moveTo(qx, qy);
-      else ctx.lineTo(qx, qy);
-    });
-    ctx.closePath();
-    ctx.fill();
-    for (let i = 0; i < 2 + Math.floor(rnd() * 4); i++) {
-      const lx = (rnd() - 0.5) * (b.w - 40);
-      const ly = (rnd() - 0.5) * (b.d - 40);
-      const rx = b.x + lx * cos - ly * sin;
-      const ry = b.y + lx * sin + ly * cos - b.h;
-      const k = rnd();
-      if (k < 0.45) {
-        ctx.fillStyle = "#7c868e";
-        ctx.fillRect(rx - 10, ry - 8, 20, 16);
-        ctx.fillStyle = "#4a5560";
-        ctx.beginPath();
-        ctx.arc(rx, ry, 5.4, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (k < 0.7) {
-        ctx.fillStyle = "#6a4a34";
-        ctx.beginPath();
-        ctx.arc(rx, ry, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#8a6446";
-        ctx.beginPath();
-        ctx.arc(rx - 2, ry - 2, 8, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.strokeStyle = "#aab4ba";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + 3, ry - 26);
-        ctx.moveTo(rx - 8, ry - 18);
-        ctx.lineTo(rx + 8, ry - 14);
-        ctx.stroke();
+    const rxs = roofC.map((q) => q[0]);
+    const rys = roofC.map((q) => q[1]);
+    const roofArt =
+      b.rot === 0 &&
+      drawRoof(
+        ctx,
+        b.roof,
+        Math.min(...rxs),
+        Math.min(...rys),
+        Math.max(...rxs) - Math.min(...rxs),
+        Math.max(...rys) - Math.min(...rys),
+        rnd,
+      );
+    if (!roofArt) {
+      ctx.fillStyle = OUT;
+      ctx.beginPath();
+      roofC.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = ROOFS[b.roof % ROOFS.length]!;
+      ctx.beginPath();
+      roofC.forEach(([px, py], i) => {
+        const cxr = b.x;
+        const cyr = b.y - b.h;
+        const k = 0.94;
+        const qx = cxr + (px - cxr) * k;
+        const qy = cyr + (py - cyr) * k;
+        if (i === 0) ctx.moveTo(qx, qy);
+        else ctx.lineTo(qx, qy);
+      });
+      ctx.closePath();
+      ctx.fill();
+      for (let i = 0; i < 2 + Math.floor(rnd() * 4); i++) {
+        const lx = (rnd() - 0.5) * (b.w - 40);
+        const ly = (rnd() - 0.5) * (b.d - 40);
+        const rx = b.x + lx * cos - ly * sin;
+        const ry = b.y + lx * sin + ly * cos - b.h;
+        const k = rnd();
+        if (k < 0.45) {
+          ctx.fillStyle = "#7c868e";
+          ctx.fillRect(rx - 10, ry - 8, 20, 16);
+          ctx.fillStyle = "#4a5560";
+          ctx.beginPath();
+          ctx.arc(rx, ry, 5.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (k < 0.7) {
+          ctx.fillStyle = "#6a4a34";
+          ctx.beginPath();
+          ctx.arc(rx, ry, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#8a6446";
+          ctx.beginPath();
+          ctx.arc(rx - 2, ry - 2, 8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = "#aab4ba";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx + 3, ry - 26);
+          ctx.moveTo(rx - 8, ry - 18);
+          ctx.lineTo(rx + 8, ry - 14);
+          ctx.stroke();
+        }
       }
     }
     // Часть зданий повреждена: обвал угла и копоть.
@@ -198,11 +228,18 @@ export function paintCityRim(ctx: Ctx, city: City, x0: number, y0: number, x1: n
   }
 }
 
-
 // ───────── Рисование: забор по границе и ворота ─────────
 
 /** Забор по краю карты: бетон, кирпич, сетка, профнастил — у каждого куска свой, где-то дыры и граффити. */
-export function paintCityWalls(ctx: Ctx, city: City, x0: number, y0: number, x1: number, y1: number, t: number) {
+export function paintCityWalls(
+  ctx: Ctx,
+  city: City,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  t: number,
+) {
   ctx.lineCap = "butt";
   for (const w of city.walls) {
     const mx = (w.x0 + w.x1) / 2;
@@ -313,7 +350,15 @@ export function paintCityWalls(ctx: Ctx, city: City, x0: number, y0: number, x1:
       for (let k = 0; k < 4; k++) {
         const s = rnd() * len;
         ctx.beginPath();
-        ctx.ellipse(w.x0 + ux * s, w.y0 + uy * s, 4 + rnd() * 8, 2 + rnd() * 3, rnd() * 3, 0, Math.PI * 2);
+        ctx.ellipse(
+          w.x0 + ux * s,
+          w.y0 + uy * s,
+          4 + rnd() * 8,
+          2 + rnd() * 3,
+          rnd() * 3,
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
       }
     }
