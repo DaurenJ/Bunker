@@ -1,7 +1,39 @@
+import { asset } from "../asset";
 import { type Ctx, type P, type Road, type City, mulberry, hash, roadAt, distToRoad } from "./model";
 
 // Земля: дороги, чанки
 const ASPHALT = "#3c3f45";
+
+// Нарисованные текстуры земли (вид строго сверху).
+const GROUND = ["grass", "asphalt", "sidewalk"] as const;
+const groundImgs: Partial<Record<(typeof GROUND)[number], HTMLImageElement>> = {};
+let groundStarted = false;
+
+export function loadGroundArt(): void {
+  if (groundStarted || typeof Image === "undefined") return;
+  groundStarted = true;
+  for (const n of GROUND) {
+    const im = new Image();
+    im.onload = () => {
+      groundImgs[n] = im;
+    };
+    im.src = asset(`sprites/city/ground/${n}.webp`);
+  }
+}
+
+function groundReady(): boolean {
+  return GROUND.every((n) => !!groundImgs[n]);
+}
+
+/** Узор текстуры в мировых координатах: size — сторона плитки в игровых единицах. */
+function groundPattern(g: Ctx, n: (typeof GROUND)[number], size: number): CanvasPattern | string {
+  const im = groundImgs[n]!;
+  const p = g.createPattern(im, "repeat");
+  if (!p) return ASPHALT;
+  const k = size / im.width;
+  p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+  return p;
+}
 
 const CURB = "#b8b4a8";
 
@@ -23,7 +55,7 @@ export function paintCityBase(g: Ctx, w: number, h: number) {
 
 const CH = 512;
 
-const chunks = new Map<string, { cv: HTMLCanvasElement; s: number }>();
+const chunks = new Map<string, { cv: HTMLCanvasElement; s: number; art: boolean }>();
 
 const chunkOrder: string[] = [];
 
@@ -32,7 +64,7 @@ const CHUNK_CAP = 16;
 let chunkGen = -1;
 
 
-function strokeRoad(g: Ctx, road: Road, width: number, color: string) {
+function strokeRoad(g: Ctx, road: Road, width: number, color: string | CanvasPattern) {
   g.strokeStyle = color;
   g.lineWidth = width;
   g.lineJoin = "round";
@@ -74,8 +106,14 @@ function paintChunk(city: City, cx: number, cy: number, s: number): HTMLCanvasEl
   const inView = (x: number, y: number, r = 0) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r;
   const rr = mulberry(city.seed * 31 + cx * 7919 + cy * 104729);
 
+  const art = groundReady();
+  // Трава картинкой; поверх неё «фактура» из кода не нужна.
+  if (art) {
+    g.fillStyle = groundPattern(g, "grass", 230);
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
   // Неповторимая «фактура» участка: у каждого куска карты свои трещины, пятна, лужи и плиты.
-  {
+  if (!art) {
     g.lineCap = "round";
     for (let i = 0; i < 16; i++) {
       let x = x0 + rr() * (x1 - x0);
@@ -159,10 +197,10 @@ function paintChunk(city: City, cx: number, cy: number, s: number): HTMLCanvasEl
 
   for (const road of city.roads) {
     // Тротуар и бордюр.
-    strokeRoad(g, road, road.w + 70, "rgba(120, 118, 108, 0.35)");
+    strokeRoad(g, road, road.w + 70, art ? groundPattern(g, "sidewalk", 150) : "rgba(120, 118, 108, 0.35)");
     strokeRoad(g, road, road.w + 14, CURB);
     strokeRoad(g, road, road.w + 6, "#6a6a64");
-    strokeRoad(g, road, road.w, ASPHALT);
+    strokeRoad(g, road, road.w, art ? groundPattern(g, "asphalt", 260) : ASPHALT);
   }
   for (const road of city.roads) {
     // Заплатки, пятна, колдобины, трещины.
@@ -367,9 +405,9 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
     for (let cx = cx0; cx <= cx1; cx++) {
       const key = `${cx},${cy}`;
       let ch = chunks.get(key);
-      if (!ch || ch.s !== s) {
+      if (!ch || ch.s !== s || ch.art !== groundReady()) {
         if (built >= (first ? 9 : budget)) continue;
-        ch = { cv: paintChunk(city, cx, cy, s), s };
+        ch = { cv: paintChunk(city, cx, cy, s), s, art: groundReady() };
         chunks.set(key, ch);
         chunkOrder.push(key);
         built++;
