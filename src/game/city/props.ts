@@ -1,4 +1,5 @@
-import { drawHeroCar, heroCarReady } from "../render/heroCar";
+import { drawHeroCar, drawWreckArt, heroCarReady, wreckArtReady } from "../render/heroCar";
+import { carArtReady, drawCarArt } from "./carArt";
 import { type Ctx, type CityProp, type City, SPEC, isVehicle } from "./model";
 import { hashSeed } from "./paint";
 import { drawVehicle } from "./vehicles";
@@ -15,8 +16,20 @@ let spriteGen = -1;
 const sprites = new Map<string, { cv: HTMLCanvasElement; w: number; h: number; k: number }>();
 
 
+/** Нарисованная картинка вместо машины из кода: целая — своя, сгоревшая — остов из туннеля. */
+function hasArt(p: CityProp, wreck: boolean): boolean {
+  if (!isVehicle(p.type)) return false;
+  const burnt = wreck || p.dmg > 0.85;
+  if (burnt) return SPEC[p.type]!.len <= 130 && wreckArtReady();
+  return carArtReady(p.type);
+}
+
+function spriteKey(p: CityProp, wreck: boolean) {
+  return `${p.id}:${wreck ? 1 : 0}:${hasArt(p, wreck) ? 1 : 0}`;
+}
+
 function spriteFor(p: CityProp, wreck: boolean) {
-  const key = `${p.id}:${wreck ? 1 : 0}`;
+  const key = spriteKey(p, wreck);
   const hit = sprites.get(key);
   if (hit) return hit;
   const isVeh = isVehicle(p.type);
@@ -29,7 +42,10 @@ function spriteFor(p: CityProp, wreck: boolean) {
   const g = cv.getContext("2d")!;
   g.scale(SK, SK);
   g.translate(w / 2, h / 2);
-  if (isVeh) drawVehicle(g, p, wreck);
+  if (isVeh && hasArt(p, wreck)) {
+    if (wreck || p.dmg > 0.85) drawWreckArt(g, p.id, 0, 0, 0, sp!.len);
+    else drawCarArt(g, p.type, sp!.len);
+  } else if (isVeh) drawVehicle(g, p, wreck);
   else drawSmall(g, p, wreck);
   const e = { cv, w, h, k: SK };
   sprites.set(key, e);
@@ -70,7 +86,7 @@ export function paintCityProps(
   list.sort((a, b) => a.y - b.y);
   for (const p of list) {
     const wreck = isVehicle(p.type) && !standing(p);
-    const key = `${p.id}:${wreck ? 1 : 0}`;
+    const key = spriteKey(p, wreck);
     if (!sprites.has(key)) {
       if (spriteBudget.n >= budget) continue;
       spriteBudget.n++;

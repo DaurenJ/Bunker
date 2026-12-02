@@ -170,6 +170,11 @@ export function loadWrecks(): void {
 const PICK = [3, 1, 0, 0, 1, 3, 1, 2, 0, 3];
 
 /** Рисует остов картинкой. ang — направление капота (0 — вправо), len — длина. false — картинка не готова. */
+/** Загружены ли остовы машин. */
+export function wreckArtReady(): boolean {
+  return PICK.every((i) => !!wrecks[i]);
+}
+
 export function drawWreckArt(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ang: number, len: number): boolean {
   const im = wrecks[PICK[i % PICK.length]];
   if (!im) return false;
