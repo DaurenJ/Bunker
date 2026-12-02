@@ -97,3 +97,41 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number,
   }
   return true;
 }
+
+// Разбитые машины в туннеле: пикап, внедорожник, хэтчбек с открытыми дверями, седан.
+const wrecks: (HTMLImageElement | null)[] = [null, null, null, null];
+let wrecksStarted = false;
+
+export function loadWrecks(): void {
+  if (wrecksStarted || typeof Image === "undefined") return;
+  wrecksStarted = true;
+  wrecks.forEach((_, i) => {
+    const im = new Image();
+    im.onload = () => {
+      wrecks[i] = im;
+    };
+    im.src = asset(`sprites/wrecks/w${i}.webp`);
+  });
+}
+
+/** Какая картинка у какого остова (по номеру в завале) — чтобы одинаковые не стояли рядом. */
+const PICK = [3, 1, 0, 0, 1, 3, 1, 2, 0, 3];
+
+/** Рисует остов картинкой. ang — направление капота (0 — вправо), len — длина. false — картинка не готова. */
+export function drawWreckArt(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ang: number, len: number): boolean {
+  const im = wrecks[PICK[i % PICK.length]];
+  if (!im) return false;
+  const h = len * 1.08;
+  const w = (im.width / im.height) * h;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = "rgba(8, 8, 6, 0.4)";
+  ctx.beginPath();
+  ctx.ellipse(6, 8, h * 0.5, Math.min(w, h * 0.55) * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(im, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  return true;
+}

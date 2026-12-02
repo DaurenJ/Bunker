@@ -1,4 +1,4 @@
-import { drawHeroCar } from "./heroCar";
+import { drawHeroCar, drawWreckArt } from "./heroCar";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
@@ -59,8 +59,23 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
     ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
     ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
   }
-  const order = [...TUNNEL_WRECKS].sort((a, b) => a.y - b.y);
-  for (const w of order) drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len);
+  const order = TUNNEL_WRECKS.map((w, i) => ({ ...w, i })).sort((a, b) => a.y - b.y);
+  let art = true;
+  for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { art = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
+  // доски и пыль поверх — только у машин, нарисованных кодом
+  if (!art) drawDebris(ctx);
+  if (sealing && fixT > 0) {
+    const k = Math.min(1, fixT / 1.5);
+    ctx.fillStyle = "#5c584e";
+    for (let i = 0; i < 8; i++) {
+      const y = bot - 28 - i * 10 * k;
+      ctx.fillRect(-70 + (i % 3) * 8, y, 140 - (i % 2) * 16, 12);
+    }
+  }
+}
+
+
+function drawDebris(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "#6a6458";
   for (let i = 0; i < 14; i++) {
     const x = -78 + (i % 5) * 28;
@@ -75,16 +90,7 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   ctx.beginPath();
   ctx.ellipse(-16, -120, 78, 22, -0.15, 0, Math.PI * 2);
   ctx.fill();
-  if (sealing && fixT > 0) {
-    const k = Math.min(1, fixT / 1.5);
-    ctx.fillStyle = "#5c584e";
-    for (let i = 0; i < 8; i++) {
-      const y = bot - 28 - i * 10 * k;
-      ctx.fillRect(-70 + (i % 3) * 8, y, 140 - (i % 2) * 16, 12);
-    }
-  }
 }
-
 
 export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
   ctx.fillStyle = "#1a4a62";
