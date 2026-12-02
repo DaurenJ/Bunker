@@ -24,6 +24,19 @@ export const BUNKER_L = -520;
 export const BUNKER_R = 520;
 export const BUNKER_T = -640;
 export const BUNKER_B = 620;
+/** Стены бункера: [x0, y0, x1, y1, проёмX, проёмY, ширина проёма]. По ним строятся и столкновения, и картинка. */
+export const BUNKER_WALL_LINES: readonly (readonly [number, number, number, number, number, number, number])[] = [
+  [BUNKER_L + 20, BUNKER_T + 20, BUNKER_R - 20, BUNKER_T + 20, 0, 0, 0],
+  [BUNKER_L + 20, BUNKER_B - 20, BUNKER_R - 20, BUNKER_B - 20, 0, BUNKER_B - 20, 56],
+  [BUNKER_L + 20, BUNKER_T + 20, BUNKER_L + 20, BUNKER_B - 20, 0, 0, 0],
+  [BUNKER_R - 20, BUNKER_T + 20, BUNKER_R - 20, BUNKER_B - 20, 0, 0, 0],
+  [-190, -250, -190, 220, -190, 30, 48],
+  [210, -250, 210, BUNKER_B - 20, 210, 140, 48],
+  [BUNKER_L + 20, -250, 210, -250, 0, -250, 52],
+];
+/** Шаг блоков стены и их радиус (столкновения). */
+export const WALL_STEP = 30;
+export const WALL_R = 16;
 /** Туннель между городом и бункером. Север — тьма, юг — выезд. */
 export const TUNNEL_L = -118;
 export const TUNNEL_R = 118;

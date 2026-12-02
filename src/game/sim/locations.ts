@@ -1,6 +1,6 @@
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
-import { BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
@@ -332,13 +332,13 @@ export const locationsMethods = {
 
 
   wallAt(this: Sim, x: number, y: number): void {
-    this.covers.push({ alive: true, x, y, r: 16, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true });
+    this.covers.push({ alive: true, x, y, r: WALL_R, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true });
   },
 
 
   wallLine(this: Sim, x0: number, y0: number, x1: number, y1: number, gapX = 0, gapY = 0, gap = 0): void {
     const d = Math.hypot(x1 - x0, y1 - y0);
-    const n = Math.max(1, Math.round(d / 30));
+    const n = Math.max(1, Math.round(d / WALL_STEP));
     for (let i = 0; i <= n; i++) {
       const x = x0 + ((x1 - x0) * i) / n;
       const y = y0 + ((y1 - y0) * i) / n;
@@ -350,17 +350,7 @@ export const locationsMethods = {
 
   buildBunkerWalls(this: Sim): void {
     this.covers = [];
-    const l = BUNKER_L + 20;
-    const r = BUNKER_R - 20;
-    const t = BUNKER_T + 20;
-    const b = BUNKER_B - 20;
-    this.wallLine(l, t, r, t);
-    this.wallLine(l, b, r, b, 0, b, 56);
-    this.wallLine(l, t, l, b);
-    this.wallLine(r, t, r, b);
-    this.wallLine(-190, -250, -190, 220, -190, 30, 48);
-    this.wallLine(210, -250, 210, b, 210, 140, 48);
-    this.wallLine(l, -250, 210, -250, 0, -250, 52);
+    for (const [x0, y0, x1, y1, gx, gy, gap] of BUNKER_WALL_LINES) this.wallLine(x0, y0, x1, y1, gx, gy, gap);
   },
 
 

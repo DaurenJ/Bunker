@@ -3,10 +3,13 @@ import { paintTree } from "../flora";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { coverKind, drawItem } from "./itemArt";
+import { drawBunkerWalls } from "./wallArt";
 
 // Укрытия и деревья
 export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
   const now = performance.now() / 1000;
+  // В бункере стены рисуются картинкой целиком, блоки-столкновения не видны.
+  const artWalls = sim.indoors && !sim.street && !sim.tunnel && drawBunkerWalls(ctx);
   for (const c of sim.covers) {
     if (!c.alive || c.prop !== undefined) continue;
     if (c.tree) {
@@ -14,6 +17,7 @@ export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
       continue;
     }
     if (c.wall) {
+      if (artWalls) continue;
       ctx.fillStyle = "#4e555c";
       ctx.beginPath();
       ctx.roundRect(c.x - c.r, c.y - c.r * 0.72, c.r * 2, c.r * 1.44, 3);
