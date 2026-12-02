@@ -34,6 +34,15 @@ export const BUNKER_WALL_LINES: readonly (readonly [number, number, number, numb
   [210, -250, 210, BUNKER_B - 20, 210, 140, 48],
   [BUNKER_L + 20, -250, 210, -250, 0, -250, 52],
 ];
+/** Палуба корабля (финал): половина глубины и ограждение [x0, y0, x1, y1] под нарисованный корабль. */
+export const SHIP_HALF_Y = 176;
+export const SHIP_RAILS: readonly (readonly [number, number, number, number])[] = [
+  [-262, -176, 205, -176],
+  [205, -176, 352, 6],
+  [-262, 176, 268, 176],
+  [268, 176, 352, 28],
+  [-262, -176, -262, 176],
+];
 /** Шаг блоков стены и их радиус (столкновения). */
 export const WALL_STEP = 30;
 export const WALL_R = 16;

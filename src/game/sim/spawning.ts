@@ -313,8 +313,8 @@ export const spawningMethods = {
     if (this.indoors) return this.doorSpot();
     if (this.ship) {
       const side = this.rng() < 0.5 ? -1 : 1;
-      if (this.rng() < 0.5) return { x: (this.rng() - 0.5) * 460, y: side * 128 };
-      return { x: side * 248, y: (this.rng() - 0.5) * 220 };
+      if (this.rng() < 0.5) return { x: (this.rng() - 0.5) * 460, y: side * 166 };
+      return { x: side * 248, y: (this.rng() - 0.5) * (side < 0 ? 320 : 220) };
     }
     const p = (this.coop ? this.pickAnchor() : null) ?? this.player;
     const limit = this.arenaR() - 48;

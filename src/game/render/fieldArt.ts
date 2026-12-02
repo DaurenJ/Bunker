@@ -1,11 +1,11 @@
 // Нарисованная земля поля (вид строго сверху): трава трёх видов и грязь для проплешин.
 import { asset } from "../asset";
 
-const NAMES = ["field", "meadow", "desert", "mud"] as const;
+const NAMES = ["field", "meadow", "desert", "mud", "water"] as const;
 export type FieldTex = (typeof NAMES)[number];
 const imgs: Partial<Record<FieldTex, HTMLImageElement>> = {};
 // Объекты поля в 3/4: бункер, деревья, кусты, камни.
-const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks"] as const;
+const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks", "ship"] as const;
 export type FieldObj = (typeof OBJS)[number];
 const objs: Partial<Record<FieldObj, HTMLImageElement>> = {};
 

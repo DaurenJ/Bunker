@@ -1,3 +1,4 @@
+import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
@@ -104,6 +105,34 @@ function drawDebris(ctx: CanvasRenderingContext2D) {
 }
 
 export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
+  const ship = fieldObj("ship");
+  const water = fieldPattern(ctx, "water", 260);
+  if (ship && water) {
+    // Море медленно плывёт назад — корабль идёт вперёд.
+    ctx.save();
+    ctx.translate(-((t * 22) % 260), Math.sin(t * 0.5) * 4);
+    ctx.fillStyle = water;
+    ctx.fillRect(-1300, -1000, 2860, 2000);
+    ctx.restore();
+    // Пена у борта и кильватерный след за кормой.
+    for (let i = 0; i < 7; i++) {
+      const k = (t * 0.5 + i / 7) % 1;
+      ctx.fillStyle = `rgba(232, 244, 248, ${(0.16 * (1 - k)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(-380 - k * 260, Math.sin(i * 2.3) * 70, 40 + k * 60, 8 + k * 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(8, 20, 28, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 330, 360, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Картинка корабля: палуба вписана в арену (см. SHIP_RAILS), лёгкая качка.
+    ctx.save();
+    ctx.translate(0, Math.sin(t * 0.9) * 1.5);
+    ctx.drawImage(ship, -359.6, -245.3, 721.5, 567.8);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = "#1a4a62";
   ctx.fillRect(-900, -700, 1800, 1400);
   ctx.fillStyle = "rgba(232, 244, 248, 0.18)";

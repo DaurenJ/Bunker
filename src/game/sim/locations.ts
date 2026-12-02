@@ -1,6 +1,6 @@
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
-import { BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
@@ -10,7 +10,7 @@ export const locationsMethods = {
     if (this.ship) {
       return {
         x: Math.max(-276, Math.min(276, x)),
-        y: Math.max(-146, Math.min(146, y)),
+        y: Math.max(-SHIP_HALF_Y - 14, Math.min(SHIP_HALF_Y + 14, y)),
       };
     }
     if (this.street) {
@@ -266,13 +266,10 @@ export const locationsMethods = {
     const rail = (x: number, y: number) => {
       this.covers.push({ alive: true, x, y, r: 14, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -3 });
     };
-    for (let x = -250; x <= 250; x += 50) {
-      rail(x, -132);
-      rail(x, 132);
-    }
-    for (let y = -100; y <= 100; y += 50) {
-      rail(-262, y);
-      rail(262, y);
+    // Ограждение по краю нарисованной палубы: прямые борта и скошенный нос справа.
+    for (const [x0, y0, x1, y1] of SHIP_RAILS) {
+      const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 40));
+      for (let i = 0; i <= n; i++) rail(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n);
     }
     for (const e of this.enemies) e.alive = false;
     if (!placed) {
