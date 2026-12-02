@@ -91,6 +91,8 @@ type Frame = readonly number[];
 
 // Сторона, в которую упал герой, — запоминаем на время смерти.
 const deadSide = new WeakMap<object, number>();
+// Направление, в котором герой упал (для 8 направлений).
+const deadAng = new WeakMap<object, number>();
 
 const pickAt = (list: readonly Frame[], k: number) => list[Math.max(0, Math.min(list.length - 1, Math.floor(k * list.length)))]!;
 
@@ -120,10 +122,11 @@ export function drawHeroSprite(
   const speed = Math.hypot(p.vx, p.vy);
 
   // Бег, шаг, стойка и прицел — в 8 направлениях; особые действия — в кадрах «вбок».
-  const special = dead || dashing || hurt > 0.45 || scene.spawnK < 1 || (scene.victory && !scene.threat && !moving);
+  // Рывок, ранение и смерть теперь тоже в 8 направлениях; «вбок» остались приземление, победа и особые действия.
+  const special = scene.spawnK < 1 || (scene.victory && !scene.threat && !moving && !dead);
   const sideAct = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
   if (atlas8 && !special && !sideAct) {
-    draw8(ctx, p, t, aim, moving, kick, hop, weapon, scene, muzzleOut);
+    draw8(ctx, p, t, aim, moving, kick, hurt, hop, weapon, scene, muzzleOut);
     return true;
   }
 
@@ -257,20 +260,43 @@ function draw8(
   aim: number,
   moving: boolean,
   kick: number,
+  hurt: number,
   hop: number,
   weapon: string,
   scene: HeroScene,
   muzzleOut?: { x: number; y: number },
 ) {
   const img = atlas8!;
-  const sec = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
+  const dead = p.dying;
+  const dashing = !dead && p.dodgeT > 0;
+  // Направление: при смерти — запомненное, при рывке — по движению, иначе — на цель.
+  let look = aim;
+  if (dead) {
+    if (!deadAng.has(p)) deadAng.set(p, aim);
+    look = deadAng.get(p)!;
+  } else {
+    deadAng.delete(p);
+    if (dashing && Math.hypot(p.vx, p.vy) > 4) look = Math.atan2(p.vy, p.vx);
+  }
+  const sec = ((Math.round(look / (Math.PI / 4)) % 8) + 8) % 8;
   const [dir, flip] = SECTORS[sec]!;
-  const set = HERO8[dir] as unknown as { run: readonly number[][]; idle: readonly number[][]; shoot: readonly number[][] };
+  const set = HERO8[dir] as unknown as Record<"run" | "idle" | "shoot" | "dash" | "hurt" | "death", readonly number[][]>;
   const sh = set.shoot;
   let frame: readonly number[];
   // Нарисованная в кадре вспышка: тогда свою не дорисовываем. У «вправо-вверх» ствол в кадре выстрела задран — берём прицел.
   let baked = false;
-  if (moving) {
+  let armed = true;
+  const at = (list: readonly number[][], k: number) => list[Math.max(0, Math.min(list.length - 1, Math.floor(k * list.length)))]!;
+  if (dead) {
+    frame = at(set.death, 1 - Math.max(0, p.deadT) / 1.2);
+    armed = false;
+  } else if (dashing) {
+    frame = at(set.dash, 1 - p.dodgeT / 0.3);
+    armed = false;
+  } else if (hurt > 0.45) {
+    frame = at(set.hurt, 1 - (hurt - 0.45) / 0.55);
+    armed = false;
+  } else if (moving) {
     // Бежит спиной вперёд (движение против взгляда) — шаги назад.
     const back = p.vx * Math.cos(aim) + p.vy * Math.sin(aim) < -20;
     const n = set.run.length;
@@ -291,16 +317,21 @@ function draw8(
   const [fx, fy, fw, fh, ax, ay, mx, my] = frame as unknown as number[];
   const s = 1 / HERO8_PX;
   const bodyY = p.y + 6 - hop * 0.35;
-  const recoil = moving ? kick * 1.6 : 0;
+  const recoil = moving && armed ? kick * 1.6 : 0;
   const bx = p.x - Math.cos(aim) * recoil;
   const by = bodyY - Math.sin(aim) * recoil * 0.6;
   const muzX = bx + flip * mx! * s;
   const muzY = by + my! * s;
   if (muzzleOut) {
-    muzzleOut.x = muzX - p.x;
-    muzzleOut.y = muzY - p.y;
+    if (armed) {
+      muzzleOut.x = muzX - p.x;
+      muzzleOut.y = muzY - p.y;
+    } else {
+      muzzleOut.x = Math.cos(aim) * 18;
+      muzzleOut.y = -28 + Math.sin(aim) * 12;
+    }
   }
-  const blink = !p.dying && p.iframes > 0 && Math.sin(t * 38) > 0;
+  const blink = !dead && !dashing && p.iframes > 0 && Math.sin(t * 38) > 0;
   ctx.save();
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();
@@ -308,7 +339,7 @@ function draw8(
   ctx.scale(flip * s, s);
   ctx.drawImage(img, fx!, fy!, fw!, fh!, -ax!, -ay!, fw!, fh!);
   ctx.restore();
-  if (!baked && kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
+  if (armed && !baked && kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
   ctx.restore();
 }
 
