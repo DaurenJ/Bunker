@@ -126,7 +126,7 @@ export function drawHeroSprite(
   // «Вбок» остались только победа и особые действия; приземление — кадром из рывка в 8 направлениях.
   const special = scene.victory && !scene.threat && !moving && !dead;
   // Бросок и нож: если для этого направления есть нарисованные кадры — рисуем в 8 направлениях.
-  const act8 = (scene.act === "throw" || scene.act === "melee") && has8Act(aim, scene.act);
+  const act8 = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && has8Act(aim, scene.act);
   const sideAct = !act8 && (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
   if (atlas8 && !special && !sideAct) {
     draw8(ctx, p, t, aim, moving, kick, hurt, hop, weapon, scene, muzzleOut);
@@ -293,6 +293,7 @@ function draw8(
   const set = HERO8[dir] as unknown as Record<"run" | "idle" | "shoot" | "dash" | "hurt" | "death", readonly number[][]> & {
     throw?: readonly number[][];
     melee?: readonly number[][];
+    reload?: readonly number[][];
   };
   const sh = set.shoot;
   let frame: readonly number[];
@@ -318,6 +319,9 @@ function draw8(
     armed = false;
   } else if (scene.act === "melee" && set.melee) {
     frame = at(set.melee, scene.actK);
+    armed = false;
+  } else if (scene.act === "reload" && !moving && set.reload) {
+    frame = at(set.reload, scene.actK);
     armed = false;
   } else if (moving) {
     // Бежит спиной вперёд (движение против взгляда) — шаги назад.
