@@ -3,6 +3,7 @@
 // внутренние на x=-190, x=210 и y=-250, проёмы в них — на (−190,30), (210,140), (0,−250) и (0,600)).
 
 import { asset } from "./asset";
+import { drawGirl, girlReady } from "./render/girlArt";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -1300,12 +1301,24 @@ export function drawDoorFront(ctx: Ctx, fix: number, t: number): void {
   ctx.restore();
 }
 
-function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, v?: View) {
+function drawFriend(ctx: Ctx, fix: number, wait: boolean, b: number, t: number, v?: View, danger = 1e9) {
   const work = fix > 0;
   const walk = Math.min(1, fix / 0.5);
   const x = -120 + 70 * walk;
   const y = b - 130 + (door34Ready() ? 18 : 56) * walk;
   if (!vis(v, x - 40, y - 60, 90, 100)) return;
+  if (girlReady()) {
+    // Девушка-механик: зовёт героя, бежит к двери, варит, радуется; в бою пугается и прячется.
+    const feet = y + 17;
+    if (work && fix >= 1.5) drawGirl(ctx, "cheer", Math.floor((fix - 1.5) * 12), x, feet, false, Math.floor((fix - 1.5) * 12) === 1 ? 5 : 0);
+    else if (work && walk < 1) drawGirl(ctx, "run", Math.floor(t * 14), x, feet);
+    else if (work) drawGirl(ctx, "weld", Math.floor(t * 8), x, feet);
+    else if (danger < 80) drawGirl(ctx, "hide", 2 + (Math.floor(t * 8) % 2), x, feet);
+    else if (danger < 170) drawGirl(ctx, "scared", 2 + (Math.floor(t * 3) % 2), x, feet);
+    else if (wait) drawGirl(ctx, "wave", Math.floor(t * 6), x, feet);
+    else drawGirl(ctx, "idle", Math.floor(t * 4), x, feet);
+    return;
+  }
   const bob = work
     ? Math.sin(t * 16) * 0.8
     : wait
@@ -1524,6 +1537,8 @@ export function drawBunkerInside(
   t = 0,
   view?: View,
   loot?: { ration: boolean; crate: boolean; gunL?: boolean; gunR?: boolean },
+  /** Расстояние от механика до ближайшего зомби. */
+  danger = 1e9,
 ) {
   const { l, r, t: top, b } = box;
   // Тёмная подложка далеко за стенами: ничего снаружи не просвечивает.
@@ -1561,7 +1576,7 @@ export function drawBunkerInside(
   });
 
   drawDoor(ctx, b, fix, t, view);
-  drawFriend(ctx, fix, wait, b, t, view);
+  drawFriend(ctx, fix, wait, b, t, view, danger);
   if (loot?.ration) rationCan(ctx, -360, -8);
   if (loot?.crate) ammoCrate(ctx, 292, 4);
   if (loot?.gunL) floorGun(ctx, -460, -500);

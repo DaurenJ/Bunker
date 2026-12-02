@@ -57,6 +57,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
       nowS,
       { x0: cam.x - halfW - 80, y0: cam.y - halfH - 80, x1: cam.x + halfW + 80, y1: cam.y + halfH + 80 },
       { ration: sim.ration, crate: sim.crate, gunL: sim.gunL, gunR: sim.gunR },
+      friendDanger(sim),
     );
     return;
   }
@@ -124,4 +125,18 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     ctx.fill("evenodd");
     ctx.restore();
   }
+}
+
+
+/** Расстояние от механика в бункере до ближайшего живого зомби. */
+function friendDanger(sim: Sim): number {
+  const fx = -120;
+  const fy = BUNKER_B - 113;
+  let best = 1e9;
+  for (const e of sim.enemies) {
+    if (!e.alive) continue;
+    const d = Math.hypot(e.x - fx, e.y - fy);
+    if (d < best) best = d;
+  }
+  return best;
 }
