@@ -128,7 +128,9 @@ export function drawHeroSprite(
   // Бросок и нож: если для этого направления есть нарисованные кадры — рисуем в 8 направлениях.
   const act8 = (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && has8Act(aim, scene.act);
   const sideAct = !act8 && (scene.act === "throw" || scene.act === "melee" || (scene.act === "reload" && !moving)) && Math.abs(Math.cos(aim)) > 0.5;
-  if (atlas8 && !special && !sideAct) {
+  // Победа нарисована лицом к камере в атласе 8 направлений.
+  const win8 = special && !!VICTORY8;
+  if (atlas8 && (!special || win8) && !sideAct) {
     draw8(ctx, p, t, aim, moving, kick, hurt, hop, weapon, scene, muzzleOut);
     return true;
   }
@@ -244,6 +246,8 @@ export function drawHeroSprite(
 // ───────────── Герой в 8 направлениях ─────────────
 
 type Dir8 = keyof typeof HERO8;
+/** Победа (лицом к камере), если нарисована. */
+const VICTORY8 = (HERO8.S as unknown as { victory?: readonly (readonly number[])[] }).victory;
 /** Сектор 45° → направление в атласе и отражение. Углы экрана: 0 — вправо, π/2 — вниз. */
 const SECTORS: readonly [Dir8, number][] = [
   ["E", 1],
@@ -289,7 +293,8 @@ function draw8(
     if (dashing && Math.hypot(p.vx, p.vy) > 4) look = Math.atan2(p.vy, p.vx);
   }
   const sec = ((Math.round(look / (Math.PI / 4)) % 8) + 8) % 8;
-  const [dir, flip] = SECTORS[sec]!;
+  const [dir, flip0] = SECTORS[sec]!;
+  let flip = flip0;
   const set = HERO8[dir] as unknown as Record<"run" | "idle" | "shoot" | "dash" | "hurt" | "death", readonly number[][]> & {
     throw?: readonly number[][];
     melee?: readonly number[][];
@@ -319,6 +324,12 @@ function draw8(
     armed = false;
   } else if (scene.act === "melee" && set.melee) {
     frame = at(set.melee, scene.actK);
+    armed = false;
+  } else if (scene.victory && !scene.threat && !moving && VICTORY8) {
+    // Победа: всегда лицом к камере, кадры по кругу.
+    const v = VICTORY8;
+    frame = v[Math.floor(t * 7) % v.length]!;
+    flip = 1;
     armed = false;
   } else if (scene.act === "reload" && !moving && set.reload) {
     frame = at(set.reload, scene.actK);
