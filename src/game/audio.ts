@@ -1,3 +1,8 @@
+import { renderGun, type GunKind } from "./gunSynth";
+
+/** Громкость выстрелов: звуки просчитаны громкими (пик 0.9), здесь — их место в общей картине. */
+const GUN_GAIN: Record<GunKind, number> = { rifle: 0.24, auto: 0.2, pistol: 0.22, shotgun: 0.3, thud: 0.24 };
+
 export class AudioSys {
   ctx: AudioContext | null = null;
   master: GainNode | null = null;
@@ -42,6 +47,7 @@ export class AudioSys {
       this.comp.connect(this.master);
       this.master.connect(this.ctx.destination);
       this.applyVolumes();
+      this.warmGuns();
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
@@ -386,102 +392,72 @@ export class AudioSys {
     this.unlock();
     const gap = kind === "auto" || kind === "blaster" ? 0.18 : kind === "shotgun" ? 0.45 : 0.12;
     if (!this.zGate("shot:" + kind, gap)) return;
-    if (kind === "shotgun") this.shotgun();
-    else if (kind === "auto") this.gtaGun(0.02, 1400, 140, 0.05, 0.1, 0.008);
-    else if (kind === "blaster") this.gtaGun(0.016, 1800, 150, 0.04, 0.08, 0.004);
-    else if (kind === "thud") this.gtaGun(0.04, 380, 90, 0.1, 0.16, 0.012);
-    else this.gtaGun(0.03, 900, 120, 0.08, 0.22, 0.03);
+    // Основное оружие героя — винтовка; очередь — суше и короче.
+    const gun: GunKind = kind === "blaster" ? "rifle" : kind;
+    this.playGun(gun, GUN_GAIN[gun]);
   }
 
-  /** Дробовик: сухой треск, низкий удар и короткий хвост. Без высокого «писка». */
-  private shotgun() {
-    if (!this.ctx || !this.sfx) return;
+  /** Готовые звуки выстрелов: по 4 варианта на оружие, чтобы очередь не звучала одним и тем же звуком. */
+  private gunBufs = new Map<GunKind, AudioBuffer[]>();
+
+  private gunVariant(kind: GunKind, seed: number): AudioBuffer | null {
+    if (!this.ctx) return null;
     const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const bus = this.sfx;
-    const crackLen = 0.07;
-    const crack = ctx.createBufferSource();
-    const crackBuf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * crackLen)), ctx.sampleRate);
-    const crackData = crackBuf.getChannelData(0);
-    for (let i = 0; i < crackData.length; i++) {
-      const env = Math.pow(1 - i / crackData.length, 1.6);
-      crackData[i] = (Math.random() * 2 - 1) * env;
-    }
-    crack.buffer = crackBuf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 1400;
-    const cg = ctx.createGain();
-    cg.gain.setValueAtTime(0.34, t);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-    crack.connect(hp);
-    hp.connect(cg);
-    cg.connect(bus);
-    crack.start(t);
-    crack.stop(t + crackLen);
+    const [l, r] = renderGun(kind, ctx.sampleRate, seed);
+    const b = ctx.createBuffer(2, l.length, ctx.sampleRate);
+    b.getChannelData(0).set(l);
+    b.getChannelData(1).set(r);
+    let list = this.gunBufs.get(kind);
+    if (!list) this.gunBufs.set(kind, (list = []));
+    list.push(b);
+    return b;
+  }
 
-    const bodyLen = 0.2;
-    const body = ctx.createBufferSource();
-    const bodyBuf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * bodyLen)), ctx.sampleRate);
-    const bodyData = bodyBuf.getChannelData(0);
-    for (let i = 0; i < bodyData.length; i++) {
-      const env = Math.pow(1 - i / bodyData.length, 0.45);
-      bodyData[i] = (Math.random() * 2 - 1) * env;
-    }
-    body.buffer = bodyBuf;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(240, t);
-    lp.frequency.exponentialRampToValueAtTime(70, t + bodyLen);
-    const bg = ctx.createGain();
-    bg.gain.setValueAtTime(0.46, t);
-    bg.gain.exponentialRampToValueAtTime(0.001, t + bodyLen);
-    body.connect(lp);
-    lp.connect(bg);
-    bg.connect(bus);
-    body.start(t);
-    body.stop(t + bodyLen);
-
-    const boom = ctx.createOscillator();
-    const boomG = ctx.createGain();
-    boom.type = "sine";
-    boom.frequency.setValueAtTime(118, t);
-    boom.frequency.exponentialRampToValueAtTime(36, t + 0.18);
-    boomG.gain.setValueAtTime(0.42, t);
-    boomG.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    boom.connect(boomG);
-    boomG.connect(bus);
-    boom.start(t);
-    boom.stop(t + 0.24);
-
-    const delay = ctx.createDelay();
-    const df = ctx.createBiquadFilter();
-    const dg = ctx.createGain();
-    delay.delayTime.value = 0.062;
-    df.type = "lowpass";
-    df.frequency.value = 640;
-    dg.gain.value = 0.16;
-    cg.connect(delay);
-    delay.connect(df);
-    df.connect(dg);
-    dg.connect(bus);
-
-    crack.onended = () => {
-      crack.disconnect();
-      hp.disconnect();
-      cg.disconnect();
-      delay.disconnect();
-      df.disconnect();
-      dg.disconnect();
+  /**
+   * Просчитать звуки выстрелов заранее: по одному варианту в свободное время,
+   * чтобы ни один кадр не замер (на телефоне один вариант — около десятой доли секунды).
+   */
+  private warmGuns() {
+    const jobs: [GunKind, number][] = [];
+    for (let seed = 1; seed <= 4; seed++) for (const k of ["rifle", "auto", "shotgun", "thud", "pistol"] as GunKind[]) jobs.push([k, seed]);
+    const idle = (fn: () => void) =>
+      typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60);
+    const next = () => {
+      const job = jobs.shift();
+      if (!job) return;
+      const [k, seed] = job;
+      if ((this.gunBufs.get(k)?.length ?? 0) < 4) this.gunVariant(k, seed + 10 * (this.gunBufs.get(k)?.length ?? 0));
+      idle(next);
     };
-    body.onended = () => {
-      body.disconnect();
-      lp.disconnect();
-      bg.disconnect();
-    };
-    boom.onended = () => {
-      boom.disconnect();
-      boomG.disconnect();
+    idle(next);
+  }
+
+  private lastGun = -1;
+
+  private playGun(kind: GunKind, gain: number) {
+    if (!this.ctx || !this.sfx) return;
+    let list = this.gunBufs.get(kind);
+    // Ещё не просчитан — один вариант сразу, остальные догонит warmGuns.
+    if (!list?.length) {
+      this.gunVariant(kind, 1);
+      list = this.gunBufs.get(kind);
+    }
+    if (!list?.length) return;
+    let i = Math.floor(Math.random() * list.length);
+    if (i === this.lastGun) i = (i + 1) % list.length;
+    this.lastGun = i;
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[i]!;
+    // Чуть разная высота и громкость — живее.
+    src.playbackRate.value = 0.95 + Math.random() * 0.1;
+    const g = this.ctx.createGain();
+    g.gain.value = gain * (0.9 + Math.random() * 0.15);
+    src.connect(g);
+    g.connect(this.sfx);
+    src.start();
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
     };
   }
 
