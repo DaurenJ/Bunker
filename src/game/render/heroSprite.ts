@@ -340,11 +340,23 @@ function drawSplit(
 ) {
   const img = atlasSplit!;
   const s = 1 / HERO8_PX;
-  const moveA = moving ? Math.atan2(p.vy, p.vx) : aim;
-  const ms = ((Math.round(moveA / (Math.PI / 4)) % 8) + 8) % 8;
+  // Ноги смотрят туда же, куда туловище (разница не больше 90°): если цель сзади,
+  // герой разворачивается целиком и бежит спиной вперёд — кадры шага идут в обратную сторону.
+  let legA = moving ? Math.atan2(p.vy, p.vx) : aim;
+  let back = false;
+  if (moving) {
+    const d = Math.abs(Math.atan2(Math.sin(aim - legA), Math.cos(aim - legA)));
+    if (d > Math.PI * 0.6) {
+      legA += Math.PI;
+      back = true;
+    }
+  }
+  const ms = ((Math.round(legA / (Math.PI / 4)) % 8) + 8) % 8;
   const [ld, lflip] = LEG_SECT[ms]!;
   const legsList = HERO_SPLIT.legs[ld] as unknown as readonly (readonly number[])[];
-  const li = moving ? 1 + (Math.floor(p.animT / 4.4) % (legsList.length - 1)) : 0;
+  const nRun = legsList.length - 1;
+  const step = Math.floor(p.animT / 4.4) % nRun;
+  const li = moving ? 1 + (back ? nRun - 1 - step : step) : 0;
   const L = legsList[li]!;
   const T = HERO_SPLIT.torso[torsoIndex(aim)] as unknown as readonly number[];
   const groundY = p.y + 6 - hop * 0.35;
