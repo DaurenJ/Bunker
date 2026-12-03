@@ -2,7 +2,7 @@ import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
-import { drawZombie1, drawZombie1Corpse, zombieArtFor } from "./zombieArt";
+import { drawZombie1, drawZombie1Corpse, drawZombiePile, zombieArtFor } from "./zombieArt";
 
 /** Боссы с нарисованными кадрами (остальные пока рисуются кодом). */
 const BOSS_ART = new Set(["howler", "elite", "titan", "hydra", "core"]);
@@ -2016,6 +2016,16 @@ function drawBlobBoss(ctx: Ctx, e: ZombieView, t: number, px: number, py: number
     ctx.stroke();
   }
 
+  // Нарисованная куча-мала из зомби (если атласы загружены).
+  {
+    let ox = 0;
+    let oy = 0;
+    if (lunge > 0) {
+      ox = Math.cos(look) * R * 0.62 * lunge;
+      oy = Math.sin(look) * R * 0.46 * lunge;
+    }
+    if (drawZombiePile(ctx, cx + ox, cy + oy, R, t, gid + 3, mark * (slamming ? 1.4 : 1), hit)) return;
+  }
   ctx.save();
   ctx.translate(cx, cy);
   if (slamming) ctx.scale(1 + mark * 0.07, 1 - mark * 0.1);

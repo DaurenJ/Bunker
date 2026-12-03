@@ -155,3 +155,38 @@ export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { kind: stri
   drawZombieFrame(ctx, c.kind, "death", i, c.x, c.y + c.r * 0.25, c.r, left, alpha);
   return true;
 }
+
+/**
+ * Босс «Сгусток» — куча-мала из нарисованных зомби: внизу лежат, выше сидят и тянут руки.
+ * (cx, cy) — центр кучи на земле, R — радиус, mark — замах (куча раздувается), hit — вспышка попадания.
+ * false — атласы ещё не загружены.
+ */
+export function drawZombiePile(ctx: CanvasRenderingContext2D, cx: number, cy: number, R: number, t: number, seed: number, mark: number, hit: number): boolean {
+  const kinds = ["wisp", "dart", "brute", "bomber", "crawler", "spitter", "elite", "splitter", "swarm"].filter((k) => atlases[k]);
+  if (kinds.length < 4) return false;
+  const pick = (i: number) => kinds[(i * 7 + Math.floor(seed)) % kinds.length]!;
+  const deathLast = (k: string) => (SETS[k]!.frames.death?.length ?? 1) - 1;
+  // Слои снизу вверх: [смещение x (доли R), высота над землёй (доли R), анимация, размер, отражение]
+  type Slot = [number, number, Anim, number, boolean];
+  const slots: Slot[] = [
+    [-0.62, 0.05, "death", 0.62, false],
+    [0.55, 0.0, "death", 0.62, true],
+    [-0.05, 0.12, "death", 0.66, false],
+    [-0.4, 0.42, "hurt", 0.5, true],
+    [0.38, 0.4, "attack", 0.5, false],
+    [0.0, 0.62, "idle", 0.52, false],
+    [-0.2, 0.92, "attack", 0.44, true],
+    [0.25, 0.95, "hurt", 0.42, false],
+  ];
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1.3 * (1 + mark * 0.12), 1.3 * (1 + mark * 0.08));
+  slots.forEach(([ox, oy, a, size, flip], i) => {
+    const k = pick(i);
+    const wob = Math.sin(t * 3 + i * 1.7) * R * 0.03;
+    const frameI = a === "death" ? deathLast(k) : t * 6 + i;
+    drawZombieFrame(ctx, k, a, frameI, ox * R * 1.9 + wob, R * 0.5 - oy * R * 1.7, R * size * 2.2, flip, 1, hit * 0.16);
+  });
+  ctx.restore();
+  return true;
+}
