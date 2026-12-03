@@ -10,12 +10,24 @@ export function loadTunnelArt(): void {
   started = true;
   const r = new Image();
   r.onload = () => {
-    road = r;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void r
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        road = r;
+      });
   };
   r.src = asset("sprites/tunnel/road.webp");
   const w = new Image();
   w.onload = () => {
-    wall = w;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void w
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        wall = w;
+      });
   };
   w.src = asset("sprites/tunnel/wall.webp");
 }

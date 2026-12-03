@@ -9,7 +9,13 @@ export function loadHeroCar(): void {
   started = true;
   const i = new Image();
   i.onload = () => {
-    img = i;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void i
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        img = i;
+      });
   };
   i.src = asset("sprites/herocar.webp");
 }
@@ -108,12 +114,24 @@ export function loadHeli(): void {
   heliStarted = true;
   const b = new Image();
   b.onload = () => {
-    heliBody = b;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void b
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        heliBody = b;
+      });
   };
   b.src = asset("sprites/heli.webp");
   const r = new Image();
   r.onload = () => {
-    heliRotor = r;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void r
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        heliRotor = r;
+      });
   };
   r.src = asset("sprites/rotor.webp");
 }
@@ -160,7 +178,13 @@ export function loadWrecks(): void {
   wrecks.forEach((_, i) => {
     const im = new Image();
     im.onload = () => {
-      wrecks[i] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          wrecks[i] = im;
+        });
     };
     im.src = asset(`sprites/wrecks/w${i}.webp`);
   });

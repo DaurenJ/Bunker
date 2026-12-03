@@ -13,7 +13,13 @@ export function loadItemArt(): void {
   for (const n of NAMES) {
     const im = new Image();
     im.onload = () => {
-      imgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          imgs[n] = im;
+        });
     };
     im.src = asset(`sprites/items/${n}.webp`);
   }

@@ -36,7 +36,13 @@ export function loadZombieArt(): void {
   for (const [kind, set] of Object.entries(SETS)) {
     const im = new Image();
     im.onload = () => {
-      atlases[kind] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          atlases[kind] = im;
+        });
     };
     im.src = asset(`sprites/${set.file}.webp`);
   }

@@ -16,7 +16,13 @@ export function loadGirlArt(): void {
   started = true;
   const im = new Image();
   im.onload = () => {
-    atlas = im;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void im
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        atlas = im;
+      });
   };
   im.src = asset("sprites/girl.webp");
 }

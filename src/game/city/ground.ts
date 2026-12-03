@@ -15,7 +15,13 @@ export function loadGroundArt(): void {
   for (const n of GROUND) {
     const im = new Image();
     im.onload = () => {
-      groundImgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          groundImgs[n] = im;
+        });
     };
     im.src = asset(`sprites/city/ground/${n}.webp`);
   }

@@ -12,7 +12,13 @@ export function loadWallArt(): void {
   for (const n of ["h", "v", "pillar", "h3", "v3", "vend3"] as const) {
     const im = new Image();
     im.onload = () => {
-      imgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          imgs[n] = im;
+        });
     };
     im.src = asset(`sprites/walls/${n}.webp`);
   }

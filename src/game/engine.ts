@@ -47,6 +47,8 @@ export class PulsarEngine {
   last = 0;
   acc = 0;
   hitstop = 0;
+  /** Пауза между стоп-кадрами: при частых взрывах игра не должна дёргаться. */
+  private hitstopCd = 0;
   hudAcc = 0;
   saveAcc = 0;
   achAcc = 0;
@@ -97,6 +99,7 @@ export class PulsarEngine {
       const attract = this.mode === "attract";
       if (playing || attract) {
         try {
+          if (this.hitstopCd > 0) this.hitstopCd -= dt;
           if (this.hitstop > 0) this.hitstop -= dt;
           else {
             this.acc += dt;
@@ -446,7 +449,7 @@ export class PulsarEngine {
     }
     const events = this.sim.step(dt, actions);
     if (this.sim.styleStop > 0) {
-      if (!store.meta.settings.reducedMotion) this.hitstop = Math.max(this.hitstop, this.sim.styleStop);
+      if (!store.meta.settings.reducedMotion) this.stopFrame(this.sim.styleStop);
       this.sim.styleStop = 0;
     }
     for (const ev of events) {
@@ -455,11 +458,11 @@ export class PulsarEngine {
         if (ev.name === "hit") this.audio.hit();
         if (ev.name === "explode") {
           this.audio.explode(true);
-          this.hitstop = Math.max(this.hitstop, 0.05);
+          this.stopFrame(0.05);
         }
         if (ev.name === "nade") {
           this.audio.nade();
-          this.hitstop = Math.max(this.hitstop, 0.04);
+          this.stopFrame(0.04);
         }
         if (ev.name === "pickup") this.audio.pickup();
         if (ev.name === "levelup") this.audio.levelup();
@@ -677,6 +680,13 @@ export class PulsarEngine {
   private shakeT = 0;
   shakeX = 0;
   shakeY = 0;
+
+  /** Стоп-кадр для «удара», но не чаще раза в полсекунды. */
+  private stopFrame(d: number) {
+    if (this.hitstopCd > 0) return;
+    this.hitstop = Math.max(this.hitstop, d);
+    this.hitstopCd = 0.5;
+  }
 
   private followCam(dt: number, reduced: boolean) {
     const p = this.focus();

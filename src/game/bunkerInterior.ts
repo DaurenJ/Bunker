@@ -60,7 +60,13 @@ export function loadFloorArt(): void {
   for (const k of Object.keys(FLOOR_ART) as FloorArt[]) {
     const im = new Image();
     im.onload = () => {
-      floorImgs[k] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          floorImgs[k] = im;
+        });
     };
     im.src = asset(`sprites/floors/${k}.webp`);
   }
@@ -123,14 +129,26 @@ function loadFurniture(): void {
   for (const k of DOOR) {
     const im = new Image();
     im.onload = () => {
-      doorImgs[k] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          doorImgs[k] = im;
+        });
     };
     im.src = asset(`sprites/door/${k}.webp`);
   }
   for (const k of FURN) {
     const im = new Image();
     im.onload = () => {
-      furnImgs[k] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          furnImgs[k] = im;
+        });
     };
     im.src = asset(`sprites/furniture/${k}.webp`);
   }

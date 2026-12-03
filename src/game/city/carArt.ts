@@ -12,7 +12,13 @@ export function loadCarArt(): void {
   for (const n of CARS) {
     const im = new Image();
     im.onload = () => {
-      imgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          imgs[n] = im;
+        });
     };
     im.src = asset(`sprites/cars/${n}.webp`);
   }

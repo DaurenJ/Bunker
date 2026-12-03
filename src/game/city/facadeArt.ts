@@ -14,7 +14,13 @@ export function loadFacadeArt(): void {
     for (const n of [s, `${s}-g`]) {
       const im = new Image();
       im.onload = () => {
-        imgs[n] = im;
+        // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+        void im
+          .decode()
+          .catch(() => {})
+          .finally(() => {
+            imgs[n] = im;
+          });
       };
       im.src = asset(`sprites/city/facade/${n}.webp`);
     }
@@ -86,7 +92,13 @@ export function loadRoofArt(): void {
   for (const n of [...ROOF_TEX, ...ROOF_OBJ]) {
     const im = new Image();
     im.onload = () => {
-      roofImgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          roofImgs[n] = im;
+        });
     };
     im.src = asset(`sprites/city/roof/${n}.webp`);
   }

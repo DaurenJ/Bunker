@@ -18,28 +18,58 @@ export function loadHeroArt(): void {
   started = true;
   const img = new Image();
   img.onload = () => {
-    atlas = img;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void img
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        atlas = img;
+      });
   };
   img.src = asset("sprites/hero.webp");
   const img8 = new Image();
   img8.onload = () => {
-    atlas8 = img8;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void img8
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        atlas8 = img8;
+      });
   };
   img8.src = asset("sprites/hero8.webp");
   const imgA = new Image();
   imgA.onload = () => {
-    atlasAim = imgA;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void imgA
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        atlasAim = imgA;
+      });
   };
   imgA.src = asset("sprites/hero8b.webp");
   const imgS = new Image();
   imgS.onload = () => {
-    atlasSplit = imgS;
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void imgS
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        atlasSplit = imgS;
+      });
   };
   imgS.src = asset("sprites/herosplit.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
     const g = new Image();
     g.onload = () => {
-      guns[id] = g;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void g
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          guns[id] = g;
+        });
     };
     g.src = asset(`sprites/guns/${id}.webp`);
   }

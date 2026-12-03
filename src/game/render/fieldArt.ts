@@ -20,14 +20,26 @@ export function loadFieldArt(): void {
   for (const n of NAMES) {
     const im = new Image();
     im.onload = () => {
-      imgs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          imgs[n] = im;
+        });
     };
     im.src = asset(`sprites/field/${n}.webp`);
   }
   for (const n of OBJS) {
     const im = new Image();
     im.onload = () => {
-      objs[n] = im;
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          objs[n] = im;
+        });
     };
     im.src = asset(`sprites/field/${n}.webp`);
   }
