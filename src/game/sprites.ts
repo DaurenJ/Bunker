@@ -2,6 +2,7 @@ import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
 import { loadWallArt } from "./render/wallArt";
 import { loadCarArt } from "./city/carArt";
+import { loadCarArt34 } from "./city/carArt34";
 import { loadBlockArt } from "./city/blockArt";
 import { loadFacadeArt, loadRoofArt } from "./city/facadeArt";
 import { loadGroundArt } from "./city/ground";
@@ -53,6 +54,7 @@ export function loadArt() {
   loadFloorArt();
   loadWallArt();
   loadCarArt();
+  loadCarArt34();
   loadBlockArt();
   loadFacadeArt();
   loadRoofArt();

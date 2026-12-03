@@ -1,5 +1,6 @@
 import { drawHeroCar, drawWreckArt, heroCarReady, wreckArtReady } from "../render/heroCar";
 import { carArtReady, drawCarArt } from "./carArt";
+import { car34Ready, drawCar34 } from "./carArt34";
 import { type Ctx, type CityProp, type City, SPEC, isVehicle } from "./model";
 import { hashSeed } from "./paint";
 import { drawVehicle } from "./vehicles";
@@ -95,6 +96,8 @@ export function paintCityProps(
   for (const p of list) {
     const wreck = isVehicle(p.type) && !standing(p);
     if (drawSmallArt(ctx, p)) continue;
+    // Машины в 3/4 — картинкой нужного направления, без поворота.
+    if (isVehicle(p.type) && p.role !== "getaway" && car34Ready(p.type) && drawCar34(ctx, p.type, p.x, p.y, p.ang, wreck || p.dmg > 0.85)) continue;
     const key = spriteKey(p, wreck);
     if (!sprites.has(key)) {
       if (spriteBudget.n >= budget) continue;

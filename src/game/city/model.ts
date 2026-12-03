@@ -276,7 +276,9 @@ function bendRoad(r: () => number, cx: number, cy: number, th: number, reach: nu
 export const LOT_R = 270;
 
 
-function carCircles(type: PropType, x: number, y: number, ang: number): Circle[] {
+function carCircles(type: PropType, x: number, y: number, ang: number, flat34 = false): Circle[] {
+  // Машины 3/4: вдоль y на экране всё сжато (CAR_DEPTH), круги тоже.
+  const ky = flat34 ? 0.55 : 1;
   const sp = SPEC[type]!;
   const n = sp.len > 190 ? 4 : sp.len > 140 ? 3 : 2;
   const r = sp.wid * 0.36;
@@ -284,7 +286,7 @@ function carCircles(type: PropType, x: number, y: number, ang: number): Circle[]
   const out: Circle[] = [];
   for (let i = 0; i < n; i++) {
     const t = (i / (n - 1)) * 2 - 1;
-    out.push({ x: x + Math.cos(ang) * span * t, y: y + Math.sin(ang) * span * t, r });
+    out.push({ x: x + Math.cos(ang) * span * t, y: y + Math.sin(ang) * span * t * ky, r });
   }
   return out;
 }
@@ -359,7 +361,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   let nid = 1;
   const add = (type: PropType, x: number, y: number, ang: number, o: Partial<CityProp> = {}, force = false): CityProp | null => {
     let solids: Circle[] = [];
-    if (isVehicle(type)) solids = carCircles(type, x, y, ang);
+    // Машины нарисованы в 8 направлениях — ставим их ровно по одному из них.
+    if (isVehicle(type) && o.role !== "getaway") ang = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+    if (isVehicle(type)) solids = carCircles(type, x, y, ang, o.role !== "getaway");
     else if (type === "barrier") solids = [-1, 0, 1].map((k) => ({ x: x + Math.cos(ang) * 17 * k, y: y + Math.sin(ang) * 17 * k, r: 10 }));
     else if (type === "dumpster") solids = [-1, 1].map((k) => ({ x: x + Math.cos(ang) * 11 * k, y: y + Math.sin(ang) * 11 * k, r: 14 }));
     else if (type === "kiosk") solids = [{ x, y, r: 22 }];
