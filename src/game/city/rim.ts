@@ -1,6 +1,6 @@
 import { type Ctx, type P, type City, mulberry, hash } from "./model";
 import { OUT } from "./paint";
-import { drawFacade, drawRoof } from "./facadeArt";
+import { drawFacade, drawRoof, facadeReady, roofReady } from "./facadeArt";
 
 // Дома по краю и заборы
 // ───────── Рисование: здания по краю арены ─────────
@@ -31,7 +31,80 @@ export function paintCityRim(
     (b) => b.x > x0 - 400 && b.x < x1 + 400 && b.y > y0 - 500 && b.y < y1 + 400,
   );
   list.sort((a, b) => a.y - b.y);
+  if (rimGen !== city.gen) {
+    rimCache.clear();
+    rimGen = city.gen;
+  }
+  const art = facadeReady() && roofReady();
+  let built = 0;
+  // Видимая область (границы списка взяты с запасом под высокие дома).
+  const vx0 = x0 + 400;
+  const vx1 = x1 - 400;
+  const vy0 = y0 + 500;
+  const vy1 = y1 - 500;
   for (const b of list) {
+    // Дом целиком вне экрана — не рисуем вовсе.
+    if (b.x + b.w / 2 + 60 < vx0 || b.x - b.w / 2 - 60 > vx1 || b.y + b.d / 2 + 60 < vy0 || b.y - b.d / 2 - b.h - 120 > vy1) continue;
+    // Дом с картинками не меняется: рисуем его один раз в свою картинку и дальше копируем.
+    if (art && b.rot === 0) {
+      let c = rimCache.get(b);
+      if (c) {
+        // Недавно виденные — в конец очереди, вытесняются самые давние.
+        rimCache.delete(b);
+        rimCache.set(b, c);
+      } else if (built < 2) {
+        built++;
+        c = bakeBuilding(b, light, t);
+        rimCache.set(b, c);
+        if (rimCache.size > RIM_CAP) rimCache.delete(rimCache.keys().next().value!);
+      }
+      if (c) {
+        ctx.drawImage(c.cv, c.x, c.y, c.w, c.h);
+        buildingSmoke(ctx, b, t);
+        continue;
+      }
+    }
+    drawBuilding(ctx, b, light, t);
+    buildingSmoke(ctx, b, t);
+  }
+}
+
+type Building = City["blocks"][number];
+const RIM_CAP = 24;
+const rimCache = new Map<Building, { cv: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
+let rimGen = -1;
+
+/** Дом в отдельную картинку (масштаб 1: дома крупные, а память на телефоне дорога). */
+function bakeBuilding(b: Building, light: number, t: number) {
+  const pad = 40;
+  const x = b.x - b.w / 2 - pad;
+  const y = b.y - b.d / 2 - b.h - pad;
+  const w = b.w + pad * 2 + 20;
+  const h = b.d + b.h + pad * 2 + 14;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(w);
+  cv.height = Math.ceil(h);
+  const g = cv.getContext("2d")!;
+  g.translate(-x, -y);
+  drawBuilding(g, b, light, t);
+  return { cv, x, y, w: cv.width, h: cv.height };
+}
+
+/** Дым над горящими домами (меняется каждый кадр, поэтому не в картинке). */
+function buildingSmoke(ctx: Ctx, b: Building, t: number) {
+  if (b.seed % 7 !== 0) return;
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.2 + i / 3) % 1;
+    ctx.fillStyle = `rgba(70,70,74,${((1 - k) * 0.35).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(b.x + Math.sin(t + i) * 6, b.y - b.h - k * 70, 8 + k * 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBuilding(ctx: Ctx, b: Building, light: number, t: number) {
+  void t;
+  {
     const rnd = mulberry(b.seed);
     const cos = Math.cos(b.rot);
     const sin = Math.sin(b.rot);
@@ -215,15 +288,6 @@ export function paintCityRim(
       ctx.lineTo(p0[0] - 22 * sin + 20 * cos, p0[1] + 22 * cos + 20 * sin);
       ctx.closePath();
       ctx.fill();
-    }
-    if (b.seed % 7 === 0) {
-      for (let i = 0; i < 3; i++) {
-        const k = (t * 0.2 + i / 3) % 1;
-        ctx.fillStyle = `rgba(70,70,74,${((1 - k) * 0.35).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(b.x + Math.sin(t + i) * 6, b.y - b.h - k * 70, 8 + k * 20, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
   }
 }
@@ -446,4 +510,10 @@ export function paintCityWalls(
     }
     ctx.restore();
   }
+}
+
+/** Забыть картинки домов (ушли из города — память нужнее другому). */
+export function dropCityRim(): void {
+  rimCache.clear();
+  rimGen = -1;
 }

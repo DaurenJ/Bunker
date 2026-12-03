@@ -385,6 +385,23 @@ function paintChunk(city: City, cx: number, cy: number, s: number): HTMLCanvasEl
       g.stroke();
     }
   }
+  // За краем карты — притемнённый асфальт дворов и улицы, уходящие дальше. Рисуем один раз в кусок,
+  // а не каждый кадр: на краю города это было самым дорогим в кадре.
+  if (x0 < -city.hw || y0 < -city.hh || x1 > city.hw || y1 > city.hh) {
+    g.save();
+    g.beginPath();
+    g.rect(x0, y0, x1 - x0, y1 - y0);
+    g.rect(-city.hw, -city.hh, city.hw * 2, city.hh * 2);
+    g.fillStyle = cityOutside(g);
+    g.fill("evenodd");
+    g.save();
+    g.clip("evenodd");
+    paintRoadsOutside(g, city, x0, y0, x1, y1);
+    g.restore();
+    g.fillStyle = "rgba(14, 16, 20, 0.35)";
+    g.fill("evenodd");
+    g.restore();
+  }
   void rr;
   return cv;
 }
@@ -428,12 +445,10 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
 
 
 /** Асфальт за краем карты (дворы и проезды между домами). Строка — пока картинка не загружена. */
-let outsidePat: CanvasPattern | string | null = null;
 export function cityOutside(g: Ctx): CanvasPattern | string {
   // Узор создаём один раз, а не каждый кадр.
   if (!groundReady()) return "#17191c";
-  if (!outsidePat) outsidePat = groundPattern(g, "asphalt", 260);
-  return outsidePat;
+  return groundPattern(g, "asphalt", 260);
 }
 
 
@@ -445,15 +460,19 @@ export function dropCityGround(): void {
 }
 
 
-let roadPats: { side: CanvasPattern | string; asph: CanvasPattern | string } | null = null;
 
 /** Улицы за краем карты: продолжаются через проезды между домами (рисуются под затемнением). */
-export function paintRoadsOutside(g: Ctx, city: City): void {
+export function paintRoadsOutside(g: Ctx, city: City, x0: number, y0: number, x1: number, y1: number): void {
   if (!groundReady()) return;
-  if (!roadPats) roadPats = { side: groundPattern(g, "sidewalk", 150), asph: groundPattern(g, "asphalt", 260) };
+  const roadPats = { side: groundPattern(g, "sidewalk", 150), asph: groundPattern(g, "asphalt", 260) };
   for (const road of city.roads) {
     const pts = road.pts;
     if (pts.length < 2) continue;
+    // Только дороги, которые выходят за край рядом с этим куском.
+    const a = pts[0]!;
+    const z = pts[pts.length - 1]!;
+    const near = (q: P) => q[0] > x0 - 1000 && q[0] < x1 + 1000 && q[1] > y0 - 1000 && q[1] < y1 + 1000;
+    if (!near(a) && !near(z)) continue;
     const ext = (a: P, b: P): P => {
       const dx = a[0] - b[0];
       const dy = a[1] - b[1];

@@ -1,6 +1,6 @@
 import { ARENA, BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_X, BUNKER_Y, Sim, TURRET_REBUILD } from "../world";
 import { drawBunkerInside, paintBunker } from "../bunker";
-import { cityOutside, dropCityGround, dropCityProps, paintCityGround, paintRoadsOutside, paintCityProps, paintCityRim, paintCityWalls } from "../city";
+import { dropCityGround, dropCityProps, dropCityRim, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
 import { drawShip, drawTunnel } from "./scene";
@@ -27,21 +27,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     paintCityGround(ctx, sim.city, fl, ft, fr, fb, 1, zoom * dpr);
     const city = sim.city;
     dropFieldGround();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(fl - 500, ft - 500, fr - fl + 1000, fb - ft + 1000);
-    ctx.rect(-city.hw, -city.hh, city.hw * 2, city.hh * 2);
-    // За краем — асфальт дворов и проездов, притемнённый: туда не пройти.
-    ctx.fillStyle = cityOutside(ctx);
-    ctx.fill("evenodd");
-    // Улицы уходят дальше в город между домами.
-    ctx.save();
-    ctx.clip("evenodd");
-    paintRoadsOutside(ctx, city);
-    ctx.restore();
-    ctx.fillStyle = "rgba(14, 16, 20, 0.35)";
-    ctx.fill("evenodd");
-    ctx.restore();
+    // Асфальт и улицы за краем карты нарисованы прямо в кусках земли (paintChunk).
     // Предметы — поверх асфальта за краем: завал машин на выезде виден целиком.
     paintCityProps(ctx, sim.city, fl - 80, ft - 120, fr + 80, fb + 80, nowS, (p) => p.role === "getaway" || p.covers.length === 0 || p.covers.some((ci) => sim.covers[ci]?.alive));
     paintCityRim(ctx, city, fl - 400, ft - 500, fr + 400, fb + 500, sim.light, nowS);
@@ -104,6 +90,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   if (cityCached) {
     dropCityGround();
     dropCityProps();
+    dropCityRim();
     cityCached = false;
   }
   // Грязь и рельеф неподвижны: рисуем кусками один раз и дальше копируем (раньше — каждый кадр).

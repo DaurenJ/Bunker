@@ -626,11 +626,12 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       for (const k of piles) {
         const size = horizontal ? Math.max(320, g.w * 1.5) : Math.max(230, g.w * 1.15);
         // Куча лежит в проёме между домами, на самом краю карты.
-        const deep = horizontal ? size * 0.02 : size * 0.12;
+        // На боковых краях куча лежит вдоль дороги: целиком внутри, чтобы не налезать на дома за краем.
+        const deep = horizontal ? size * 0.02 : size * 0.5;
         const c = at(deep, k * g.w);
         const solids: Circle[] = [];
         for (let j = -1; j <= 1.001; j += 0.25) {
-          const q = horizontal ? at(deep, j * size * 0.4) : at(deep + j * size * 0.38, k * g.w);
+          const q = horizontal ? at(deep, j * size * 0.4) : at(deep + j * size * 0.4, k * g.w);
           solids.push({ x: q.x, y: q.y, r: size * 0.15 });
         }
         add("collapse", c.x, c.y, 0, { dmg: 0, fire: true, size, hue: horizontal ? 0 : 1, solids }, true);
