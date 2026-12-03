@@ -1,12 +1,13 @@
 // Герой из нарисованных кадров (бег, стойка, рывок, ранение, смерть) и оружие в руках.
 // Кадры смотрят вправо; влево герой отражается. Оружие поворачивается к цели, при выстреле — отдача и вспышка.
 import { asset } from "../asset";
-import { GUN_ART, HERO8, HERO8_PX, HERO_FRAMES, HERO_PX } from "./heroArt";
+import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_FRAMES, HERO_PX } from "./heroArt";
 
 type GunId = keyof typeof GUN_ART;
 
 let atlas: HTMLImageElement | null = null;
 let atlas8: HTMLImageElement | null = null;
+let atlasAim: HTMLImageElement | null = null;
 const guns: Partial<Record<GunId, HTMLImageElement>> = {};
 let started = false;
 
@@ -24,6 +25,11 @@ export function loadHeroArt(): void {
     atlas8 = img8;
   };
   img8.src = asset("sprites/hero8.webp");
+  const imgA = new Image();
+  imgA.onload = () => {
+    atlasAim = imgA;
+  };
+  imgA.src = asset("sprites/hero8b.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
     const g = new Image();
     g.onload = () => {
@@ -267,6 +273,14 @@ function has8Act(aim: number, act: string): boolean {
   return !!set[act];
 }
 
+/** Кадр прицела/выстрела из aim8 по углу цели (без отражения). */
+function aimFrame(aim: number, kick: number): readonly number[] {
+  let s8 = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
+  if (s8 === 0 && Math.sin(aim) < -0.2) s8 = 8;
+  const list = kick > 0.4 ? HERO_AIM8.fire : HERO_AIM8.aim;
+  return list[s8] as unknown as readonly number[];
+}
+
 function draw8(
   ctx: CanvasRenderingContext2D,
   p: Body,
@@ -305,6 +319,8 @@ function draw8(
   // Нарисованная в кадре вспышка: тогда свою не дорисовываем. У «вправо-вверх» ствол в кадре выстрела задран — берём прицел.
   let baked = false;
   let armed = true;
+  let torso: readonly number[] | null = null;
+  let legs: { f: readonly number[]; flip: number } | null = null;
   const at = (list: readonly number[][], k: number) => list[Math.max(0, Math.min(list.length - 1, Math.floor(k * list.length)))]!;
   if (dead) {
     frame = at(set.death, 1 - Math.max(0, p.deadT) / 1.2);
@@ -340,11 +356,27 @@ function draw8(
     const n = set.run.length;
     const i = Math.floor(p.animT / 4.4) % n;
     frame = set.run[back ? (n - 1 - i + n) % n : i]!;
+    // Стреляет на бегу в другую сторону: ноги бегут по движению, туловище целится (лист aim8).
+    const moveA = Math.atan2(p.vy, p.vx);
+    const diff = Math.abs(Math.atan2(Math.sin(moveA - aim), Math.cos(moveA - aim)));
+    if (atlasAim && (scene.threat || kick > 0.1) && diff > 1.0) {
+      const ms = ((Math.round(moveA / (Math.PI / 4)) % 8) + 8) % 8;
+      const [mdir, mflip] = SECTORS[ms]!;
+      const mset = HERO8[mdir] as unknown as { run: readonly number[][] };
+      legs = { f: mset.run[i % mset.run.length]!, flip: mflip };
+      torso = aimFrame(aim, kick);
+      baked = kick > 0.4;
+    }
   } else if (scene.act === "pump") {
     // Выстрел из дробовика: вспышка, отдача, затем цевьё назад-вперёд.
     const k = scene.actK;
     frame = k < 0.18 ? (dir === "NE" ? sh[2]! : sh[3]!) : k < 0.34 ? sh[4]! : k < 0.5 ? sh[5]! : k < 0.75 ? sh[6]! : sh[7]!;
     baked = k < 0.18 && dir !== "NE";
+  } else if (atlasAim && (scene.threat || kick > 0.1)) {
+    // Стоит и стреляет: нарисованный прицел/выстрел точно в сторону цели, левые стороны без отражения.
+    frame = sh[2]!;
+    torso = aimFrame(aim, kick);
+    baked = kick > 0.4;
   } else if (kick > 0.75) {
     frame = dir === "NE" ? sh[2]! : sh[3]!;
     baked = dir !== "NE";
@@ -352,8 +384,11 @@ function draw8(
   else if (kick > 0.1) frame = sh[5]!;
   else if (scene.threat) frame = sh[2]!;
   else frame = sh[Math.floor(t * 1.6) % 2]!;
-  const [fx, fy, fw, fh, ax, ay, mx, my] = frame as unknown as number[];
+  const [fx, fy, fw, fh, ax, ay, mx0, my0] = frame as unknown as number[];
   const s = 1 / HERO8_PX;
+  // С туловищем из aim8 дуло берём из него (без отражения).
+  const mx = torso ? torso[6]! * flip : mx0;
+  const my = torso ? torso[7]! : my0;
   const bodyY = p.y + 6 - hop * 0.35;
   const recoil = moving && armed ? kick * 1.6 : 0;
   const bx = p.x - Math.cos(aim) * recoil;
@@ -374,8 +409,35 @@ function draw8(
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();
   ctx.translate(bx, by);
-  ctx.scale(flip * s, s);
-  ctx.drawImage(img, fx!, fy!, fw!, fh!, -ax!, -ay!, fw!, fh!);
+  if (torso && atlasAim) {
+    const [tx, ty, tw, th, tax, tay] = torso as unknown as number[];
+    if (legs) {
+      // Ноги — нижняя треть кадра бега, туловище — всё выше пояса из прицела; шов прячется под ремнём.
+      const [lx, ly, lw, lh, lax, lay] = legs.f as unknown as number[];
+      const hip = 52;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-80, -hip * s, 160, 80);
+      ctx.clip();
+      ctx.scale(legs.flip * s, s);
+      ctx.drawImage(img, lx!, ly!, lw!, lh!, -lax!, -lay!, lw!, lh!);
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-80, -200, 160, 200 - (hip - 6) * s);
+      ctx.clip();
+      ctx.scale(s, s);
+      ctx.drawImage(atlasAim, tx!, ty!, tw!, th!, -tax!, -tay!, tw!, th!);
+      ctx.restore();
+    } else {
+      // В листе aim8 ноги чуть выше земли, чем в основном атласе — опускаем на тень.
+      ctx.scale(s, s);
+      ctx.drawImage(atlasAim, tx!, ty!, tw!, th!, -tax!, -tay! + 16, tw!, th!);
+    }
+  } else {
+    ctx.scale(flip * s, s);
+    ctx.drawImage(img, fx!, fy!, fw!, fh!, -ax!, -ay!, fw!, fh!);
+  }
   ctx.restore();
   if (armed && !baked && kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
   ctx.restore();
