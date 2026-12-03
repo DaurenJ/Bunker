@@ -327,6 +327,40 @@ const LEG_SECT: readonly ["S" | "SE" | "E" | "N", number][] = [
   ["N", 1],
 ];
 
+/** Состояние героя из двух половин между кадрами (чтобы ничего не мигало на границах). */
+type SplitState = { back: boolean; leg: number; torso: number; combatT: number };
+const splitStates = new WeakMap<object, SplitState>();
+function splitState(p: object): SplitState {
+  let st = splitStates.get(p);
+  if (!st) {
+    st = { back: false, leg: -1, torso: -1, combatT: -99 };
+    splitStates.set(p, st);
+  }
+  return st;
+}
+
+/** Сектор 45° (0 E, 1 SE, 2 S …) с запасом: меняется, только когда угол ушёл от прежнего дальше 30°. */
+function stickySector(a: number, prev: number): number {
+  const sec = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  if (prev < 0 || prev === sec) return sec;
+  const c = prev * (Math.PI / 4);
+  const d = Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c)));
+  return d > Math.PI / 6 ? sec : prev;
+}
+
+/** Обычная высота ремня над землёй для набора ног (медиана кадров бега). */
+const legH = new Map<string, number>();
+function legHeight(dir: string): number {
+  let h = legH.get(dir);
+  if (h === undefined) {
+    const list = HERO_SPLIT.legs[dir as keyof typeof HERO_SPLIT.legs] as unknown as readonly (readonly number[])[];
+    const v = list.map((f) => f[6]!).sort((a, b) => a - b);
+    h = v[Math.floor(v.length / 2)]!;
+    legH.set(dir, h);
+  }
+  return h;
+}
+
 function drawSplit(
   ctx: CanvasRenderingContext2D,
   p: Body,
@@ -340,29 +374,31 @@ function drawSplit(
 ) {
   const img = atlasSplit!;
   const s = 1 / HERO8_PX;
+  const st = splitState(p);
   // Ноги смотрят туда же, куда туловище (разница не больше 90°): если цель сзади,
   // герой разворачивается целиком и бежит спиной вперёд — кадры шага идут в обратную сторону.
+  // Пороги с запасом, чтобы на границе ноги не мигали туда-сюда.
   let legA = moving ? Math.atan2(p.vy, p.vx) : aim;
-  let back = false;
   if (moving) {
     const d = Math.abs(Math.atan2(Math.sin(aim - legA), Math.cos(aim - legA)));
-    if (d > Math.PI * 0.6) {
-      legA += Math.PI;
-      back = true;
-    }
-  }
-  const ms = ((Math.round(legA / (Math.PI / 4)) % 8) + 8) % 8;
-  const [ld, lflip] = LEG_SECT[ms]!;
+    if (st.back ? d < Math.PI * 0.45 : d > Math.PI * 0.65) st.back = !st.back;
+    if (st.back) legA += Math.PI;
+  } else st.back = false;
+  st.leg = stickySector(legA, st.leg);
+  st.torso = stickySector(aim, st.torso);
+  const [ld, lflip] = LEG_SECT[st.leg]!;
   const legsList = HERO_SPLIT.legs[ld] as unknown as readonly (readonly number[])[];
   const nRun = legsList.length - 1;
   const step = Math.floor(p.animT / 4.4) % nRun;
-  const li = moving ? 1 + (back ? nRun - 1 - step : step) : 0;
+  const li = moving ? 1 + (st.back ? nRun - 1 - step : step) : 0;
   const L = legsList[li]!;
-  const T = HERO_SPLIT.torso[torsoIndex(aim)] as unknown as readonly number[];
+  const T = HERO_SPLIT.torso[torsoIndex(st.torso * (Math.PI / 4))] as unknown as readonly number[];
   const groundY = p.y + 6 - hop * 0.35;
-  // Ремень: высота ног над землёй (у каждого кадра своя — шаг поднимает таз).
+  // Ремень на постоянной высоте для направления + плавное покачивание на шаге:
+  // если брать высоту каждого кадра, туловище прыгает вверх-вниз рывками.
   const beltX = p.x;
-  const beltY = groundY - L[6]! * s;
+  const bob = moving ? Math.abs(Math.sin((p.animT / 4.4) * (Math.PI / 2))) * 1.6 : 0;
+  const beltY = groundY - legHeight(ld) * s - bob;
   // Отдача: туловище чуть назад от цели.
   const rk = kick * 2.2;
   const tbx = beltX - Math.cos(aim) * rk;
@@ -388,6 +424,13 @@ function drawSplit(
   ctx.restore();
   if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
   ctx.restore();
+}
+
+/** Боевой вид держится ещё 1.5 с после боя — иначе герой мигает между двумя видами. */
+function inCombat(p: object, t: number, now: boolean): boolean {
+  const st = splitState(p);
+  if (now) st.combatT = t;
+  return t - st.combatT < 1.5;
 }
 
 /** Кадр прицела/выстрела из aim8 по углу цели (без отражения). */
@@ -467,7 +510,7 @@ function draw8(
   } else if (scene.act === "reload" && !moving && set.reload) {
     frame = at(set.reload, scene.actK);
     armed = false;
-  } else if (atlasSplit && (scene.threat || kick > 0.1)) {
+  } else if (atlasSplit && inCombat(p, t, scene.threat || kick > 0.1)) {
     // В бою — герой из двух половин: ноги бегут по движению, туловище целится в зомби.
     drawSplit(ctx, p, t, aim, moving, kick, hop, weapon, muzzleOut);
     return;
