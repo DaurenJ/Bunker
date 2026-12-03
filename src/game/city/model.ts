@@ -601,7 +601,7 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       // Завал машин: вплотную поперёк улицы, часть за краем карты, пара горит.
       let fires = 0;
       for (let i = 0; i < 7; i++) {
-        const q = at(-40 - r() * 70, ((i / 6) * 2 - 1) * g.w * 0.55);
+        const q = at(14 + r() * 40, ((i / 6) * 2 - 1) * g.w * 0.55);
         const type = r() < 0.25 ? "bus" : r() < 0.4 ? "truck" : pickVehicle(r);
         add(type, q.x, q.y, alongA + (r() - 0.5) * 1.6, { ...wear(type), dmg: 0.6 + r() * 0.4 }, true);
       }
@@ -650,6 +650,13 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const solids: Circle[] = [];
       for (let j = -1; j <= 1.001; j += 0.25) solids.push({ x: c.x + j * (rx - ry * 0.5), y: c.y, r: ry * 0.85 * Math.sqrt(1 - j * j * 0.5) });
       add("sinkhole", c.x, c.y, 0, { dmg: 0, size, solids }, true);
+      // На боковых краях яма идёт вдоль дороги — тротуары по бокам перекрываем кучами мусора.
+      if (!horizontal) {
+        for (const sd of [-1, 1]) {
+          const j = at(30, sd * (g.w / 2 + 6));
+          add("junk", j.x, j.y, 0, { dmg: 0, size: 74, hue: sd > 0 ? 1 : 0, solids: [{ x: j.x, y: j.y - 10, r: 30 }, { x: j.x + (g.side === 2 ? 34 : -34), y: j.y - 10, r: 26 }] }, true);
+        }
+      }
       const q = at((horizontal ? ry : rx) * 2 + 60, (r() < 0.5 ? -1 : 1) * g.w * 0.3);
       const type = pickVehicle(r);
       add(type, q.x, q.y, alongA + (r() - 0.5) * 1.2, { ...wear(type), dmg: 0.5 + r() * 0.4 });
@@ -720,8 +727,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
 
   // Дома стоят ровными рядами вплотную к границе, лицом к городу. Проёмы дорог оставлены под ворота.
   const blocks: Building[] = [];
-  const GAP = 20;
-  const gapAt = (sd: number, t: number) => gates.some((g) => g.side === sd && Math.abs((sd < 2 ? g.x : g.y) - t) < g.w / 2 + 34);
+  // Дома стоят вплотную к краю карты: между газоном и стеной нет недоступной полосы.
+  const GAP = -6;
+  const gapAt = (sd: number, t: number) => gates.some((g) => g.side === sd && Math.abs((sd < 2 ? g.x : g.y) - t) < g.w / 2 - 6);
   // ring 0 — дома у края карты; ring 1–2 — ряды за ними, чтобы за краем был город, а не пустота.
   const row = (sd: 0 | 1 | 2 | 3, ring = 0) => {
     const horizontal = sd < 2;

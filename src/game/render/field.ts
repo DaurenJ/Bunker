@@ -25,7 +25,6 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     const fr = cam.x + halfW + 40;
     const fb = cam.y + halfH + 70;
     paintCityGround(ctx, sim.city, fl, ft, fr, fb, 1, zoom * dpr);
-    paintCityProps(ctx, sim.city, fl - 80, ft - 120, fr + 80, fb + 80, nowS, (p) => p.role === "getaway" || p.covers.length === 0 || p.covers.some((ci) => sim.covers[ci]?.alive));
     const city = sim.city;
     ctx.save();
     ctx.beginPath();
@@ -37,6 +36,8 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     ctx.fillStyle = "rgba(14, 16, 20, 0.45)";
     ctx.fill("evenodd");
     ctx.restore();
+    // Предметы — поверх асфальта за краем: завал машин на выезде виден целиком.
+    paintCityProps(ctx, sim.city, fl - 80, ft - 120, fr + 80, fb + 80, nowS, (p) => p.role === "getaway" || p.covers.length === 0 || p.covers.some((ci) => sim.covers[ci]?.alive));
     paintCityRim(ctx, city, fl - 400, ft - 500, fr + 400, fb + 500, sim.light, nowS);
     paintCityWalls(ctx, city, fl - 200, ft - 200, fr + 200, fb + 200, nowS);
     return;
