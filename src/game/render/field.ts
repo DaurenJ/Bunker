@@ -140,8 +140,10 @@ function friendDanger(sim: Sim): number {
 
 // ───────── Неподвижная земля поля кусками ─────────
 
-const GCH = 384;
+const GCH = 256;
 const GPAD = 30;
+/** Сколько кусков держим: экран + запас по краю. */
+const GCAP = 80;
 let cityCached = true;
 const groundChunks = new Map<string, HTMLCanvasElement>();
 
@@ -149,19 +151,20 @@ function dropFieldGround() {
   cityCached = true;
   if (!groundChunks.size) return;
   groundChunks.clear();
-  groundOrder.length = 0;
   groundKey = "";
 }
-const groundOrder: string[] = [];
 let groundKey = "";
+let groundS = 0;
 
 function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number) {
-  const s = Math.max(0.75, Math.min(1.25, Math.round(pxPerWorld * 4) / 4));
+  // Масштаб кусков с запасом: «удар» зумом при взрыве не должен перестраивать всю землю.
+  const raw = Math.max(0.75, Math.min(1, pxPerWorld));
+  if (!groundS || Math.abs(raw - groundS) > 0.2) groundS = Math.round(raw * 4) / 4;
+  const s = groundS;
   // Ключ: вид земли, лужи и масштаб. Смена этапа или зума — новые куски.
   const key = `${sim.ground}|${s}|${sim.ponds.map((p) => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.rx)}`).join(";")}`;
   if (key !== groundKey) {
     groundChunks.clear();
-    groundOrder.length = 0;
     groundKey = key;
   }
   const pondTrig = sim.ponds.map((p) => ({ p, c: Math.cos(-p.rot), sn: Math.sin(-p.rot) }));
@@ -177,39 +180,69 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
     }
     return false;
   };
+  const build = (cx: number, cy: number) => {
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil((GCH + GPAD * 2) * s);
+    cv.height = Math.ceil((GCH + GPAD * 2) * s);
+    const g = cv.getContext("2d")!;
+    g.scale(s, s);
+    const x0 = cx * GCH - GPAD;
+    const y0 = cy * GCH - GPAD;
+    g.translate(-x0, -y0);
+    const x1 = x0 + GCH + GPAD * 2;
+    const y1 = y0 + GCH + GPAD * 2;
+    paintDirt(g, sim.ground, x0, y0, x1, y1, blocked);
+    g.save();
+    const dry = new Path2D();
+    dry.rect(x0 - 40, y0 - 40, x1 - x0 + 80, y1 - y0 + 80);
+    for (const p of sim.ponds) dry.ellipse(p.x, p.y, p.rx + 6, p.ry + 6, p.rot, 0, Math.PI * 2);
+    g.clip(dry, "evenodd");
+    paintRelief(g, x0, y0, x1, y1);
+    g.restore();
+    groundChunks.set(`${cx},${cy}`, cv);
+    // Самые старые — первые в Map: выкидываем их.
+    while (groundChunks.size > GCAP) groundChunks.delete(groundChunks.keys().next().value!);
+    return cv;
+  };
+  // Новые куски строим по времени: не больше ~4 мс за кадр (на телефоне один кусок — уже заметная пауза).
+  const t0 = performance.now();
+  const first = groundChunks.size === 0;
   let built = 0;
-  for (let cy = Math.floor(t / GCH); cy <= Math.floor(b / GCH); cy++) {
-    for (let cx = Math.floor(l / GCH); cx <= Math.floor(r / GCH); cx++) {
+  const canBuild = () => first ? built < 40 : built === 0 || performance.now() - t0 < 4;
+  const gl = Math.floor(l / GCH);
+  const gt = Math.floor(t / GCH);
+  const gr = Math.floor(r / GCH);
+  const gb = Math.floor(b / GCH);
+  for (let cy = gt; cy <= gb; cy++) {
+    for (let cx = gl; cx <= gr; cx++) {
       const k = `${cx},${cy}`;
       let cv = groundChunks.get(k);
-      if (!cv) {
-        // Не больше двух новых кусков за кадр, кроме первого кадра.
-        if (built >= (groundChunks.size === 0 ? 12 : 1)) continue;
-        built++;
-        cv = document.createElement("canvas");
-        cv.width = Math.ceil((GCH + GPAD * 2) * s);
-        cv.height = Math.ceil((GCH + GPAD * 2) * s);
-        const g = cv.getContext("2d")!;
-        g.scale(s, s);
-        const x0 = cx * GCH - GPAD;
-        const y0 = cy * GCH - GPAD;
-        g.translate(-x0, -y0);
-        const x1 = x0 + GCH + GPAD * 2;
-        const y1 = y0 + GCH + GPAD * 2;
-        paintDirt(g, sim.ground, x0, y0, x1, y1, blocked);
-        g.save();
-        const dry = new Path2D();
-        dry.rect(x0 - 40, y0 - 40, x1 - x0 + 80, y1 - y0 + 80);
-        for (const p of sim.ponds) dry.ellipse(p.x, p.y, p.rx + 6, p.ry + 6, p.rot, 0, Math.PI * 2);
-        g.clip(dry, "evenodd");
-        paintRelief(g, x0, y0, x1, y1);
-        g.restore();
+      if (cv) {
+        // Освежаем место в очереди: видимые куски не выкидываются.
+        groundChunks.delete(k);
         groundChunks.set(k, cv);
-        groundOrder.push(k);
-        while (groundOrder.length > 16) groundChunks.delete(groundOrder.shift()!);
+      } else {
+        if (!canBuild()) continue;
+        built++;
+        cv = build(cx, cy);
       }
       // Края кусков пересекаются на GPAD: рисуем только середину, без швов.
       ctx.drawImage(cv, GPAD * s, GPAD * s, GCH * s, GCH * s, cx * GCH, cy * GCH, GCH, GCH);
+    }
+  }
+  // Запас вокруг экрана: строим заранее, пока есть время в кадре, — при движении кусок уже готов.
+  if (first) return;
+  {
+    const ring = 1;
+    for (let cy = gt - ring; cy <= gb + ring; cy++) {
+      for (let cx = gl - ring; cx <= gr + ring; cx++) {
+        if (cx >= gl && cx <= gr && cy >= gt && cy <= gb) continue;
+        if (groundChunks.has(`${cx},${cy}`)) continue;
+        // Один кусок запаса за кадр и только если кадр ещё лёгкий.
+        if (performance.now() - t0 > 3) return;
+        build(cx, cy);
+        return;
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
 // Только рисование. Размеры подогнаны под стены из world.ts (внешняя стена на ±500 / -620 / 600,
 // внутренние на x=-190, x=210 и y=-250, проёмы в них — на (−190,30), (210,140), (0,−250) и (0,600)).
 
-import { asset } from "./asset";
+import { asset, keepDecoded, type Pic } from "./asset";
 import { drawGirl, girlReady } from "./render/girlArt";
 
 type Ctx = CanvasRenderingContext2D;
@@ -51,7 +51,7 @@ const FLOOR_ART = {
   storage: 320,
 } as const;
 type FloorArt = keyof typeof FLOOR_ART;
-const floorImgs: Partial<Record<FloorArt, HTMLImageElement>> = {};
+const floorImgs: Partial<Record<FloorArt, Pic>> = {};
 let floorsStarted = false;
 
 export function loadFloorArt(): void {
@@ -60,13 +60,9 @@ export function loadFloorArt(): void {
   for (const k of Object.keys(FLOOR_ART) as FloorArt[]) {
     const im = new Image();
     im.onload = () => {
-      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-      void im
-        .decode()
-        .catch(() => {})
-        .finally(() => {
-          floorImgs[k] = im;
-        });
+      keepDecoded(im, (src) => {
+        floorImgs[k] = src;
+      });
     };
     im.src = asset(`sprites/floors/${k}.webp`);
   }
@@ -109,12 +105,12 @@ const FURN = [
   "crates",
 ] as const;
 type Furn = (typeof FURN)[number];
-const furnImgs: Partial<Record<Furn, HTMLImageElement>> = {};
+const furnImgs: Partial<Record<Furn, Pic>> = {};
 
 // Дверь бункера, завал и раскладушка с раненым — картинками.
 const DOOR = ["leaf", "leaf-broken", "jamb", "rubble", "rubble2", "cot", "door34", "door34-broken", "rubble34", "cot34"] as const;
 type DoorImg = (typeof DOOR)[number];
-const doorImgs: Partial<Record<DoorImg, HTMLImageElement>> = {};
+const doorImgs: Partial<Record<DoorImg, Pic>> = {};
 
 /** Картинка двери: центр (x, y), ширина w. false — не готова. */
 function doorArt(ctx: Ctx, k: DoorImg, x: number, y: number, w: number): boolean {
@@ -129,26 +125,18 @@ function loadFurniture(): void {
   for (const k of DOOR) {
     const im = new Image();
     im.onload = () => {
-      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-      void im
-        .decode()
-        .catch(() => {})
-        .finally(() => {
-          doorImgs[k] = im;
-        });
+      keepDecoded(im, (src) => {
+        doorImgs[k] = src;
+      });
     };
     im.src = asset(`sprites/door/${k}.webp`);
   }
   for (const k of FURN) {
     const im = new Image();
     im.onload = () => {
-      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-      void im
-        .decode()
-        .catch(() => {})
-        .finally(() => {
-          furnImgs[k] = im;
-        });
+      keepDecoded(im, (src) => {
+        furnImgs[k] = src;
+      });
     };
     im.src = asset(`sprites/furniture/${k}.webp`);
   }

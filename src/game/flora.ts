@@ -739,7 +739,6 @@ const STEP = CH / RES;
 const LX = -0.62;
 const LY = -0.78;
 const relief = new Map<string, HTMLCanvasElement | null>();
-let builtThisFrame = 0;
 
 function buildChunk(cx: number, cy: number) {
   // С запасом в 2 текселя по краям, чтобы стыки кусков были незаметны.
@@ -811,9 +810,12 @@ function buildChunk(cx: number, cy: number) {
   return cv;
 }
 
-/** Рельеф: мягкая светотень холмов и низин. Куски мира строятся один раз и кэшируются. */
+/**
+ * Рельеф: мягкая светотень холмов и низин. Куски мира строятся один раз и кэшируются.
+ * Рисуется только в запечённую землю, поэтому недостающие куски строятся сразу:
+ * пропуск остался бы в земле навсегда.
+ */
 export function paintRelief(ctx: Ctx, left: number, top: number, right: number, bottom: number) {
-  builtThisFrame = 0;
   const c0 = Math.floor(left / CH);
   const c1 = Math.floor(right / CH);
   const r0 = Math.floor(top / CH);
@@ -823,11 +825,9 @@ export function paintRelief(ctx: Ctx, left: number, top: number, right: number, 
       const key = cx + "," + cy;
       let cv = relief.get(key);
       if (cv === undefined) {
-        if (builtThisFrame >= 1) continue;
-        builtThisFrame++;
         cv = buildChunk(cx, cy);
         relief.set(key, cv);
-        if (relief.size > 48) {
+        if (relief.size > 32) {
           const first = relief.keys().next().value;
           if (first !== undefined) relief.delete(first);
         }

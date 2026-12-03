@@ -1,14 +1,14 @@
 // Герой из нарисованных кадров (бег, стойка, рывок, ранение, смерть) и оружие в руках.
 // Кадры смотрят вправо; влево герой отражается. Оружие поворачивается к цели, при выстреле — отдача и вспышка.
-import { asset } from "../asset";
+import { asset, keepDecoded, type Pic } from "../asset";
 import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_FRAMES, HERO_PX, HERO_SPLIT } from "./heroArt";
 
 type GunId = keyof typeof GUN_ART;
 
-let atlas: HTMLImageElement | null = null;
-let atlas8: HTMLImageElement | null = null;
-let atlasAim: HTMLImageElement | null = null;
-let atlasSplit: HTMLImageElement | null = null;
+let atlas: Pic | null = null;
+let atlas8: Pic | null = null;
+let atlasAim: Pic | null = null;
+let atlasSplit: Pic | null = null;
 const guns: Partial<Record<GunId, HTMLImageElement>> = {};
 let started = false;
 
@@ -18,46 +18,30 @@ export function loadHeroArt(): void {
   started = true;
   const img = new Image();
   img.onload = () => {
-    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-    void img
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        atlas = img;
-      });
+    keepDecoded(img, (src) => {
+      atlas = src;
+    });
   };
   img.src = asset("sprites/hero.webp");
   const img8 = new Image();
   img8.onload = () => {
-    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-    void img8
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        atlas8 = img8;
-      });
+    keepDecoded(img8, (src) => {
+      atlas8 = src;
+    });
   };
   img8.src = asset("sprites/hero8.webp");
   const imgA = new Image();
   imgA.onload = () => {
-    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-    void imgA
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        atlasAim = imgA;
-      });
+    keepDecoded(imgA, (src) => {
+      atlasAim = src;
+    });
   };
   imgA.src = asset("sprites/hero8b.webp");
   const imgS = new Image();
   imgS.onload = () => {
-    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
-    void imgS
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        atlasSplit = imgS;
-      });
+    keepDecoded(imgS, (src) => {
+      atlasSplit = src;
+    });
   };
   imgS.src = asset("sprites/herosplit.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
@@ -246,7 +230,7 @@ export function drawHeroSprite(
     }
   }
 
-  const blink = !dead && !dashing && p.iframes > 0 && Math.sin(t * 38) > 0;
+  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
   ctx.save();
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();
@@ -409,7 +393,7 @@ function drawSplit(
     muzzleOut.x = muzX - p.x;
     muzzleOut.y = muzY - p.y;
   }
-  const blink = p.iframes > 0 && Math.sin(t * 38) > 0;
+  const blink = p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
   ctx.save();
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();
@@ -568,7 +552,7 @@ function draw8(
       muzzleOut.y = -28 + Math.sin(aim) * 12;
     }
   }
-  const blink = !dead && !dashing && p.iframes > 0 && Math.sin(t * 38) > 0;
+  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
   ctx.save();
   if (blink) ctx.globalAlpha *= 0.55;
   ctx.save();

@@ -1798,7 +1798,7 @@ export function drawHero(
 
   const P = palette(hurt);
   ctx.save();
-  if (!dead && roll < 0 && p.iframes > 0 && Math.sin(t * 38) > 0) ctx.globalAlpha *= 0.55;
+  if (!dead && roll < 0 && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0) ctx.globalAlpha *= 0.55;
   ctx.translate(p.x, p.y - hop * 0.35);
   const topple = dead ? smooth((deadK - 0.4) / 0.6) : 0;
   if (dead) {

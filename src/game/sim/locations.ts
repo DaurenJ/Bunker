@@ -152,8 +152,13 @@ export const locationsMethods = {
       const d = Math.hypot(h.x - p.x, h.y - p.y) || 1;
       if (d > 12) {
         const step = Math.min(d, 240 * dt);
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += ((h.x - p.x) / d) * step;
         p.y += ((h.y - p.y) / d) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(h.y - p.y, h.x - p.x);
         p.animT += dt * 16;
       }
@@ -227,8 +232,13 @@ export const locationsMethods = {
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
       if (d > 8) {
         const step = Math.min(d, 160 * dt);
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += ((tx - p.x) / d) * step;
         p.y += ((ty - p.y) / d) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 14;
       }
@@ -603,8 +613,13 @@ export const locationsMethods = {
       const md = Math.hypot(mx, my) || 1;
       const step = Math.min(d, 200 * dt);
       if (d > 1) {
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += (mx / md) * step;
         p.y += (my / md) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(my, mx);
         p.animT += dt * 16;
       }
@@ -719,8 +734,13 @@ export const locationsMethods = {
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
       if (d > 8) {
         const step = Math.min(d, 280 * dt);
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += ((tx - p.x) / d) * step;
         p.y += ((ty - p.y) / d) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 16;
       }
@@ -785,8 +805,13 @@ export const locationsMethods = {
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
       if (d > 4) {
         const step = Math.min(d, 150 * dt);
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += ((tx - p.x) / d) * step;
         p.y += ((ty - p.y) / d) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 14;
       }
@@ -818,8 +843,13 @@ export const locationsMethods = {
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
       if (d > 6) {
         const step = Math.min(d, 210 * dt);
+        const ox0 = p.x;
+        const oy0 = p.y;
         p.x += ((tx - p.x) / d) * step;
         p.y += ((ty - p.y) / d) * step;
+        // Скорость для рисования: иначе герой скользит стоя, без шагов.
+        p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
+        p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 14;
       }
@@ -840,13 +870,16 @@ export const locationsMethods = {
       if (d > 8) {
         const step = Math.min(d, 170 * dt);
         p.y -= step;
+        p.vx = 0;
+        p.vy = -step / Math.max(dt, 1e-4);
         p.facing = -Math.PI / 2;
         p.animT += dt * 14;
       }
       if (d <= 8 || ride.t > 3.4) {
         this.arrival = null;
         this.heroHidden = false;
-        p.iframes = 0.8;
+        // Без неуязвимости после входа: иначе герой мигает, хотя его никто не бил.
+        p.iframes = 0;
         p.vx = 0;
         p.vy = 0;
         p.facing = -Math.PI / 2;
