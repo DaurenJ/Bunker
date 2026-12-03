@@ -3,6 +3,7 @@ import { asset } from "../asset";
 import type { Ctx, CityProp } from "./model";
 
 const NAMES = ["lamp", "bench-h", "bench-v", "bin", "hydrant", "barrier-h", "barrier-v", "bush", "bush-small", "stump"] as const;
+const BLOCK = ["shop", "house", "gas", "kiosk", "busstop", "parking", "planters", "slide", "swing", "sandbox"] as const;
 type Name = (typeof NAMES)[number];
 const imgs: Partial<Record<Name, HTMLImageElement>> = {};
 let started = false;
@@ -17,6 +18,31 @@ export function loadSmallArt(): void {
     };
     im.src = asset(`sprites/city/small/${n}.webp`);
   }
+  for (const n of BLOCK) {
+    const im = new Image();
+    im.onload = () => {
+      blockImgs[n] = im;
+    };
+    im.src = asset(`sprites/city/block/${n}.webp`);
+  }
+}
+
+const blockImgs: Partial<Record<(typeof BLOCK)[number], HTMLImageElement>> = {};
+
+/** Постройка квартала: основанием (нижним краем) в точке предмета, шириной p.size. */
+function drawBlockProp(ctx: Ctx, p: CityProp): boolean {
+  const im = blockImgs[p.type as (typeof BLOCK)[number]];
+  if (!im) return false;
+  const w = p.size ?? im.width;
+  const h = (im.height / im.width) * w;
+  if (p.type !== "parking" && p.type !== "sandbox") {
+    ctx.fillStyle = "rgba(10,10,8,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(p.x + 6, p.y + 2, w * 0.5, Math.min(14, h * 0.12), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.drawImage(im, p.x - w / 2, p.y - h, w, h);
+  return true;
 }
 
 /** Картинка, ширина в игровых единицах и точка опоры (доля ширины от левого края). */
@@ -44,6 +70,7 @@ function pick(p: CityProp): [Name, number, number] | null {
 
 /** Рисует предмет картинкой, основанием в точке предмета. false — нет картинки. */
 export function drawSmallArt(ctx: Ctx, p: CityProp): boolean {
+  if ((BLOCK as readonly string[]).includes(p.type)) return drawBlockProp(ctx, p);
   const k = pick(p);
   if (!k) return false;
   const [name, w, anchor] = k;

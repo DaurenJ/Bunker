@@ -50,7 +50,16 @@ export type PropType =
   /** Провал дороги. */
   | "sinkhole"
   /** Куча мусора в щели между домами. */
-  | "junk";
+  | "junk"
+  /** Постройки внутри кварталов (картинки 3/4). */
+  | "shop"
+  | "house"
+  | "gas"
+  | "parking"
+  | "planters"
+  | "slide"
+  | "swing"
+  | "sandbox";
 
 
 export type CityProp = {
@@ -647,6 +656,68 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     }
   }
 
+  // Кварталы: вместо пустых газонов — магазины, домики, заправка, киоски, остановки, площадки, парковки.
+  // Картинки не поворачиваются (вид 3/4): основание — нижний край картинки в точке (x, y).
+  {
+    // [вид, ширина, высота картинки (доли ширины), твёрдый ли]
+    const KINDS: [PropType, number, number, boolean][] = [
+      ["shop", 210, 0.56, true],
+      ["house", 230, 0.54, true],
+      ["gas", 200, 0.6, true],
+      ["kiosk", 84, 0.87, true],
+      ["busstop", 120, 0.64, true],
+      ["parking", 200, 0.63, false],
+      ["planters", 150, 0.6, true],
+    ];
+    const clearOfRoads = (x0: number, y0: number, x1: number, y1: number) => {
+      for (const road of roads) {
+        const need = road.w / 2 + 46;
+        for (const [qx, qy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2], [(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1], [x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2]] as const) {
+          if (distToRoad(road, qx, qy) < need) return false;
+        }
+      }
+      return true;
+    };
+    const spots: P[] = [];
+    for (let gy = -hh + 200; gy < hh - 60; gy += 60) for (let gx = -hw + 140; gx < hw - 140; gx += 60) spots.push([gx + (r() - 0.5) * 30, gy + (r() - 0.5) * 30]);
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [spots[i], spots[j]] = [spots[j]!, spots[i]!];
+    }
+    let placed = 0;
+    let k = Math.floor(r() * KINDS.length);
+    for (const [x, y] of spots) {
+      if (placed >= 16) break;
+      const [type, w, hk, solid] = KINDS[k % KINDS.length]!;
+      const h = w * hk;
+      if (Math.hypot(x, y - h / 2) < LOT_R + 120) continue;
+      if (!clearOfRoads(x - w / 2 - 10, y - h - 10, x + w / 2 + 10, y + 14)) continue;
+      // Твёрдое основание: ряды кругов по низу фасада и глубже под крышей.
+      const solids: Circle[] = [];
+      if (solid) {
+        const cr = Math.min(26, h * 0.32);
+        const n = Math.max(2, Math.round(w / (cr * 1.5)));
+        for (const depth of [0.22, 0.6]) {
+          for (let i = 0; i < n; i++) solids.push({ x: x - w / 2 + cr * 0.7 + ((w - cr * 1.4) * i) / (n - 1), y: y - h * depth, r: cr });
+        }
+      }
+      const p = add(type, x, y, 0, { dmg: 0, size: w, solids, hue: Math.floor(r() * 4) });
+      if (!p) continue;
+      if (!solid) taken.push({ x, y: y - h / 2, r: w * 0.5 });
+      placed++;
+      k++;
+    }
+    // Детская площадка: горка, качели, песочница рядом.
+    for (const [x, y] of spots) {
+      if (Math.hypot(x, y) < LOT_R + 140 || !clearOfRoads(x - 110, y - 110, x + 110, y + 20)) continue;
+      const a = add("swing", x, y - 40, 0, { dmg: 0, size: 80, solids: [{ x: x - 30, y: y - 50, r: 10 }, { x: x + 30, y: y - 50, r: 10 }] });
+      if (!a) continue;
+      add("slide", x - 80, y, 0, { dmg: 0, size: 40, solids: [{ x: x - 80, y: y - 14, r: 14 }] }, true);
+      add("sandbox", x + 70, y + 10, 0, { dmg: 0, size: 64, solids: [] }, true);
+      break;
+    }
+  }
+
   // Дома стоят ровными рядами вплотную к границе, лицом к городу. Проёмы дорог оставлены под ворота.
   const blocks: Building[] = [];
   const GAP = 20;
@@ -742,11 +813,14 @@ function vehicleBlock(p: CityProp): Circle[] {
 }
 
 
+/** Постройки кварталов — неразрушимые. */
+const BUILT = new Set<PropType>(["shop", "house", "gas", "kiosk", "busstop", "planters", "slide", "swing", "sandbox", "parking"]);
+
 /** Твёрдые «покрытия» для мира: круги машин и баррикад. */
 export function citySolids(city: City) {
   const out: { x: number; y: number; r: number; hp: number; prop: number; ghost: boolean }[] = [];
   city.props.forEach((p, i) => {
-    const fixed = p.type === "collapse" || p.type === "sinkhole" || p.type === "junk";
+    const fixed = p.type === "collapse" || p.type === "sinkhole" || p.type === "junk" || BUILT.has(p.type);
     const hp = SPEC[p.type]?.hp ?? (fixed ? 1e9 : p.type === "barrier" ? 400 : p.type === "dumpster" ? 120 : 90);
     const veh = isVehicle(p.type);
     const circles = veh ? vehicleBlock(p) : p.solids;
