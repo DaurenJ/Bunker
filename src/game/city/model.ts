@@ -598,15 +598,15 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       continue;
     }
     if (g.block === 0) {
-      // Завал машин: вплотную поперёк улицы, часть за краем карты, пара горит.
+      // Завал машин — на самом краю, в проёме между домами (внутри улица свободна), пара горит.
       let fires = 0;
       for (let i = 0; i < 7; i++) {
-        const q = at(14 + r() * 40, ((i / 6) * 2 - 1) * g.w * 0.55);
+        const q = at(-30 + r() * 40, ((i / 6) * 2 - 1) * g.w * 0.5);
         const type = r() < 0.25 ? "bus" : r() < 0.4 ? "truck" : pickVehicle(r);
         add(type, q.x, q.y, alongA + (r() - 0.5) * 1.6, { ...wear(type), dmg: 0.6 + r() * 0.4 }, true);
       }
-      for (let i = 0, placed = 0; i < 24 && placed < 5; i++) {
-        const q = at(30 + r() * 150, (r() - 0.5) * g.w * 1.1);
+      for (let i = 0, placed = 0; i < 24 && placed < 2; i++) {
+        const q = at(30 + r() * 40, (r() - 0.5) * g.w * 0.9);
         const type = r() < 0.15 ? "truck" : pickVehicle(r);
         const burn = fires < 2 && r() < 0.5;
         const p = add(type, q.x, q.y, alongA + (r() - 0.5) * 2.4, { ...wear(type), dmg: burn ? 0.92 : 0.45 + r() * 0.5, fire: burn, door: r() < 0.4 ? (r() < 0.5 ? -1 : 1) : 0 });
@@ -625,7 +625,8 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const piles = horizontal ? [0] : [-0.3, 0.3];
       for (const k of piles) {
         const size = horizontal ? Math.max(320, g.w * 1.5) : Math.max(230, g.w * 1.15);
-        const deep = horizontal ? size * 0.2 : size * 0.42;
+        // Куча лежит в проёме между домами, на самом краю карты.
+        const deep = horizontal ? size * 0.02 : size * 0.12;
         const c = at(deep, k * g.w);
         const solids: Circle[] = [];
         for (let j = -1; j <= 1.001; j += 0.25) {
@@ -634,11 +635,6 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
         }
         add("collapse", c.x, c.y, 0, { dmg: 0, fire: true, size, hue: horizontal ? 0 : 1, solids }, true);
       }
-      for (let i = 0, placed = 0; i < 12 && placed < 2; i++) {
-        const q = at(160 + r() * 120, (r() - 0.5) * g.w);
-        const type = pickVehicle(r);
-        if (add(type, q.x, q.y, alongA + (r() - 0.5) * 2.4, { ...wear(type), dmg: 0.92, fire: r() < 0.4 })) placed++;
-      }
       continue;
     }
     // Провал: яма во всю ширину дороги прямо у края, вокруг трещины.
@@ -646,20 +642,17 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const size = g.w * 1.4;
       const rx = size * 0.42;
       const ry = rx / 1.4;
-      const c = at((horizontal ? ry : rx) * 0.9, 0);
+      const c = at((horizontal ? ry : rx) * 0.25, 0);
       const solids: Circle[] = [];
       for (let j = -1; j <= 1.001; j += 0.25) solids.push({ x: c.x + j * (rx - ry * 0.5), y: c.y, r: ry * 0.85 * Math.sqrt(1 - j * j * 0.5) });
       add("sinkhole", c.x, c.y, 0, { dmg: 0, size, solids }, true);
       // На боковых краях яма идёт вдоль дороги — тротуары по бокам перекрываем кучами мусора.
       if (!horizontal) {
         for (const sd of [-1, 1]) {
-          const j = at(30, sd * (g.w / 2 + 6));
+          const j = at(10, sd * (g.w / 2 + 6));
           add("junk", j.x, j.y, 0, { dmg: 0, size: 74, hue: sd > 0 ? 1 : 0, solids: [{ x: j.x, y: j.y - 10, r: 30 }, { x: j.x + (g.side === 2 ? 34 : -34), y: j.y - 10, r: 26 }] }, true);
         }
       }
-      const q = at((horizontal ? ry : rx) * 2 + 60, (r() < 0.5 ? -1 : 1) * g.w * 0.3);
-      const type = pickVehicle(r);
-      add(type, q.x, q.y, alongA + (r() - 0.5) * 1.2, { ...wear(type), dmg: 0.5 + r() * 0.4 });
     }
   }
 
@@ -740,7 +733,7 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     while (t < span) {
       const w = 150 + r() * 120;
       const mid = t + w / 2;
-      if (ring === 0 && (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w))) {
+      if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w)) {
         t += 40;
         continue;
       }

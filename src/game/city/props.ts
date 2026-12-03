@@ -8,7 +8,8 @@ import { blockArtReady, blockSize, drawBlock } from "./blockArt";
 import { drawSmallArt } from "./smallArt";
 
 // Кэш спрайтов и отрисовка предметов
-const SK = 2;
+// Кэш спрайтов в 1.5× (было 2×): меньше памяти на телефонах.
+const SK = 1.5;
 
 let spriteGen = -1;
 
@@ -227,4 +228,11 @@ export function paintCityProps(
       ctx.restore();
     }
   }
+}
+
+
+/** Освободить кэш спрайтов предметов города. */
+export function dropCityProps(): void {
+  sprites.clear();
+  spriteGen = -1;
 }

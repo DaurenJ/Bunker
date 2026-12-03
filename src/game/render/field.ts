@@ -1,6 +1,6 @@
 import { ARENA, BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_X, BUNKER_Y, Sim, TURRET_REBUILD } from "../world";
 import { drawBunkerInside, paintBunker } from "../bunker";
-import { cityOutside, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
+import { cityOutside, dropCityGround, dropCityProps, paintCityGround, paintRoadsOutside, paintCityProps, paintCityRim, paintCityWalls } from "../city";
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
 import { drawShip, drawTunnel } from "./scene";
@@ -26,6 +26,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     const fb = cam.y + halfH + 70;
     paintCityGround(ctx, sim.city, fl, ft, fr, fb, 1, zoom * dpr);
     const city = sim.city;
+    dropFieldGround();
     ctx.save();
     ctx.beginPath();
     ctx.rect(fl - 500, ft - 500, fr - fl + 1000, fb - ft + 1000);
@@ -33,7 +34,12 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     // За краем — асфальт дворов и проездов, притемнённый: туда не пройти.
     ctx.fillStyle = cityOutside(ctx);
     ctx.fill("evenodd");
-    ctx.fillStyle = "rgba(14, 16, 20, 0.45)";
+    // Улицы уходят дальше в город между домами.
+    ctx.save();
+    ctx.clip("evenodd");
+    paintRoadsOutside(ctx, city);
+    ctx.restore();
+    ctx.fillStyle = "rgba(14, 16, 20, 0.35)";
     ctx.fill("evenodd");
     ctx.restore();
     // Предметы — поверх асфальта за краем: завал машин на выезде виден целиком.
@@ -94,6 +100,12 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ft = cam.y - halfH - 30;
   const fr = cam.x + halfW + 30;
   const fb = cam.y + halfH + 50;
+  // Город позади — его кэши больше не нужны.
+  if (cityCached) {
+    dropCityGround();
+    dropCityProps();
+    cityCached = false;
+  }
   // Грязь и рельеф неподвижны: рисуем кусками один раз и дальше копируем (раньше — каждый кадр).
   paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr);
   paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked);
@@ -143,12 +155,21 @@ function friendDanger(sim: Sim): number {
 
 const GCH = 384;
 const GPAD = 30;
+let cityCached = true;
 const groundChunks = new Map<string, HTMLCanvasElement>();
+
+function dropFieldGround() {
+  cityCached = true;
+  if (!groundChunks.size) return;
+  groundChunks.clear();
+  groundOrder.length = 0;
+  groundKey = "";
+}
 const groundOrder: string[] = [];
 let groundKey = "";
 
 function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number) {
-  const s = Math.max(0.75, Math.min(1.75, Math.round(pxPerWorld * 4) / 4));
+  const s = Math.max(0.75, Math.min(1.25, Math.round(pxPerWorld * 4) / 4));
   // Ключ: вид земли, лужи и масштаб. Смена этапа или зума — новые куски.
   const key = `${sim.ground}|${s}|${sim.ponds.map((p) => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.rx)}`).join(";")}`;
   if (key !== groundKey) {
@@ -176,7 +197,7 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
       let cv = groundChunks.get(k);
       if (!cv) {
         // Не больше двух новых кусков за кадр, кроме первого кадра.
-        if (built >= (groundChunks.size === 0 ? 12 : 2)) continue;
+        if (built >= (groundChunks.size === 0 ? 12 : 1)) continue;
         built++;
         cv = document.createElement("canvas");
         cv.width = Math.ceil((GCH + GPAD * 2) * s);
@@ -198,7 +219,7 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
         g.restore();
         groundChunks.set(k, cv);
         groundOrder.push(k);
-        while (groundOrder.length > 30) groundChunks.delete(groundOrder.shift()!);
+        while (groundOrder.length > 16) groundChunks.delete(groundOrder.shift()!);
       }
       // Края кусков пересекаются на GPAD: рисуем только середину, без швов.
       ctx.drawImage(cv, GPAD * s, GPAD * s, GCH * s, GCH * s, cx * GCH, cy * GCH, GCH, GCH);

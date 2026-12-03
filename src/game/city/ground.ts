@@ -391,7 +391,8 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
     chunkOrder.length = 0;
     chunkGen = city.gen;
   }
-  const s = Math.max(0.75, Math.min(1.6, Math.round(pxPerWorld * 4) / 4));
+  // Масштаб кусков не выше 1.25: на телефонах крупные куски съедают память.
+  const s = Math.max(0.75, Math.min(1.25, Math.round(pxPerWorld * 4) / 4));
   const pad = 40;
   const cx0 = Math.floor(x0 / CH);
   const cx1 = Math.floor(x1 / CH);
@@ -406,7 +407,7 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
       const key = `${cx},${cy}`;
       let ch = chunks.get(key);
       if (!ch || ch.s !== s || ch.art !== groundReady()) {
-        if (built >= (first ? 9 : budget)) continue;
+        if (built >= (first ? 9 : Math.min(1, budget))) continue;
         ch = { cv: paintChunk(city, cx, cy, s), s, art: groundReady() };
         chunks.set(key, ch);
         chunkOrder.push(key);
@@ -421,6 +422,43 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
 
 
 /** Асфальт за краем карты (дворы и проезды между домами). Строка — пока картинка не загружена. */
+let outsidePat: CanvasPattern | string | null = null;
 export function cityOutside(g: Ctx): CanvasPattern | string {
-  return groundReady() ? groundPattern(g, "asphalt", 260) : "#17191c";
+  // Узор создаём один раз, а не каждый кадр.
+  if (!groundReady()) return "#17191c";
+  if (!outsidePat) outsidePat = groundPattern(g, "asphalt", 260);
+  return outsidePat;
+}
+
+
+/** Освободить куски земли города (герой ушёл из города — память нужнее полю). */
+export function dropCityGround(): void {
+  chunks.clear();
+  chunkOrder.length = 0;
+  chunkGen = -1;
+}
+
+
+let roadPats: { side: CanvasPattern | string; asph: CanvasPattern | string } | null = null;
+
+/** Улицы за краем карты: продолжаются через проезды между домами (рисуются под затемнением). */
+export function paintRoadsOutside(g: Ctx, city: City): void {
+  if (!groundReady()) return;
+  if (!roadPats) roadPats = { side: groundPattern(g, "sidewalk", 150), asph: groundPattern(g, "asphalt", 260) };
+  for (const road of city.roads) {
+    const pts = road.pts;
+    if (pts.length < 2) continue;
+    const ext = (a: P, b: P): P => {
+      const dx = a[0] - b[0];
+      const dy = a[1] - b[1];
+      const d = Math.hypot(dx, dy) || 1;
+      return [a[0] + (dx / d) * 900, a[1] + (dy / d) * 900];
+    };
+    const line: P[] = [ext(pts[0]!, pts[1]!), ...pts, ext(pts[pts.length - 1]!, pts[pts.length - 2]!)];
+    const ext2: Road = { ...road, pts: line };
+    strokeRoad(g, ext2, road.w + 70, roadPats.side);
+    strokeRoad(g, ext2, road.w + 14, CURB);
+    strokeRoad(g, ext2, road.w + 6, "#6a6a64");
+    strokeRoad(g, ext2, road.w, roadPats.asph);
+  }
 }
