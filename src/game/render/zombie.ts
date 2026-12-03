@@ -2431,6 +2431,10 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
       continue;
     }
     if (e.kind === "ape") {
+      // Нарисованная горилла; крупнее остальных.
+      const gap = Math.hypot(px - e.x, py - e.y) - Math.max(26, e.r) - PLAYER_R;
+      const near = Math.max(0, Math.min(1, 1 - gap / 30));
+      if (zombieArtFor("ape") && drawZombie1(ctx, "ape", { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: Math.max(26, e.r) * 1.3, speed: e.speed, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn }, t, px, py, near)) continue;
       drawApe(ctx, e, sim, t);
       continue;
     }
