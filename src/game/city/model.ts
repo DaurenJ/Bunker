@@ -729,6 +729,16 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   const gapAt = (sd: number, t: number) => gates.some((g) => g.side === sd && Math.abs((sd < 2 ? g.x : g.y) - t) < g.w / 2 - 6);
   // Дом (с учётом высоты) целиком накрывает проём дороги.
   const crossesGap = (sd: number, a: number, b: number) => gates.some((g) => g.side === sd && a < (sd < 2 ? g.x : g.y) && b > (sd < 2 ? g.x : g.y));
+  // Где начинается следующий проём дороги после t (null — проёмов дальше нет).
+  const nextGap = (sd: number, t: number) => {
+    let best: number | null = null;
+    for (const g of gates) {
+      if (g.side !== sd) continue;
+      const st = (sd < 2 ? g.x : g.y) - g.w / 2 + 6;
+      if (st > t && (best === null || st < best)) best = st;
+    }
+    return best;
+  };
   // ring 0 — дома у края карты; ring 1–2 — ряды за ними, чтобы за краем был город, а не пустота.
   const row = (sd: 0 | 1 | 2 | 3, ring = 0) => {
     const horizontal = sd < 2;
@@ -736,8 +746,28 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     const span = (horizontal ? hw + 330 : hh + 20) + out;
     const depth = 230 + r() * 50;
     let t = -span;
+    let prev: Building | null = null;
     while (t < span) {
-      const w = 150 + r() * 120;
+      let w = 150 + r() * 120;
+      // Улицы узкие: дом перед дорогой тянется до самой дороги, без пустого асфальта.
+      const gs = nextGap(sd, t);
+      if (gs !== null && t + w > gs - 2) {
+        const room = gs - 2 - t;
+        if (room >= 70) w = room;
+        else if (room > 0 && prev) {
+          // Места на новый дом мало — дотягиваем предыдущий.
+          if (horizontal) {
+            prev.w += room;
+            prev.x += room / 2;
+          } else {
+            prev.d += room;
+            prev.y += room / 2;
+          }
+          t += room;
+          prev = null;
+          continue;
+        }
+      }
       const mid = t + w / 2;
       const h = 80 + r() * 160;
       // На боковых краях дом в виде 3/4 рисуется выше себя на высоту h: он не должен закрывать дорогу.
@@ -745,6 +775,7 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w) || gapAt(sd, top) || gapAt(sd, (top + t) / 2) || crossesGap(sd, top, t + w)) {
         // Мелкий шаг: дом встаёт вплотную к дороге, без пустого асфальта рядом.
         t += 8;
+        prev = null;
         continue;
       }
       const d = depth + (r() - 0.5) * 40;
@@ -768,8 +799,11 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
         x = sd === 2 ? -hw - GAP - d / 2 - out : hw + GAP + d / 2 + out;
         y = mid;
       }
-      blocks.push({ x, y, w: bw, d: bd, rot: 0, side: sd, h, seed: Math.floor(r() * 1e6), tone: Math.floor(r() * 6), roof: Math.floor(r() * 5) });
-      const gap = r() < 0.55 ? 0 : 6 + r() * 30;
+      prev = { x, y, w: bw, d: bd, rot: 0, side: sd, h, seed: Math.floor(r() * 1e6), tone: Math.floor(r() * 6), roof: Math.floor(r() * 5) };
+      blocks.push(prev);
+      // Перед дорогой щели нет: следующий дом (или этот же) дойдёт до неё вплотную.
+      const near = nextGap(sd, t + w);
+      const gap = r() < 0.55 || (near !== null && near - (t + w) < 110) ? 0 : 6 + r() * 30;
       t += w + gap;
       // Щель между домами завалена мусором — ясно, почему туда не пройти.
       if (ring === 0 && gap > 0 && !gapAt(sd, t - gap / 2) && Math.abs(t) < (horizontal ? hw : hh)) {
