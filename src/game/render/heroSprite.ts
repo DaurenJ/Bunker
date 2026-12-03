@@ -1,13 +1,14 @@
 // Герой из нарисованных кадров (бег, стойка, рывок, ранение, смерть) и оружие в руках.
 // Кадры смотрят вправо; влево герой отражается. Оружие поворачивается к цели, при выстреле — отдача и вспышка.
 import { asset } from "../asset";
-import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_FRAMES, HERO_PX } from "./heroArt";
+import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_FRAMES, HERO_PX, HERO_SPLIT } from "./heroArt";
 
 type GunId = keyof typeof GUN_ART;
 
 let atlas: HTMLImageElement | null = null;
 let atlas8: HTMLImageElement | null = null;
 let atlasAim: HTMLImageElement | null = null;
+let atlasSplit: HTMLImageElement | null = null;
 const guns: Partial<Record<GunId, HTMLImageElement>> = {};
 let started = false;
 
@@ -30,6 +31,11 @@ export function loadHeroArt(): void {
     atlasAim = imgA;
   };
   imgA.src = asset("sprites/hero8b.webp");
+  const imgS = new Image();
+  imgS.onload = () => {
+    atlasSplit = imgS;
+  };
+  imgS.src = asset("sprites/herosplit.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
     const g = new Image();
     g.onload = () => {
@@ -273,6 +279,75 @@ function has8Act(aim: number, act: string): boolean {
   return !!set[act];
 }
 
+/** Сектор 45° для туловища herosplit: 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SW, 6 W, 7 NW. */
+function torsoIndex(aim: number): number {
+  const e = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8; // 0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE
+  return [2, 3, 4, 5, 6, 7, 0, 1][e]!;
+}
+
+/** Ноги по сектору движения: [набор, отражение]. */
+const LEG_SECT: readonly ["S" | "SE" | "E" | "N", number][] = [
+  ["E", 1],
+  ["SE", 1],
+  ["S", 1],
+  ["SE", -1],
+  ["E", -1],
+  ["N", -1],
+  ["N", 1],
+  ["N", 1],
+];
+
+function drawSplit(
+  ctx: CanvasRenderingContext2D,
+  p: Body,
+  t: number,
+  aim: number,
+  moving: boolean,
+  kick: number,
+  hop: number,
+  weapon: string,
+  muzzleOut?: { x: number; y: number },
+) {
+  const img = atlasSplit!;
+  const s = 1 / HERO8_PX;
+  const moveA = moving ? Math.atan2(p.vy, p.vx) : aim;
+  const ms = ((Math.round(moveA / (Math.PI / 4)) % 8) + 8) % 8;
+  const [ld, lflip] = LEG_SECT[ms]!;
+  const legsList = HERO_SPLIT.legs[ld] as unknown as readonly (readonly number[])[];
+  const li = moving ? 1 + (Math.floor(p.animT / 4.4) % (legsList.length - 1)) : 0;
+  const L = legsList[li]!;
+  const T = HERO_SPLIT.torso[torsoIndex(aim)] as unknown as readonly number[];
+  const groundY = p.y + 6 - hop * 0.35;
+  // Ремень: высота ног над землёй (у каждого кадра своя — шаг поднимает таз).
+  const beltX = p.x;
+  const beltY = groundY - L[6]! * s;
+  // Отдача: туловище чуть назад от цели.
+  const rk = kick * 2.2;
+  const tbx = beltX - Math.cos(aim) * rk;
+  const tby = beltY - Math.sin(aim) * rk * 0.6;
+  const muzX = tbx + T[6]! * s;
+  const muzY = tby + T[7]! * s;
+  if (muzzleOut) {
+    muzzleOut.x = muzX - p.x;
+    muzzleOut.y = muzY - p.y;
+  }
+  const blink = p.iframes > 0 && Math.sin(t * 38) > 0;
+  ctx.save();
+  if (blink) ctx.globalAlpha *= 0.55;
+  ctx.save();
+  ctx.translate(beltX, beltY);
+  ctx.scale(lflip * s, s);
+  ctx.drawImage(img, L[0]!, L[1]!, L[2]!, L[3]!, -L[4]!, -L[5]!, L[2]!, L[3]!);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(tbx, tby);
+  ctx.scale(s, s);
+  ctx.drawImage(img, T[0]!, T[1]!, T[2]!, T[3]!, -T[4]!, -T[5]!, T[2]!, T[3]!);
+  ctx.restore();
+  if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
+  ctx.restore();
+}
+
 /** Кадр прицела/выстрела из aim8 по углу цели (без отражения). */
 function aimFrame(aim: number, kick: number): readonly number[] {
   let s8 = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
@@ -350,6 +425,10 @@ function draw8(
   } else if (scene.act === "reload" && !moving && set.reload) {
     frame = at(set.reload, scene.actK);
     armed = false;
+  } else if (atlasSplit && (scene.threat || kick > 0.1)) {
+    // В бою — герой из двух половин: ноги бегут по движению, туловище целится в зомби.
+    drawSplit(ctx, p, t, aim, moving, kick, hop, weapon, muzzleOut);
+    return;
   } else if (moving) {
     // Бежит спиной вперёд (движение против взгляда) — шаги назад.
     const back = p.vx * Math.cos(aim) + p.vy * Math.sin(aim) < -20;
