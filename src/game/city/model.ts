@@ -629,9 +629,8 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const piles = horizontal ? [0] : [-0.3, 0.3];
       for (const k of piles) {
         const size = horizontal ? Math.max(320, g.w * 1.5) : Math.max(230, g.w * 1.15);
-        // Куча лежит в проёме между домами, на самом краю карты.
-        // На боковых краях куча лежит вдоль дороги: целиком внутри, чтобы не налезать на дома за краем.
-        const deep = horizontal ? size * 0.02 : size * 0.5;
+        // Куча лежит в проёме между домами, на самом краю карты: дорога за краем упирается в неё.
+        const deep = horizontal ? size * 0.02 : size * 0.12;
         const c = at(deep, k * g.w);
         const solids: Circle[] = [];
         for (let j = -1; j <= 1.001; j += 0.25) {
@@ -728,6 +727,8 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   // Дома стоят вплотную к краю карты: между газоном и стеной нет недоступной полосы.
   const GAP = -6;
   const gapAt = (sd: number, t: number) => gates.some((g) => g.side === sd && Math.abs((sd < 2 ? g.x : g.y) - t) < g.w / 2 - 6);
+  // Дом (с учётом высоты) целиком накрывает проём дороги.
+  const crossesGap = (sd: number, a: number, b: number) => gates.some((g) => g.side === sd && a < (sd < 2 ? g.x : g.y) && b > (sd < 2 ? g.x : g.y));
   // ring 0 — дома у края карты; ring 1–2 — ряды за ними, чтобы за краем был город, а не пустота.
   const row = (sd: 0 | 1 | 2 | 3, ring = 0) => {
     const horizontal = sd < 2;
@@ -738,12 +739,14 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     while (t < span) {
       const w = 150 + r() * 120;
       const mid = t + w / 2;
-      if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w)) {
+      const h = 80 + r() * 160;
+      // На боковых краях дом в виде 3/4 рисуется выше себя на высоту h: он не должен закрывать дорогу.
+      const top = horizontal ? t : t - h;
+      if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w) || gapAt(sd, top) || gapAt(sd, (top + t) / 2) || crossesGap(sd, top, t + w)) {
         // Мелкий шаг: дом встаёт вплотную к дороге, без пустого асфальта рядом.
         t += 8;
         continue;
       }
-      const h = 80 + r() * 160;
       const d = depth + (r() - 0.5) * 40;
       let x: number;
       let y: number;
