@@ -4,6 +4,9 @@ import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { drawZombie1, drawZombie1Corpse, zombieArtFor } from "./zombieArt";
 
+/** Боссы с нарисованными кадрами (остальные пока рисуются кодом). */
+const BOSS_ART = new Set(["howler", "elite", "titan", "hydra", "core"]);
+
 // Зомби, блоки, обезьяны.
 // Тело рисуется в локальных координатах (центр = середина туловища, голова сверху, ноги снизу).
 // Структура файла: палитры → помощники → профили видов → части тела → drawZombieBody → drawZombie/drawEnemies.
@@ -1641,7 +1644,7 @@ export function drawZombie(ctx: CanvasRenderingContext2D, e: ZombieView, t: numb
   const jaw = (cyc < 0.62 ? cyc / 0.62 : Math.max(0, 1 - (cyc - 0.62) / 0.12)) * near;
   // Обычный зомби — нарисованными кадрами.
   // Нарисованные виды; из боссов — Крикунья и солдат-вожак.
-  if ((!e.boss || e.kind === "howler" || e.kind === "elite") && !e.prize && zombieArtFor(e.kind) && drawZombie1(ctx, e.kind, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: e.r, speed: pace, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn, mark: e.mark }, t, px, py, near)) return;
+  if ((!e.boss || BOSS_ART.has(e.kind)) && !e.prize && zombieArtFor(e.kind) && drawZombie1(ctx, e.kind, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: e.r, speed: pace, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn, mark: e.mark }, t, px, py, near)) return;
   const cy0 = e.y - lift * 0.3;
 
   // аура босса — под телом
@@ -2241,7 +2244,7 @@ function easeOut(u: number) {
 
 /** Одно тело. Всё считается по возрасту: падение, подскок, судороги, отлетевшая голова, таяние. */
 function drawCorpse(ctx: Ctx, c: CorpseView, t: number, lod: number) {
-  if ((!c.boss || c.kind === "howler" || c.kind === "elite") && !c.prize && !c.melt && zombieArtFor(c.kind)) {
+  if ((!c.boss || BOSS_ART.has(c.kind)) && !c.prize && !c.melt && zombieArtFor(c.kind)) {
     // лужа под телом — как у остальных
     const pu = easeOut(clamp01(c.age / 1.0));
     const pa = clamp01((c.life - c.age) / 1.0);
