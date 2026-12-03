@@ -468,6 +468,8 @@ export class PulsarEngine {
     else if (name === "hit") this.audio.hit();
     else if (name === "explode") this.audio.explode(true);
     else if (name === "nade") this.audio.nade();
+    else if (name === "launch") this.audio.launch();
+    else if (name === "toss") this.audio.toss();
     else if (name === "pickup") this.audio.pickup();
     else if (name === "levelup") this.audio.levelup();
     else if (name === "hurt") this.audio.hurt();

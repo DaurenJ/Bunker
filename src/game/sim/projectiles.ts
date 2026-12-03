@@ -24,7 +24,7 @@ export const projectilesMethods = {
       0,
       4,
     );
-    events.push({ type: "sfx", name: "shot", gun: "thud" });
+    events.push({ type: "sfx", name: "toss" });
     return true;
   },
 
@@ -49,7 +49,7 @@ export const projectilesMethods = {
       0,
       5,
     );
-    events.push({ type: "sfx", name: "rocket" });
+    events.push({ type: "sfx", name: "launch" });
     return true;
   },
 

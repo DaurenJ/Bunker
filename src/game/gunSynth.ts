@@ -199,3 +199,194 @@ export function renderGun(kind: GunKind, sr: number, seed: number): [Float32Arra
   }
   return out;
 }
+
+// ───────── Граната и гранатомёт ─────────
+
+/** Фильтр с плавающей частотой: коэффициенты пересчитываются каждые 32 отсчёта. */
+function sweep(type: "lp" | "hp" | "bp", q: number, sr: number, freq: (t: number) => number) {
+  let k = 0;
+  // Состояние фильтра при пересчёте сбрасывать нельзя — переносим его вручную.
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  let c = coef(type, freq(0), q, sr);
+  return (x: number, t: number) => {
+    if (++k >= 32) {
+      k = 0;
+      c = coef(type, freq(t), q, sr);
+    }
+    const y = (c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2) / c[5];
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    return y;
+  };
+  function coef(tp: string, fr: number, qq: number, rate: number): [number, number, number, number, number, number] {
+    const w = (2 * Math.PI * Math.min(Math.max(fr, 20), rate * 0.45)) / rate;
+    const cs = Math.cos(w);
+    const al = Math.sin(w) / (2 * qq);
+    if (tp === "lp") return [(1 - cs) / 2, 1 - cs, (1 - cs) / 2, -2 * cs, 1 - al, 1 + al];
+    if (tp === "hp") return [(1 + cs) / 2, -(1 + cs), (1 + cs) / 2, -2 * cs, 1 - al, 1 + al];
+    return [al, 0, -al, -2 * cs, 1 - al, 1 + al];
+  }
+}
+
+/** Общий конец: срез гула, эхо улицы, насыщение и нормировка. */
+function finish(dry: Float32Array, sr: number, seed: number, o: { slap: number; tail: number; tailTau: number; tailLp: number; drive: number; peak: number }) {
+  const n = dry.length;
+  const out: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)];
+  for (let ch = 0; ch < 2; ch++) {
+    const b = out[ch]!;
+    const rn = rng(seed * 92821 + ch * 11 + 5);
+    const sl1 = biquad("lp", 1600, 0.7, sr);
+    const sl2 = biquad("lp", 800, 0.7, sr);
+    const tf = biquad("lp", o.tailLp * (ch ? 0.9 : 1.1), 0.7, sr);
+    const tf2 = biquad("lp", o.tailLp * 0.8, 0.7, sr);
+    const hp = biquad("hp", 50, 0.7, sr);
+    const d1 = Math.floor((ch ? 0.131 : 0.112) * sr);
+    const d2 = Math.floor((ch ? 0.29 : 0.33) * sr);
+    const dT = Math.exp(-1 / (o.tailTau * (ch ? 1.07 : 0.95) * sr));
+    const rise = Math.floor(0.02 * sr);
+    let eT = 1;
+    for (let i = 0; i < n; i++) {
+      let s = dry[i]!;
+      if (i >= d1) s += sl1(dry[i - d1]!) * o.slap;
+      if (i >= d2) s += sl2(dry[i - d2]!) * o.slap * 0.5;
+      s += tf2(tf(rn())) * (i < rise ? i / rise : 1) * eT * o.tail * 2.2;
+      eT *= dT;
+      b[i] = hp(s);
+    }
+  }
+  let peak = 0;
+  for (const b of out) {
+    for (let i = 0; i < n; i++) {
+      b[i] = Math.tanh(b[i]! * o.drive);
+      peak = Math.max(peak, Math.abs(b[i]!));
+    }
+  }
+  const k = peak > 0 ? o.peak / peak : 1;
+  const fade = Math.floor(0.08 * sr);
+  for (const b of out) for (let i = 0; i < n; i++) b[i] = b[i]! * k * (i > n - fade ? (n - i) / fade : 1);
+  return out;
+}
+
+/** Взрыв гранаты: хлопок, тяжёлый удар, гул и сыплющиеся камни и земля. */
+export function renderBoom(sr: number, seed: number, big = false): [Float32Array, Float32Array] {
+  const len = big ? 2.0 : 1.7;
+  const n = Math.floor(len * sr);
+  const r = rng(seed * 4241 + (big ? 77 : 3));
+  const v = (a: number) => a * (1 + r() * 0.1);
+  const dry = new Float32Array(n);
+  const crack = biquad("hp", v(900), 0.7, sr);
+  const blast = sweep("lp", 0.8, sr, (t) => 150 + 2600 * Math.exp(-t / 0.09));
+  const rumble = biquad("lp", v(320), 0.8, sr);
+  const deb = biquad("bp", v(2600), 1.4, sr);
+  const dC = Math.exp(-1 / (0.007 * sr));
+  const dB = Math.exp(-1 / (v(big ? 0.22 : 0.17) * sr));
+  const dR = Math.exp(-1 / (v(big ? 0.75 : 0.55) * sr));
+  const dP = Math.exp(-1 / (0.09 * sr));
+  const dL = Math.exp(-1 / (0.26 * sr));
+  let eC = 1;
+  let eB = 1;
+  let eR = 1;
+  let eP = 1;
+  let eL = 1;
+  let ph1 = 0;
+  let ph2 = 0;
+  let debE = 0;
+  const f1 = v(170);
+  const f2 = v(95);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const nz = r();
+    let s = 0;
+    const att = t < 0.0008 ? t / 0.0008 : 1;
+    // Хлопок.
+    s += crack(nz) * eC * 1.6 * att;
+    // Огненный удар: широкий шум, верх быстро темнеет.
+    s += blast(nz, t) * eB * 2.6 * att;
+    // Удар в грудь: средний (слышен на телефоне) и низкий.
+    ph1 += (2 * Math.PI * (70 + (f1 - 70) * Math.exp(-t / 0.05))) / sr;
+    ph2 += (2 * Math.PI * (34 + (f2 - 34) * Math.exp(-t / 0.12))) / sr;
+    s += Math.sin(ph1) * eP * 0.9 * att + Math.sin(ph2) * eL * 0.9 * att;
+    // Долгий гул.
+    s += rumble(nz) * eR * 2.4 * (t < 0.03 ? t / 0.03 : 1);
+    // Обломки: редкие щелчки камешков, всё реже к концу.
+    if (t > 0.06 && r() > 0.5 && (r() + 1) / 2 < 0.004 * Math.exp(-(t - 0.06) / 0.45)) debE = 0.25 + (r() + 1) * 0.35;
+    s += deb(nz * debE) * 1.8;
+    debE *= 0.992;
+    eC *= dC;
+    eB *= dB;
+    eR *= dR;
+    eP *= dP;
+    eL *= dL;
+    dry[i] = s;
+  }
+  return finish(dry, sr, seed, { slap: 0.32, tail: big ? 0.26 : 0.2, tailTau: big ? 0.7 : 0.5, tailLp: 700, drive: 1.5, peak: 0.95 });
+}
+
+/** Выстрел гранатомёта: глухое «тумп» из трубы и шелест улетающей гранаты. */
+export function renderLaunch(sr: number, seed: number): [Float32Array, Float32Array] {
+  const n = Math.floor(0.75 * sr);
+  const r = rng(seed * 6007 + 13);
+  const v = (a: number) => a * (1 + r() * 0.08);
+  const dry = new Float32Array(n);
+  const pop = biquad("bp", v(520), 1.2, sr);
+  const body = biquad("lp", v(700), 0.9, sr);
+  const air = sweep("bp", 1.6, sr, (t) => 900 + 1800 * Math.min(1, t / 0.3));
+  const click = biquad("hp", 2500, 0.7, sr);
+  const f0 = v(230);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const nz = r();
+    let s = 0;
+    const att = t < 0.002 ? t / 0.002 : 1;
+    // Труба: тон быстро уходит вниз — «тумп».
+    ph += (2 * Math.PI * (75 + (f0 - 75) * Math.exp(-t / 0.035))) / sr;
+    s += Math.sin(ph) * Math.exp(-t / 0.07) * 1.1 * att;
+    s += pop(nz) * Math.exp(-t / 0.03) * 5 * att;
+    s += body(nz) * Math.exp(-t / 0.05) * 2.6 * att;
+    // Щелчок спуска.
+    if (t < 0.004) s += click(nz) * (1 - t / 0.004) * 0.6;
+    // Граната улетает: шелест нарастает и стихает.
+    const w = t > 0.04 ? Math.sin(Math.min(1, (t - 0.04) / 0.5) * Math.PI) : 0;
+    s += air(nz, t) * w * 0.35;
+    dry[i] = s;
+  }
+  return finish(dry, sr, seed, { slap: 0.2, tail: 0.06, tailTau: 0.18, tailLp: 900, drive: 1.4, peak: 0.9 });
+}
+
+/** Бросок гранаты: щелчок чеки, звяк скобы и свист броска. */
+export function renderToss(sr: number, seed: number): [Float32Array, Float32Array] {
+  const n = Math.floor(0.55 * sr);
+  const r = rng(seed * 3301 + 29);
+  const v = (a: number) => a * (1 + r() * 0.06);
+  const dry = new Float32Array(n);
+  const whoosh = sweep("bp", 1.1, sr, (t) => 380 + 1500 * Math.sin(Math.min(1, t / 0.32) * Math.PI));
+  const tick = biquad("hp", 3000, 0.7, sr);
+  const pin = [v(3900), v(5600), v(7300)];
+  const spoon = [v(2400), v(3700)];
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const nz = r();
+    let s = 0;
+    // Чека: короткий металлический «дзинь».
+    if (t < 0.003) s += tick(nz) * (1 - t / 0.003) * 0.9;
+    const ep = Math.exp(-t / 0.05);
+    for (let k = 0; k < pin.length; k++) s += Math.sin(2 * Math.PI * pin[k]! * t) * ep * (0.12 / (k + 1));
+    // Скоба отлетает чуть позже.
+    if (t > 0.06) {
+      const ts = t - 0.06;
+      const es = Math.exp(-ts / 0.035);
+      for (let k = 0; k < spoon.length; k++) s += Math.sin(2 * Math.PI * spoon[k]! * ts) * es * (0.1 / (k + 1));
+    }
+    // Свист руки и гранаты.
+    const w = t > 0.05 && t < 0.45 ? Math.sin(((t - 0.05) / 0.4) * Math.PI) ** 2 : 0;
+    s += whoosh(nz, t) * w * 1.1;
+    dry[i] = s;
+  }
+  return finish(dry, sr, seed, { slap: 0, tail: 0, tailTau: 0.1, tailLp: 900, drive: 1.2, peak: 0.85 });
+}

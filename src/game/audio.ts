@@ -1,4 +1,14 @@
-import { renderGun, type GunKind } from "./gunSynth";
+import { renderBoom, renderGun, renderLaunch, renderToss, type GunKind } from "./gunSynth";
+
+/** Просчитанные звуки: выстрелы, взрыв, гранатомёт, бросок гранаты. */
+type BakedSnd = GunKind | "boom" | "launch" | "toss";
+
+function bake(key: BakedSnd, sr: number, seed: number): [Float32Array, Float32Array] {
+  if (key === "boom") return renderBoom(sr, seed);
+  if (key === "launch") return renderLaunch(sr, seed);
+  if (key === "toss") return renderToss(sr, seed);
+  return renderGun(key, sr, seed);
+}
 
 /** Громкость выстрелов: звуки просчитаны громкими (пик 0.9), здесь — их место в общей картине. */
 const GUN_GAIN: Record<GunKind, number> = { rifle: 0.24, auto: 0.2, pistol: 0.22, shotgun: 0.3, thud: 0.24 };
@@ -398,12 +408,12 @@ export class AudioSys {
   }
 
   /** Готовые звуки выстрелов: по 4 варианта на оружие, чтобы очередь не звучала одним и тем же звуком. */
-  private gunBufs = new Map<GunKind, AudioBuffer[]>();
+  private gunBufs = new Map<BakedSnd, AudioBuffer[]>();
 
-  private gunVariant(kind: GunKind, seed: number): AudioBuffer | null {
+  private gunVariant(kind: BakedSnd, seed: number): AudioBuffer | null {
     if (!this.ctx) return null;
     const ctx = this.ctx;
-    const [l, r] = renderGun(kind, ctx.sampleRate, seed);
+    const [l, r] = bake(kind, ctx.sampleRate, seed);
     const b = ctx.createBuffer(2, l.length, ctx.sampleRate);
     b.getChannelData(0).set(l);
     b.getChannelData(1).set(r);
@@ -418,8 +428,8 @@ export class AudioSys {
    * чтобы ни один кадр не замер (на телефоне один вариант — около десятой доли секунды).
    */
   private warmGuns() {
-    const jobs: [GunKind, number][] = [];
-    for (let seed = 1; seed <= 4; seed++) for (const k of ["rifle", "auto", "shotgun", "thud", "pistol"] as GunKind[]) jobs.push([k, seed]);
+    const jobs: [BakedSnd, number][] = [];
+    for (let seed = 1; seed <= 4; seed++) for (const k of ["rifle", "auto", "boom", "launch", "toss", "shotgun", "thud", "pistol"] as BakedSnd[]) jobs.push([k, seed]);
     const idle = (fn: () => void) =>
       typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60);
     const next = () => {
@@ -434,7 +444,7 @@ export class AudioSys {
 
   private lastGun = -1;
 
-  private playGun(kind: GunKind, gain: number) {
+  private playGun(kind: BakedSnd, gain: number) {
     if (!this.ctx || !this.sfx) return;
     let list = this.gunBufs.get(kind);
     // Ещё не просчитан — один вариант сразу, остальные догонит warmGuns.
@@ -463,9 +473,20 @@ export class AudioSys {
 
   nade() {
     this.unlock();
-    this.gtaGun(0.05, 1100, 58, 0.34, 0.9, 0.16);
-    this.noiseBurst(0.46, 0.32, 380, 45, 0.5);
-    this.thump(42, 0.42);
+    if (!this.zGate("boom", 0.07)) return;
+    this.playGun("boom", 0.42);
+  }
+
+  /** Выстрел гранатомёта. */
+  launch() {
+    this.unlock();
+    this.playGun("launch", 0.34);
+  }
+
+  /** Бросок гранаты. */
+  toss() {
+    this.unlock();
+    this.playGun("toss", 0.3);
   }
 
   rocket() {

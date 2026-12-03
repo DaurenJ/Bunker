@@ -35,8 +35,7 @@ export const movementMethods = {
       const boots = this.passives.boots ?? 0;
       p.dodgeCd = Math.max(0.42, 0.85 - boots * 0.09);
       p.iframes = Math.max(p.iframes, 0.34);
-      const ahead = mx || my ? Math.atan2(my, mx) : p.facing;
-      p.dodgeAng = ahead + Math.PI;
+      p.dodgeAng = this.pickDodge(p, mx, my);
       popped = true;
     }
     const speed =
@@ -95,6 +94,66 @@ export const movementMethods = {
     const maxTurn = 7.2 * dt;
     p.facing += Math.abs(turn) <= maxTurn ? turn : Math.sign(turn) * maxTurn;
     return popped;
+  },
+
+
+  /**
+   * Куда кувыркнуться: сам выбирает лучшую сторону. Не в стену и не за край, не сквозь зомби,
+   * подальше от них; при прочих равных — туда, куда игрок бежит.
+   */
+  pickDodge(this: Sim, p: { x: number; y: number; facing: number }, mx: number, my: number): number {
+    // Длина кувырка: скорость 420 × 0.3 с.
+    const D = 126;
+    const want = mx || my ? Math.atan2(my, mx) : null;
+    const near = this.enemies.filter((e) => e.alive && Math.abs(e.x - p.x) < 520 && Math.abs(e.y - p.y) < 520);
+    const solid = this.covers.filter((c) => c.alive && !c.ghost && Math.abs(c.x - p.x) < D + c.r + 40 && Math.abs(c.y - p.y) < D + c.r + 40);
+    let best = -Infinity;
+    let bestA = (want ?? p.facing) + Math.PI;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const cx = Math.cos(a);
+      const cy = Math.sin(a);
+      let score = 0;
+      // Путь свободен? Проверяем три точки по дороге.
+      for (const f of [0.35, 0.7, 1]) {
+        const x = p.x + cx * D * f;
+        const y = p.y + cy * D * f;
+        let hit = false;
+        if (this.indoors) {
+          const c = this.clampBox(x, y, PLAYER_R + 8);
+          hit = c.x !== x || c.y !== y;
+        } else hit = Math.hypot(x, y) > this.edgeR(x, y) - PLAYER_R - 4;
+        if (!hit) hit = solid.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + PLAYER_R - 2);
+        if (hit) {
+          // Чем раньше упрётся, тем хуже.
+          score -= 900 * (1.2 - f);
+          break;
+        }
+      }
+      const ex = p.x + cx * D;
+      const ey = p.y + cy * D;
+      let closest = 300;
+      for (const e of near) {
+        const de = Math.hypot(e.x - ex, e.y - ey) - e.r;
+        if (de < closest) closest = de;
+        // Общий напор: каждый зомби рядом с точкой приземления — минус.
+        if (de < 220) score -= ((220 - Math.max(0, de)) / 220) * 45;
+        // Сквозь зомби не катимся.
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const along = dx * cx + dy * cy;
+        if (along > 0 && along < D + e.r && Math.abs(-dx * cy + dy * cx) < e.r + PLAYER_R + 6) score -= 500;
+      }
+      score += Math.max(-60, closest) * 1.4;
+      if (want !== null) score += 80 * Math.cos(a - want);
+      // Без врагов и без направления — в сторону от прицела, а не строго назад.
+      else score += 12 * Math.cos(a - p.facing - Math.PI * 0.75);
+      if (score > best) {
+        best = score;
+        bestA = a;
+      }
+    }
+    return bestA;
   },
 
 
