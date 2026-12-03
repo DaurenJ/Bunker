@@ -94,15 +94,8 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ft = cam.y - halfH - 30;
   const fr = cam.x + halfW + 30;
   const fb = cam.y + halfH + 50;
-  paintDirt(ctx, sim.ground, fl, ft, fr, fb, blocked);
-  // Рельеф поверх земли, но не на воде.
-  ctx.save();
-  const dry = new Path2D();
-  dry.rect(fl - 40, ft - 40, fr - fl + 80, fb - ft + 80);
-  for (const p of sim.ponds) dry.ellipse(p.x, p.y, p.rx + 6, p.ry + 6, p.rot, 0, Math.PI * 2);
-  ctx.clip(dry, "evenodd");
-  paintRelief(ctx, fl, ft, fr, fb);
-  ctx.restore();
+  // Грязь и рельеф неподвижны: рисуем кусками один раз и дальше копируем (раньше — каждый кадр).
+  paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr);
   paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
@@ -143,4 +136,72 @@ function friendDanger(sim: Sim): number {
     if (d < best) best = d;
   }
   return best;
+}
+
+
+// ───────── Неподвижная земля поля кусками ─────────
+
+const GCH = 384;
+const GPAD = 30;
+const groundChunks = new Map<string, HTMLCanvasElement>();
+const groundOrder: string[] = [];
+let groundKey = "";
+
+function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number) {
+  const s = Math.max(0.75, Math.min(1.75, Math.round(pxPerWorld * 4) / 4));
+  // Ключ: вид земли, лужи и масштаб. Смена этапа или зума — новые куски.
+  const key = `${sim.ground}|${s}|${sim.ponds.map((p) => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.rx)}`).join(";")}`;
+  if (key !== groundKey) {
+    groundChunks.clear();
+    groundOrder.length = 0;
+    groundKey = key;
+  }
+  const pondTrig = sim.ponds.map((p) => ({ p, c: Math.cos(-p.rot), sn: Math.sin(-p.rot) }));
+  // Граница — полная арена: за сжатой зоной всё равно красная заливка.
+  const blocked = (gx: number, gy: number) => {
+    if (Math.hypot(gx, gy) > edgeRad(ARENA, Math.atan2(gy, gx)) - 10) return true;
+    for (const { p, c, sn } of pondTrig) {
+      const dx = gx - p.x;
+      const dy = gy - p.y;
+      const lx = (dx * c - dy * sn) / (p.rx + 26);
+      const ly = (dx * sn + dy * c) / (p.ry + 22);
+      if (lx * lx + ly * ly < 1) return true;
+    }
+    return false;
+  };
+  let built = 0;
+  for (let cy = Math.floor(t / GCH); cy <= Math.floor(b / GCH); cy++) {
+    for (let cx = Math.floor(l / GCH); cx <= Math.floor(r / GCH); cx++) {
+      const k = `${cx},${cy}`;
+      let cv = groundChunks.get(k);
+      if (!cv) {
+        // Не больше двух новых кусков за кадр, кроме первого кадра.
+        if (built >= (groundChunks.size === 0 ? 12 : 2)) continue;
+        built++;
+        cv = document.createElement("canvas");
+        cv.width = Math.ceil((GCH + GPAD * 2) * s);
+        cv.height = Math.ceil((GCH + GPAD * 2) * s);
+        const g = cv.getContext("2d")!;
+        g.scale(s, s);
+        const x0 = cx * GCH - GPAD;
+        const y0 = cy * GCH - GPAD;
+        g.translate(-x0, -y0);
+        const x1 = x0 + GCH + GPAD * 2;
+        const y1 = y0 + GCH + GPAD * 2;
+        paintDirt(g, sim.ground, x0, y0, x1, y1, blocked);
+        g.save();
+        const dry = new Path2D();
+        dry.rect(x0 - 40, y0 - 40, x1 - x0 + 80, y1 - y0 + 80);
+        for (const p of sim.ponds) dry.ellipse(p.x, p.y, p.rx + 6, p.ry + 6, p.rot, 0, Math.PI * 2);
+        g.clip(dry, "evenodd");
+        paintRelief(g, x0, y0, x1, y1);
+        g.restore();
+        groundChunks.set(k, cv);
+        groundOrder.push(k);
+        while (groundOrder.length > 30) groundChunks.delete(groundOrder.shift()!);
+      }
+      // Края кусков пересекаются на GPAD: рисуем только середину, без швов.
+      ctx.drawImage(cv, GPAD * s, GPAD * s, GCH * s, GCH * s, cx * GCH, cy * GCH, GCH, GCH);
+    }
+  }
 }

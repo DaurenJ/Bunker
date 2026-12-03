@@ -568,7 +568,8 @@ const GRASS: Record<FloraKind, GrassSet> = {
   desert: { dark: "#a8853f", mid: "#c09c52", lite: "#d8bb76", flower: ["#f2e2b8"] },
 };
 
-const CELL = 28;
+// Пучки живой травы реже: под ними уже нарисованная трава, а каждый пучок стоит кадра.
+const CELL = 40;
 
 /**
  * Живая трава: сплошной газон без пустых проплешин. Пучки стоят на смещённой
@@ -611,8 +612,8 @@ export function paintLiveGrass(
       const push = bend(bx, by, 22);
       const press = pressOut;
       const size = 0.8 + hash(id + 4) * 0.4;
-      for (let i = 0; i < 3; i++) {
-        const k = (i - 1) / 3;
+      for (let i = 0; i < 2; i++) {
+        const k = (i - 0.5) / 2;
         const hh = (6 + hash(id + 10 + i) * 5) * size * (1 - press * 0.4);
         const baseX = bx + k * 7 * size;
         const own = Math.sin(t * 2.4 + id * 0.01 + i * 1.4) * 0.6 * calm;
