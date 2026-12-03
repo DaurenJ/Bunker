@@ -651,15 +651,17 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   const blocks: Building[] = [];
   const GAP = 20;
   const gapAt = (sd: number, t: number) => gates.some((g) => g.side === sd && Math.abs((sd < 2 ? g.x : g.y) - t) < g.w / 2 + 34);
-  const row = (sd: 0 | 1 | 2 | 3) => {
+  // ring 0 — дома у края карты; ring 1–2 — ряды за ними, чтобы за краем был город, а не пустота.
+  const row = (sd: 0 | 1 | 2 | 3, ring = 0) => {
     const horizontal = sd < 2;
-    const span = horizontal ? hw + 330 : hh + 20;
+    const out = ring * 300;
+    const span = (horizontal ? hw + 330 : hh + 20) + out;
     const depth = 230 + r() * 50;
     let t = -span;
     while (t < span) {
       const w = 150 + r() * 120;
       const mid = t + w / 2;
-      if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w)) {
+      if (ring === 0 && (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w))) {
         t += 40;
         continue;
       }
@@ -673,23 +675,23 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
         bw = w;
         bd = d;
         x = mid;
-        y = -hh - GAP - d / 2;
+        y = -hh - GAP - d / 2 - out;
       } else if (sd === 1) {
         bw = w;
         bd = d;
         x = mid;
-        y = hh + GAP + h + d / 2;
+        y = hh + GAP + h + d / 2 + out;
       } else {
         bw = d;
         bd = w;
-        x = sd === 2 ? -hw - GAP - d / 2 : hw + GAP + d / 2;
+        x = sd === 2 ? -hw - GAP - d / 2 - out : hw + GAP + d / 2 + out;
         y = mid;
       }
       blocks.push({ x, y, w: bw, d: bd, rot: 0, side: sd, h, seed: Math.floor(r() * 1e6), tone: Math.floor(r() * 6), roof: Math.floor(r() * 5) });
       const gap = r() < 0.55 ? 0 : 6 + r() * 30;
       t += w + gap;
       // Щель между домами завалена мусором — ясно, почему туда не пройти.
-      if (gap > 0 && !gapAt(sd, t - gap / 2) && Math.abs(t) < (horizontal ? hw : hh)) {
+      if (ring === 0 && gap > 0 && !gapAt(sd, t - gap / 2) && Math.abs(t) < (horizontal ? hw : hh)) {
         const m = t - gap / 2;
         const jx = horizontal ? m : sd === 2 ? -hw - 14 : hw + 14;
         const jy = horizontal ? (sd === 0 ? -hh - 14 : hh + 14) : m;
@@ -697,10 +699,12 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       }
     }
   };
-  row(0);
-  row(1);
-  row(2);
-  row(3);
+  for (const ring of [0, 1, 2]) {
+    row(0, ring);
+    row(1, ring);
+    row(2, ring);
+    row(3, ring);
+  }
 
   // Забора нет: край города — стены домов. Только у ворот выезда короткие куски забора до соседних домов.
   const walls: WallSeg[] = [];

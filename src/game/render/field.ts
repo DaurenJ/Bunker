@@ -1,6 +1,6 @@
 import { ARENA, BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_X, BUNKER_Y, Sim, TURRET_REBUILD } from "../world";
 import { drawBunkerInside, paintBunker } from "../bunker";
-import { paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
+import { cityOutside, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
 import { drawShip, drawTunnel } from "./scene";
@@ -31,7 +31,10 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     ctx.beginPath();
     ctx.rect(fl - 500, ft - 500, fr - fl + 1000, fb - ft + 1000);
     ctx.rect(-city.hw, -city.hh, city.hw * 2, city.hh * 2);
-    ctx.fillStyle = "#17191c";
+    // За краем — асфальт дворов и проездов, притемнённый: туда не пройти.
+    ctx.fillStyle = cityOutside(ctx);
+    ctx.fill("evenodd");
+    ctx.fillStyle = "rgba(14, 16, 20, 0.45)";
     ctx.fill("evenodd");
     ctx.restore();
     paintCityRim(ctx, city, fl - 400, ft - 500, fr + 400, fb + 500, sim.light, nowS);

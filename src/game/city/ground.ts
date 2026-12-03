@@ -418,3 +418,9 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
   }
   ctx.restore();
 }
+
+
+/** Асфальт за краем карты (дворы и проезды между домами). Строка — пока картинка не загружена. */
+export function cityOutside(g: Ctx): CanvasPattern | string {
+  return groundReady() ? groundPattern(g, "asphalt", 260) : "#17191c";
+}
