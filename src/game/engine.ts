@@ -91,6 +91,7 @@ export class PulsarEngine {
       this.last = now;
       // кадр уже запланирован выше; повторный requestAnimationFrame здесь удваивал цепочки кадров на паузе YouTube
       if (this.ytHold) return;
+      const tA = performance.now();
       this.tuneQuality(dt);
       if (dt > MAX_FRAME) dt = MAX_FRAME;
       const settings = useGameStore.getState().meta.settings;
@@ -135,11 +136,61 @@ export class PulsarEngine {
           this.dpr,
         );
       }
+      if (this.fpsOn) this.drawFps(dt, tA, performance.now());
     };
     this.raf = requestAnimationFrame(loop);
   }
 
   ytHold = false;
+
+  /** Счётчик кадров для поиска зависаний: открыть игру с ?fps в адресе. */
+  private fpsOn = typeof location !== "undefined" && /[?&]fps\b/.test(location.search);
+  private fpsAcc = { n: 0, t: 0, work: 0, worst: 0, workWorst: 0 };
+  private fpsShow = { fps: 0, work: 0, worst: 0, workWorst: 0 };
+  private hitches: string[] = [];
+  private drawFps(dt: number, tA: number, tB: number) {
+    const a = this.fpsAcc;
+    const work = tB - tA;
+    a.n++;
+    a.t += dt;
+    a.work += work;
+    a.worst = Math.max(a.worst, dt * 1000);
+    a.workWorst = Math.max(a.workWorst, work);
+    if (dt > 0.15) {
+      const sim = this.sim;
+      const alive = sim.enemies.filter((e) => e.alive).length;
+      this.hitches.unshift(`${Math.round(dt * 1000)}мс (код ${Math.round(work)}) ${useGameStore.getState().screen} ${sim.city ? "город" : ""} з:${alive}`);
+      this.hitches.length = Math.min(this.hitches.length, 5);
+    }
+    if (a.t >= 1) {
+      this.fpsShow = { fps: a.n / a.t, work: a.work / a.n, worst: a.worst, workWorst: a.workWorst };
+      this.fpsAcc = { n: 0, t: 0, work: 0, worst: 0, workWorst: 0 };
+    }
+    const f = this.fpsShow;
+    const lines = [
+      `FPS ${f.fps.toFixed(0)}  худший кадр ${f.worst.toFixed(0)}мс`,
+      `код ${f.work.toFixed(1)}мс (макс ${f.workWorst.toFixed(0)})  dpr ${this.dpr.toFixed(2)}`,
+      ...this.hitches.map((h) => "рывок " + h),
+    ];
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const fs = Math.round(12 * Math.max(1, this.dpr));
+    ctx.font = `${fs}px monospace`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.globalAlpha = 1;
+    // Внизу по центру: углы заняты кнопками, а край холста бывает за экраном.
+    const bw = fs * 24;
+    const bh = (lines.length + 0.5) * fs * 1.25;
+    const x0 = (this.canvas.width - bw) / 2;
+    const y0 = this.canvas.height * 0.72 - bh;
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(x0, y0, bw, bh);
+    ctx.fillStyle = "#7fff7f";
+    lines.forEach((l, i) => ctx.fillText(l, x0 + 6, y0 + (i + 1) * fs * 1.25));
+    ctx.restore();
+  }
 
   /** Плавающий виртуальный стик под пальцем. */
   private stickFade = 0;
