@@ -1,33 +1,38 @@
 import { Sim } from "../world";
 
-// Ночь и виньетка
-let vigLayer: HTMLCanvasElement | null = null;
-
+// Виньетка — затемнение краёв экрана. Это не рисунок на холсте, а слой поверх него (CSS):
+// видеокарта накладывает его бесплатно, а заливка всего холста каждый кадр стоила ~15% кадра.
+let vigEl: HTMLDivElement | null = null;
 let vigW = 0;
-
 let vigH = 0;
-
+let vigA = -1;
 
 export function drawVignette(ctx: CanvasRenderingContext2D, w: number, h: number, shade: number) {
-  const pw = Math.max(1, Math.floor(w));
-  const ph = Math.max(1, Math.floor(h));
-  if (!vigLayer || vigW !== pw || vigH !== ph) {
-    vigLayer = document.createElement("canvas");
-    vigLayer.width = pw;
-    vigLayer.height = ph;
+  const cv = ctx.canvas as HTMLCanvasElement;
+  if (!vigEl || vigEl.parentElement !== cv.parentElement) {
+    if (!cv.parentElement) return;
+    vigEl?.remove();
+    vigEl = document.createElement("div");
+    vigEl.setAttribute("aria-hidden", "true");
+    vigEl.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:0;";
+    cv.after(vigEl);
+    vigW = vigH = 0;
+    vigA = -1;
+  }
+  const pw = Math.round(w);
+  const ph = Math.round(h);
+  if (pw !== vigW || ph !== vigH) {
     vigW = pw;
     vigH = ph;
-    const gctx = vigLayer.getContext("2d");
-    if (!gctx) return;
-    const g = gctx.createRadialGradient(pw / 2, ph / 2, Math.min(pw, ph) * 0.28, pw / 2, ph / 2, Math.max(pw, ph) * 0.82);
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(6, 8, 14, 1)");
-    gctx.fillStyle = g;
-    gctx.fillRect(0, 0, pw, ph);
+    const r0 = Math.round(Math.min(pw, ph) * 0.28);
+    const r1 = Math.round(Math.max(pw, ph) * 0.82);
+    vigEl.style.background = `radial-gradient(circle ${r1}px at 50% 50%, rgba(6,8,14,0) ${r0}px, rgba(6,8,14,1) ${r1}px)`;
   }
-  ctx.globalAlpha = shade;
-  ctx.drawImage(vigLayer, 0, 0, w, h);
-  ctx.globalAlpha = 1;
+  const a = Math.round(Math.max(0, Math.min(1, shade)) * 100) / 100;
+  if (a !== vigA) {
+    vigA = a;
+    vigEl.style.opacity = String(a);
+  }
 }
 
 

@@ -63,9 +63,14 @@ const CH = 512;
 
 const chunks = new Map<string, { cv: HTMLCanvasElement; s: number; art: boolean }>();
 
-const chunkOrder: string[] = [];
-
-const CHUNK_CAP = 16;
+// Куски живут в порядке использования (Map хранит порядок): вытесняется самый давний.
+// Сколько держать — по памяти (~40 МБ): мелких кусков влезает почти весь город,
+// и при беготне туда-сюда они не перерисовываются заново.
+const CHUNK_MEM = 40e6;
+function chunkCap(s: number): number {
+  const side = Math.ceil((CH + 80) * s);
+  return Math.max(12, Math.min(48, Math.floor(CHUNK_MEM / (side * side * 4))));
+}
 
 let chunkGen = -1;
 
@@ -102,7 +107,10 @@ function paintChunk(city: City, cx: number, cy: number, s: number): HTMLCanvasEl
   const cv = document.createElement("canvas");
   cv.width = Math.ceil((CH + pad * 2) * s);
   cv.height = Math.ceil((CH + pad * 2) * s);
-  const g = cv.getContext("2d")!;
+  // Непрозрачный холст: такой кусок копируется на экран без смешивания цветов — заметно быстрее.
+  const g = cv.getContext("2d", { alpha: false })!;
+  g.fillStyle = "#4d5a32";
+  g.fillRect(0, 0, cv.width, cv.height);
   g.scale(s, s);
   g.translate(pad - cx * CH, pad - cy * CH);
   const x0 = cx * CH - pad;
@@ -407,40 +415,166 @@ function paintChunk(city: City, cx: number, cy: number, s: number): HTMLCanvasEl
 }
 
 
+type Chunk = { cv: HTMLCanvasElement; s: number; art: boolean };
+
+/** Кусок земли (готовый или только что построенный); null — построить не успели. */
+function chunkAt(city: City, cx: number, cy: number, s: number, build: boolean): Chunk | null {
+  const key = `${cx},${cy}`;
+  let ch = chunks.get(key);
+  const fresh = !!ch && ch.s === s && ch.art === groundReady();
+  if (!fresh) {
+    if (!build) return null;
+    ch = { cv: paintChunk(city, cx, cy, s), s, art: groundReady() };
+  }
+  // Map хранит порядок: недавно нужные — в конец, вытесняются самые давние.
+  chunks.delete(key);
+  chunks.set(key, ch!);
+  if (!fresh) while (chunks.size > chunkCap(s)) chunks.delete(chunks.keys().next().value!);
+  return ch!;
+}
+
+/** Нарисовать готовые куски, задевающие прямоугольник мира (недостроенные — ровным фоном). */
+function drawChunks(g: Ctx, s: number, x0: number, y0: number, x1: number, y1: number) {
+  const pad = 40;
+  // Только середина куска (+2 единицы внахлёст против щелей), без полей:
+  // иначе поля соседних кусков перерисовывают одни и те же пиксели.
+  const ov = 2;
+  const sp = (pad - ov) * s;
+  const sw = (CH + ov * 2) * s;
+  for (let cy = Math.floor(y0 / CH); cy <= Math.floor(y1 / CH); cy++) {
+    for (let cx = Math.floor(x0 / CH); cx <= Math.floor(x1 / CH); cx++) {
+      const ch = chunks.get(`${cx},${cy}`);
+      if (ch && ch.s === s && ch.art === groundReady()) g.drawImage(ch.cv, sp, sp, sw, sw, cx * CH - ov, cy * CH - ov, CH + ov * 2, CH + ov * 2);
+      else {
+        g.fillStyle = "#4d5a32";
+        g.fillRect(cx * CH, cy * CH, CH, CH);
+      }
+    }
+  }
+}
+
+// Земля экрана — отдельная картинка размером с экран. Камера сдвинулась — старую картинку
+// сдвигаем целиком (простое копирование без пересчёта пикселей), а из кусков дорисовываем
+// только открывшиеся полоски у края. Раньше вся земля каждый кадр масштабировалась заново.
+let scrA: HTMLCanvasElement | null = null;
+let scrB: HTMLCanvasElement | null = null;
+let scrOk = false;
+let scrX = 0;
+let scrY = 0;
+let scrZ = 0;
+
+function screenBuf(w: number, h: number) {
+  const make = () => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+  if (!scrA || !scrB || scrA.width !== w || scrA.height !== h) {
+    scrA = make();
+    scrB = make();
+    scrOk = false;
+  }
+  return [scrA, scrB] as const;
+}
+
 /** Дороги и участки под ногами. Куски строятся один раз и дальше просто копируются. */
 export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1: number, y1: number, alpha: number, pxPerWorld: number, budget = 2) {
   if (chunkGen !== city.gen) {
     chunks.clear();
-    chunkOrder.length = 0;
     chunkGen = city.gen;
+    scrOk = false;
   }
   // Масштаб кусков не выше 1.25: на телефонах крупные куски съедают память.
   const s = Math.max(0.75, Math.min(1.25, Math.round(pxPerWorld * 4) / 4));
-  const pad = 40;
   const cx0 = Math.floor(x0 / CH);
   const cx1 = Math.floor(x1 / CH);
   const cy0 = Math.floor(y0 / CH);
   const cy1 = Math.floor(y1 / CH);
+  // Недостающие куски: на первом кадре почти все сразу, дальше по одному за кадр.
+  const limit = chunks.size === 0 ? 9 : Math.min(1, budget);
   let built = 0;
-  const first = chunks.size === 0;
-  ctx.save();
-  ctx.globalAlpha = alpha;
   for (let cy = cy0; cy <= cy1; cy++) {
     for (let cx = cx0; cx <= cx1; cx++) {
-      const key = `${cx},${cy}`;
-      let ch = chunks.get(key);
-      if (!ch || ch.s !== s || ch.art !== groundReady()) {
-        if (built >= (first ? 9 : Math.min(1, budget))) continue;
-        ch = { cv: paintChunk(city, cx, cy, s), s, art: groundReady() };
-        chunks.set(key, ch);
-        chunkOrder.push(key);
-        built++;
-        while (chunkOrder.length > CHUNK_CAP) chunks.delete(chunkOrder.shift()!);
-      }
-      ctx.drawImage(ch.cv, cx * CH - pad, cy * CH - pad, CH + pad * 2, CH + pad * 2);
+      if (built >= limit || chunkAt(city, cx, cy, s, false)) continue;
+      chunkAt(city, cx, cy, s, true);
+      built++;
     }
   }
-  ctx.restore();
+  // Новый кусок на экране — картинку земли экрана собираем заново.
+  if (built > 0) scrOk = false;
+
+  const m = ctx.getTransform();
+  const cv = ctx.canvas as HTMLCanvasElement;
+  const z = m.a;
+  const canBuf = alpha === 1 && m.b === 0 && m.c === 0 && m.a === m.d && Number.isInteger(m.e) && Number.isInteger(m.f);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // Масштаб кусков близок к экранному: хватает простого сглаживания (high — дорого).
+  ctx.imageSmoothingQuality = "low";
+  if (!canBuf) {
+    drawChunks(ctx, s, x0, y0, x1, y1);
+    ctx.restore();
+  } else {
+    const W = cv.width;
+    const H = cv.height;
+    let [a, b] = screenBuf(W, H);
+    // Пиксель (i, j) картинки экрана — точка мира ((i + ox) / z, (j + oy) / z); ox, oy — целые.
+    const ox = -m.e;
+    const oy = -m.f;
+    const ga = a.getContext("2d")!;
+    const dx = ox - scrX;
+    const dy = oy - scrY;
+    if (!scrOk || z !== scrZ || Math.abs(dx) >= W || Math.abs(dy) >= H) {
+      ga.setTransform(z, 0, 0, z, -ox, -oy);
+      ga.imageSmoothingEnabled = true;
+      ga.imageSmoothingQuality = "low";
+      drawChunks(ga, s, ox / z, oy / z, (ox + W) / z, (oy + H) / z);
+    } else if (dx !== 0 || dy !== 0) {
+      const gb = b.getContext("2d")!;
+      gb.setTransform(1, 0, 0, 1, 0, 0);
+      gb.drawImage(a, -dx, -dy);
+      gb.imageSmoothingEnabled = true;
+      gb.imageSmoothingQuality = "low";
+      // Открывшиеся полоски: по ширине (слева/справа) и по высоте (сверху/снизу).
+      const strip = (sx: number, sy: number, sw: number, sh: number) => {
+        if (sw <= 0 || sh <= 0) return;
+        gb.save();
+        gb.beginPath();
+        gb.rect(sx, sy, sw, sh);
+        gb.clip();
+        gb.setTransform(z, 0, 0, z, -ox, -oy);
+        drawChunks(gb, s, (ox + sx) / z, (oy + sy) / z, (ox + sx + sw) / z, (oy + sy + sh) / z);
+        gb.restore();
+      };
+      if (dx > 0) strip(W - dx, 0, dx, H);
+      else if (dx < 0) strip(0, 0, -dx, H);
+      if (dy > 0) strip(0, H - dy, W, dy);
+      else if (dy < 0) strip(0, 0, W, -dy);
+      scrA = b;
+      scrB = a;
+      [a, b] = [b, a];
+    }
+    scrOk = true;
+    scrX = ox;
+    scrY = oy;
+    scrZ = z;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(a, 0, 0);
+    ctx.restore();
+  }
+  // Кадр без новых кусков: заранее готовим один соседний, чтобы на ходу не было рывка.
+  // Только пока есть свободное место: иначе заготовки вытесняли бы друг друга без конца.
+  if (built === 0 && chunks.size < chunkCap(s)) {
+    for (let cy = cy0 - 1; cy <= cy1 + 1; cy++) {
+      for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) {
+        if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
+        if (chunkAt(city, cx, cy, s, false)) continue;
+        chunkAt(city, cx, cy, s, true);
+        return;
+      }
+    }
+  }
 }
 
 
@@ -455,8 +589,9 @@ export function cityOutside(g: Ctx): CanvasPattern | string {
 /** Освободить куски земли города (герой ушёл из города — память нужнее полю). */
 export function dropCityGround(): void {
   chunks.clear();
-  chunkOrder.length = 0;
   chunkGen = -1;
+  scrA = scrB = null;
+  scrOk = false;
 }
 
 

@@ -33,8 +33,11 @@ export function renderWorld(
   dpr: number,
 ) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = "#4d5a32";
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  // В городе весь экран закрывают непрозрачные куски земли — лишняя заливка не нужна.
+  if (!(sim.street && sim.city)) {
+    ctx.fillStyle = "#4d5a32";
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
   const zoom = cam.zoom || 1;
   setFloraMotion(reduced);
   const wx = weatherAt(sim.stageN, sim.stageT);
@@ -47,7 +50,8 @@ export function renderWorld(
   );
   const z = zoom * dpr;
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
+  // "medium" — сглаживание с mip-уровнями: картинки так же чистые, но заметно дешевле "high".
+  ctx.imageSmoothingQuality = "medium";
   ctx.setTransform(z, 0, 0, z, Math.round((w / 2) * dpr - cam.x * z), Math.round((h / 2) * dpr - cam.y * z));
 
   drawField(ctx, sim, cam, w, h, zoom, dpr);
@@ -79,11 +83,10 @@ export function renderWorld(
   drawFloaters(ctx, sim);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Экранные слои — плавные градиенты, растянутые на весь экран: простого сглаживания хватает.
+  ctx.imageSmoothingQuality = "low";
 
-  if (!sim.attract) {
-    const shade = 0.22 + sim.light * 0.15;
-    drawVignette(ctx, w, h, shade);
-  }
+  drawVignette(ctx, w, h, sim.attract ? 0 : 0.22 + sim.light * 0.15);
   if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
   // Туннель, мотор заглох: аварийный красный свет пульсирует.
   if (sim.tunnel && sim.tunnelHold > 0 && !reduced) {

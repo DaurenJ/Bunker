@@ -33,6 +33,7 @@ export function paintCityRim(
   list.sort((a, b) => a.y - b.y);
   if (rimGen !== city.gen) {
     rimCache.clear();
+    rimBytes = 0;
     rimGen = city.gen;
   }
   const art = facadeReady() && roofReady();
@@ -56,10 +57,20 @@ export function paintCityRim(
         built++;
         c = bakeBuilding(b, light, t);
         rimCache.set(b, c);
-        if (rimCache.size > RIM_CAP) rimCache.delete(rimCache.keys().next().value!);
+        rimBytes += c.cv.width * c.cv.height * 4;
+        while (rimBytes > RIM_MEM && rimCache.size > 1) {
+          const [k, old] = rimCache.entries().next().value!;
+          rimCache.delete(k);
+          rimBytes -= old.cv.width * old.cv.height * 4;
+        }
       }
       if (c) {
+        // Готовая картинка дома чуть крупнее экранной: простого сглаживания хватает,
+        // а "medium"/"high" пересчитывают уменьшенные копии холста при каждом рисовании.
+        const q = ctx.imageSmoothingQuality;
+        ctx.imageSmoothingQuality = "low";
         ctx.drawImage(c.cv, c.x, c.y, c.w, c.h);
+        ctx.imageSmoothingQuality = q;
         buildingSmoke(ctx, b, t);
         continue;
       }
@@ -70,7 +81,10 @@ export function paintCityRim(
 }
 
 type Building = City["blocks"][number];
-const RIM_CAP = 24;
+// Готовые картинки домов держим в пределах ~30 МБ (а не 24 штуки): в городе ~130 домов,
+// и при малом запасе одни и те же дома перерисовывались при каждом проходе мимо.
+const RIM_MEM = 30e6;
+let rimBytes = 0;
 const rimCache = new Map<Building, { cv: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
 let rimGen = -1;
 
@@ -515,5 +529,6 @@ export function paintCityWalls(
 /** Забыть картинки домов (ушли из города — память нужнее другому). */
 export function dropCityRim(): void {
   rimCache.clear();
+  rimBytes = 0;
   rimGen = -1;
 }
