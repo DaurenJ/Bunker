@@ -734,7 +734,8 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const w = 150 + r() * 120;
       const mid = t + w / 2;
       if (gapAt(sd, mid) || gapAt(sd, t) || gapAt(sd, t + w)) {
-        t += 40;
+        // Мелкий шаг: дом встаёт вплотную к дороге, без пустого асфальта рядом.
+        t += 8;
         continue;
       }
       const h = 80 + r() * 160;
@@ -784,8 +785,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     if (!g.exit) continue;
     const horizontal = g.side < 2;
     for (const sd of [-1, 1]) {
+      // Забор от столба ворот до ближайшего дома.
       const a = g.w / 2;
-      const b = g.w / 2 + 40;
+      const b = g.w / 2 + 50;
       if (horizontal) walls.push({ x0: g.x + sd * a, y0: g.y, x1: g.x + sd * b, y1: g.y, kind: 0, seed: Math.floor(r() * 1e6) });
       else walls.push({ x0: g.x, y0: g.y + sd * a, x1: g.x, y1: g.y + sd * b, kind: 0, seed: Math.floor(r() * 1e6) });
     }
