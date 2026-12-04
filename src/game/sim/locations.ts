@@ -1,6 +1,6 @@
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_PILE, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
@@ -24,7 +24,7 @@ export const locationsMethods = {
     if (this.tunnel) {
       return {
         x: Math.max(TUNNEL_L + pad, Math.min(TUNNEL_R - pad, x)),
-        y: Math.max(TUNNEL_T + pad, Math.min(TUNNEL_B - pad, y)),
+        y: Math.max(TUNNEL_PILE + pad, Math.min(TUNNEL_B - pad, y)),
       };
     }
     const l = BUNKER_L;
@@ -693,13 +693,12 @@ export const locationsMethods = {
       const c = Math.cos(w.ang);
       const s = Math.sin(w.ang);
       for (const t of [-0.28, 0.28]) {
-        // Завал нарисован одной картинкой в 3/4: на земле он ниже и плотнее (y от -125 до 45),
-        // чем старые машины сверху — препятствия сжаты под картинку, проход справа остаётся.
+        // Завал — одна картинка в 3/4 в самом верху туннеля: препятствия сжаты под неё.
         const gy = w.y + s * w.len * t;
         this.covers.push({
           alive: true,
           x: w.x + c * w.len * t,
-          y: -125 + (gy + 215) * 0.68,
+          y: TUNNEL_PILE - 180 + (gy + 215) * 0.68,
           r: 15,
           hp: 9999,
           max: 9999,
@@ -710,6 +709,10 @@ export const locationsMethods = {
           prop: -2,
         });
       }
+    }
+    // Сплошной ряд у подножия завала: дорога перекрыта целиком, сверху никто не приходит.
+    for (let x = TUNNEL_L + 22; x <= TUNNEL_R - 22; x += 26) {
+      this.covers.push({ alive: true, x, y: TUNNEL_PILE - 22, r: 17, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -2 });
     }
     this.bunkerWait = false;
     this.fixT = 0;
@@ -790,7 +793,8 @@ export const locationsMethods = {
       if (car.y > TUNNEL_B + 70) this.startWave(4);
       return;
     }
-    const stopY = ride.where === "field" ? 230 : 188;
+    // В туннеле машина подъезжает к самому завалу: дальше дороги нет.
+    const stopY = ride.where === "field" ? 230 : TUNNEL_PILE + 82;
     if (ride.stage === "drive") {
       ride.v = Math.min(340, ride.v + 260 * dt);
       car.y = Math.max(stopY, car.y - ride.v * dt);
@@ -830,6 +834,7 @@ export const locationsMethods = {
         p.animT += dt * 14;
       }
       if (d < 8 || ride.t > 1.3) {
+        car.door = false;
         if (ride.where === "field") {
           ride.stage = "door";
           ride.t = 0;
@@ -837,16 +842,17 @@ export const locationsMethods = {
         } else {
           this.arrival = null;
           this.heroHidden = false;
+          car.door = false;
           p.iframes = 0.6;
           p.vx = 0;
           p.vy = 0;
           p.facing = -Math.PI / 2;
           this.spawnMg(0, 120);
           const spots: Array<[number, number, EnemyKind]> = [
-            [-30, TUNNEL_T + 70, "wisp"],
-            [34, TUNNEL_T + 110, "dart"],
-            [0, TUNNEL_T + 160, "wisp"],
-            [-18, TUNNEL_T + 210, "dart"],
+            [-30, TUNNEL_B - 40, "wisp"],
+            [34, TUNNEL_B - 70, "dart"],
+            [0, TUNNEL_B - 100, "wisp"],
+            [-18, TUNNEL_B - 130, "dart"],
           ];
           for (const [x, y, kind] of spots) this.spawnEnemy(kind, false, { x, y });
         }
@@ -903,7 +909,8 @@ export const locationsMethods = {
 
 
   tunnelSpot(this: Sim): { x: number; y: number; } {
-    return { x: (this.rng() - 0.5) * 150, y: TUNNEL_T + 24 + this.rng() * 46 };
+    // Сверху завал — зомби идут только снизу, со стороны въезда.
+    return { x: (this.rng() - 0.5) * 150, y: TUNNEL_B - 30 - this.rng() * 40 };
   },
 
 

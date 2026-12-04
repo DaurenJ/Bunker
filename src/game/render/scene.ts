@@ -1,13 +1,13 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
-import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
+import { TUNNEL_B, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
 
 /** Ширина картинки завала (чуть заходит на стены) и где стоят передние колёса. */
 const PILE_W = 262;
-const PILE_BOTTOM = 56;
+const PILE_BOTTOM = TUNNEL_PILE;
 
 // Тоннель, бункер, подсветка помещений
 export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing: boolean, t: number) {
@@ -69,6 +69,9 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   }
   // Завал — одной картинкой в 3/4 от стены до стены; пока она грузится — машины по отдельности.
   if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
+    // Пока картинка грузится — старые машины по отдельности, на том же месте наверху.
+    ctx.save();
+    ctx.translate(0, PILE_BOTTOM - 60);
     ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
     ctx.beginPath();
     ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
@@ -82,6 +85,7 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
     for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { wreckArt = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
     // доски и пыль поверх — только у машин, нарисованных кодом
     if (!wreckArt) drawDebris(ctx);
+    ctx.restore();
   }
   if (sealing && fixT > 0) {
     const k = Math.min(1, fixT / 1.5);

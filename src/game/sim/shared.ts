@@ -51,6 +51,8 @@ export const TUNNEL_L = -118;
 export const TUNNEL_R = 118;
 export const TUNNEL_T = -480;
 export const TUNNEL_B = 460;
+/** Туннель наверху перекрыт завалом машин: здесь стоят передние колёса завала, выше не пройти. */
+export const TUNNEL_PILE = -270;
 /** Завал: машины столкнулись, проход остаётся справа. */
 export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; len: number }[] = [
   { x: -70, y: -200, ang: 0.15, hue: "#5a5348", len: 96 },

@@ -261,7 +261,7 @@ export const directorMethods = {
   },
 
 
-  /** Зомби в туннеле: из тёмного конца или с выезда за спиной. */
+  /** Зомби в туннеле: всегда снизу, со стороны въезда (наверху завал). */
   tunnelSpawn(this: Sim, fromExit: boolean, kind: EnemyKind): void {
     const at = fromExit ? { x: (this.rng() - 0.5) * 150, y: TUNNEL_B - 30 - this.rng() * 40 } : this.tunnelSpot();
     this.spawnEnemy(kind, false, at, false, true);
