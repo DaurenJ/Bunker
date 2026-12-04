@@ -70,6 +70,8 @@ export function renderWorld(
   drawTurrets(ctx, sim);
   drawTele(ctx, sim);
   drawOrbit(ctx, sim, t, 0);
+  // Струя вверх по экрану — за героем.
+  drawFlameJet(ctx, sim, true);
   drawPlayer(ctx, sim, t);
   if (sim.indoors && !sim.street && !sim.tunnel) {
     const bodies = [{ x: sim.player.x, y: sim.player.y }];

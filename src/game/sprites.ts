@@ -11,6 +11,7 @@ import { loadGirlArt } from "./render/girlArt";
 import { loadFieldArt } from "./render/fieldArt";
 import { loadZombieArt } from "./render/zombieArt";
 import { loadHeli, loadHeroCar, loadTunnelPile, loadWrecks } from "./render/heroCar";
+import { loadFireArt } from "./render/fire";
 import { loadTunnelArt } from "./render/tunnelArt";
 import { loadItemArt } from "./render/itemArt";
 import { loadFloorArt } from "./bunkerInterior";
@@ -49,6 +50,7 @@ export function loadArt() {
   loadHeroCar();
   loadWrecks();
   loadTunnelPile();
+  loadFireArt();
   loadHeli();
   loadTunnelArt();
   loadItemArt();

@@ -1,6 +1,7 @@
 // Огонь: струя огнемёта (частицы), горящая земля, языки пламени на зомби, машинах и деревьях.
 // Мягкие пятна света готовятся один раз в маленькие картинки — рисовать их дёшево.
 import type { Sim } from "../world";
+import { asset } from "../asset";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -44,6 +45,40 @@ function glow(ctx: Ctx, heat: number, x: number, y: number, r: number, a: number
   if (a <= 0.01 || r <= 0.5) return;
   ctx.globalAlpha = Math.min(1, a);
   ctx.drawImage(blob(heat), x - r, y - r, r * 2, r * 2);
+}
+
+// ───────── Нарисованные листы ─────────
+// fire-ground: 8 вариантов костра в ряд (кадр 100×128, основание внизу);
+// fire-jet: 6 вариантов струи в ряд (кадр 416×160, сопло слева посередине).
+// Кадры — не анимация, а варианты: между соседними плавно перетекаем, пламя колышется без рывков.
+const ART = { ground: { n: 8, w: 100, h: 128 }, jet: { n: 6, w: 416, h: 160 } };
+let groundArt: HTMLImageElement | null = null;
+let jetArt: HTMLImageElement | null = null;
+let artStarted = false;
+
+export function loadFireArt(): void {
+  if (artStarted || typeof Image === "undefined") return;
+  artStarted = true;
+  const load = (src: string, put: (im: HTMLImageElement) => void) => {
+    const im = new Image();
+    im.onload = () => {
+      // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => put(im));
+    };
+    im.src = asset(src);
+  };
+  load("sprites/fire-ground.webp", (im) => (groundArt = im));
+  load("sprites/fire-jet.webp", (im) => (jetArt = im));
+}
+
+/** Плавный переход между вариантами: два соседних кадра и доля второго. */
+function blend(n: number, t: number): [number, number, number] {
+  const f = ((t % n) + n) % n;
+  const i = Math.floor(f);
+  return [i, (i + 1) % n, f - i];
 }
 
 // ───────── Языки пламени (горящий зомби, укрытие, машина, земля) ─────────
@@ -116,126 +151,83 @@ export function drawBlaze(ctx: Ctx, x: number, y: number, s: number, t: number, 
   ctx.globalCompositeOperation = "lighter";
   glow(ctx, 2, x, y - 8 * s, 24 * s, 0.4);
   ctx.globalCompositeOperation = gc;
-  const fr = frames[Math.floor(((t * 14 + seed * 7.3) % FRAMES + FRAMES) % FRAMES)]!;
-  ctx.globalAlpha = 0.97;
-  ctx.drawImage(fr, x - (FW / 2) * s, y - FBASE * s, FW * s, FH * s);
+  if (groundArt) {
+    const g = ART.ground;
+    const h = 36 * s * (1 + Math.sin(t * 9 + seed * 3) * 0.04);
+    const w = (h * g.w) / g.h;
+    const [i, j, f] = blend(g.n, t * 9 + seed * 5.3);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(groundArt, i * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+    ctx.globalAlpha = f;
+    ctx.drawImage(groundArt, j * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+  } else {
+    const fr = frames[Math.floor(((t * 14 + seed * 7.3) % FRAMES + FRAMES) % FRAMES)]!;
+    ctx.globalAlpha = 0.97;
+    ctx.drawImage(fr, x - (FW / 2) * s, y - FBASE * s, FW * s, FH * s);
+  }
   ctx.globalAlpha = ga;
 }
 
 // ───────── Струя огнемёта ─────────
 
-type Bit = { x: number; y: number; vx: number; vy: number; ox: number; oy: number; age: number; max: number; size: number; spin: number; smoke: boolean };
-const bits: Bit[] = [];
-const BIT_CAP = 240;
-let ring = 0;
 let lastT = 0;
+let onT = 0;
+let offT = 1;
+let lastAng = 0;
 
-function spawn(b: Partial<Bit> & Pick<Bit, "x" | "y" | "vx" | "vy" | "max" | "size">) {
-  let q: Bit | undefined;
-  if (bits.length < BIT_CAP) {
-    q = { x: 0, y: 0, vx: 0, vy: 0, ox: 0, oy: 0, age: 0, max: 1, size: 1, spin: 0, smoke: false };
-    bits.push(q);
-  } else {
-    // Пул полон — по кругу занимаем места (старые частицы к этому времени почти погасли).
-    q = bits[ring]!;
-    ring = (ring + 1) % bits.length;
-  }
-  Object.assign(q, { ox: 0, oy: 0, age: 0, spin: Math.random() * 6.28, smoke: false }, b);
-}
-
-/** Струя огня из сопла: сотни языков летят вперёд, раскаляются добела у ствола и остывают в дым. */
-export function drawFlameJet(ctx: Ctx, sim: Sim) {
+/**
+ * Струя огнемёта: нарисованный язык пламени от сопла до точки на земле, куда бьёт огонь.
+ * back — слой: струя вверх по экрану рисуется за героем, остальные — перед ним.
+ */
+export function drawFlameJet(ctx: Ctx, sim: Sim, back = false) {
   const now = performance.now() / 1000;
   const dt = Math.min(0.05, Math.max(0, now - (lastT || now)));
   lastT = now;
   const p = sim.player;
   const on = sim.flameT > 0 && p.alive;
-  const mz = sim.muzzleOff[0];
-  const reach = sim.flameReach;
-  const fan = Math.acos(Math.min(0.99, Math.max(-1, sim.flameDot || 0.9)));
-  const ang = p.facing;
+  if (on) {
+    onT += dt;
+    offT = 0;
+    lastAng = p.facing;
+  } else {
+    onT = 0;
+    offT += dt;
+  }
+  // Гаснет за 0,15 с после того, как огонь перестал литься.
+  const fade = on ? 1 : 1 - offT / 0.15;
+  if (fade <= 0 || !jetArt) return;
+  const ang = on ? p.facing : lastAng;
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
-  if (on && dt > 0) {
-    // Летит за ~0.34 с; к концу пути замедляется (воздух), поэтому скорость чуть выше «дальность/время».
-    const life = 0.34;
-    const speed = (reach / life) * 1.25;
-    const n = Math.round(Math.min(16, 9 * (dt * 60)));
-    for (let i = 0; i < n; i++) {
-      const a = ang + (Math.random() - 0.5) * fan * 1.25;
-      const sp = speed * (0.82 + Math.random() * 0.3);
-      const back = Math.random() * dt;
-      spawn({
-        x: p.x + ca * 8 + Math.cos(a) * sp * back,
-        y: p.y + sa * 8 + Math.sin(a) * sp * back,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        ox: mz?.x ?? 0,
-        oy: mz?.y ?? -18,
-        max: life * (0.85 + Math.random() * 0.3),
-        size: 6.5 + Math.random() * 5,
-      });
-    }
-  }
-  // Движение: сопротивление воздуха; высота сопла опускается к земле; хвост пламени поднимается.
-  const drag = Math.exp(-dt * 3.2);
-  for (const b of bits) {
-    if (b.age >= b.max) continue;
-    b.age += dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.vx *= drag;
-    b.vy *= drag;
-    const f = Math.exp(-dt * 7);
-    b.ox *= f;
-    b.oy *= f;
-    if (b.smoke) b.oy -= 26 * dt;
-    else if (b.age / b.max > 0.55) b.oy -= 40 * dt;
-    // Остывшее пламя оставляет клуб дыма.
-    if (!b.smoke && b.age >= b.max && Math.random() < 0.35) {
-      spawn({ x: b.x, y: b.y, vx: b.vx * 0.15, vy: b.vy * 0.15, max: 0.7 + Math.random() * 0.5, size: 10 + Math.random() * 6, smoke: true });
-      bits[bits.length - 1]!.oy = b.oy - 6;
-    }
-  }
-  const alive = bits.some((b) => b.age < b.max);
-  if (!alive && !on) return;
+  if ((sa < -0.25) !== back) return;
+  const mz = sim.muzzleOff[0];
+  const nx = p.x + (mz?.x ?? ca * 20);
+  const ny = p.y + (mz?.y ?? -18);
+  const reach = sim.flameReach;
+  // Струя бьёт из сопла вниз, в точку на земле на дальности огня.
+  const ex = p.x + ca * reach;
+  const ey = p.y + sa * reach;
+  const len = Math.hypot(ex - nx, ey - ny) * Math.min(1, 0.25 + onT / 0.12) * 1.12;
+  const fan = Math.acos(Math.min(0.99, Math.max(-1, sim.flameDot || 0.9)));
+  const j = ART.jet;
+  const h = ((len * j.h) / j.w) * (0.75 + fan * 0.7);
+  const [i0, i1, f] = blend(j.n, now * 12);
   ctx.save();
-  // Дым — обычным смешиванием, под пламенем.
-  for (const b of bits) {
-    if (!b.smoke || b.age >= b.max) continue;
-    const k = b.age / b.max;
-    const r = b.size * (1 + k * 1.6);
-    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.34;
-    ctx.drawImage(smoke(), b.x + b.ox - r, b.y + b.oy - r, r * 2, r * 2);
-  }
-  // Тело пламени — обычным смешиванием: на светлой земле «сложение» засвечивает всё добела.
-  for (const b of bits) {
-    if (b.smoke || b.age >= b.max) continue;
-    const k = b.age / b.max;
-    const r = b.size * (0.7 + k * 2.4);
-    const heat = Math.min(4, 1 + Math.floor(k * 3.6));
-    const a = (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88) * 0.42;
-    glow(ctx, heat, b.x + b.ox, b.y + b.oy, r * 1.25, a);
-  }
+  // Отсвет на земле под струёй.
   ctx.globalCompositeOperation = "lighter";
-  // Отсвет струи на земле.
-  if (on) glow(ctx, 2, p.x + ca * reach * 0.55, p.y + sa * reach * 0.55, reach * 0.7, 0.16);
-  // Горячая сердцевина — только в первой половине пути.
-  for (const b of bits) {
-    if (b.smoke || b.age >= b.max) continue;
-    const k = b.age / b.max;
-    if (k > 0.55) continue;
-    const r = b.size * (0.5 + k * 1.6);
-    glow(ctx, k < 0.2 ? 0 : 1, b.x + b.ox, b.y + b.oy, r, (1 - k / 0.55) * 0.22);
-  }
-  // Ствол: язычок у сопла и яркое горячее ядро в начале струи.
-  if (on) {
-    const nx = p.x + (mz?.x ?? 0);
-    const ny = p.y + (mz?.y ?? -18);
-    const flick = 0.85 + Math.sin(now * 47) * 0.1 + Math.sin(now * 31) * 0.05;
-    glow(ctx, 1, nx, ny, 16 * flick, 0.6);
-    glow(ctx, 0, nx, ny, 7 * flick, 0.8);
-  }
+  glow(ctx, 2, p.x + ca * reach * 0.55, p.y + sa * reach * 0.55, reach * 0.6, 0.2 * fade);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.translate(nx, ny);
+  ctx.rotate(Math.atan2(ey - ny, ex - nx));
+  ctx.globalAlpha = fade;
+  ctx.drawImage(jetArt, i0 * j.w, 0, j.w, j.h, -4, -h / 2, len, h);
+  ctx.globalAlpha = fade * f;
+  ctx.drawImage(jetArt, i1 * j.w, 0, j.w, j.h, -4, -h / 2, len, h);
+  // Сопло: яркий язычок там, где огонь вырывается из ствола.
+  ctx.globalCompositeOperation = "lighter";
+  const flick = 0.85 + Math.sin(now * 47) * 0.1 + Math.sin(now * 31) * 0.05;
+  glow(ctx, 1, 0, 0, 13 * flick, 0.55 * fade);
+  glow(ctx, 0, 0, 0, 6 * flick, 0.7 * fade);
   ctx.restore();
 }
 
