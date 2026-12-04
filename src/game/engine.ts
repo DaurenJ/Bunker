@@ -491,6 +491,8 @@ export class PulsarEngine {
 
   private tick(dt: number) {
     const store = useGameStore.getState();
+    // Огнемёт ревёт, пока горит струя (на паузе и в меню — тишина).
+    this.audio.setFlame(store.screen === "playing" && this.sim.flameT > 0 ? 1 : 0);
     const actions = this.input.poll();
     if (this.mode === "play" && store.screen === "playing" && actions.pause) {
       this.pauseToggle();
@@ -528,6 +530,13 @@ export class PulsarEngine {
         if (ev.name === "boss") this.audio.bossCry(ev.cry);
         if (ev.name === "ape") this.audio.apeYell();
         if (ev.name === "rocket") this.audio.rocket();
+        if (ev.name === "launch") this.audio.launch();
+        if (ev.name === "toss") this.audio.toss();
+        if (ev.name === "zap") this.audio.zap();
+        if (ev.name === "spit") this.audio.spit();
+        if (ev.name === "pulse") this.audio.pulseWave();
+        if (ev.name === "ring") this.audio.ringFire();
+        if (ev.name === "slam") this.audio.slam();
         if (ev.name === "dash") this.audio.dash();
         if (ev.name === "stagger") this.audio.stagger();
         if (ev.name === "wind") this.audio.wind();

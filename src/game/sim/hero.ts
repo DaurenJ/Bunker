@@ -201,7 +201,7 @@ export const heroMethods = {
       const r = (reach * k) / 6;
       for (const off of [-half, -half / 2, 0, half / 2, half]) this.burst(p.x + Math.cos(aim + off) * r, p.y + Math.sin(aim + off) * r - 10, 1, 120, 210, 255, 0.35, 60);
     }
-    events.push({ type: "sfx", name: "shot", gun: "blaster" });
+    events.push({ type: "sfx", name: "pulse" });
     this.showGun("pulse", 0.4);
     this.kick(0.8, 2);
   },
@@ -226,7 +226,7 @@ export const heroMethods = {
       this.burst(x, y - 8, 2, 255, 150, 50, 0.5, 90);
     }
     this.addGlow(p.x, p.y, rad, 0.5);
-    events.push({ type: "sfx", name: "nade" });
+    events.push({ type: "sfx", name: "ring" });
     this.kick(1, 2.4);
   },
 
@@ -247,7 +247,7 @@ export const heroMethods = {
       this.burst(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 2, 150, 120, 90, 0.7, 70);
     }
     this.addGlow(p.x, p.y, rad, 0.35);
-    events.push({ type: "sfx", name: "explode" });
+    events.push({ type: "sfx", name: "slam" });
     this.kick(3, 6);
   },
 

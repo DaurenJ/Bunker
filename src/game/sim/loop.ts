@@ -162,6 +162,10 @@ export const loopMethods = {
     this.stepDirector(dt, events);
     this.stepGroans(dt, events);
     this.stepEnemies(dt, events);
+    if (this.spitCue) {
+      this.spitCue = false;
+      events.push({ type: "sfx", name: "spit" });
+    }
     this.stepRemains(dt, events);
     this.stepCorpses(dt);
     this.rebuildGrid();

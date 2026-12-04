@@ -346,7 +346,7 @@ export const projectilesMethods = {
       cx = best.x;
       cy = best.y;
     }
-    if (hit.length) events.push({ type: "sfx", name: "hit" });
+    if (hit.length) events.push({ type: "sfx", name: "zap" });
   },
 
 

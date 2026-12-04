@@ -820,6 +820,144 @@ export class AudioSys {
     this.blip(t + 0.1, base * 1.5, 0.14, this.sfx, 0.06);
   }
 
+  // ───────── Звуки оружия и способностей без своего выстрела (синтез, без файлов) ─────────
+
+  /** Тон с падением частоты: основа для «бум», «пфф», «вжух». */
+  private sweep(type: OscillatorType, f0: number, f1: number, dur: number, gain: number, at = 0) {
+    if (!this.ctx || !this.sfx) return;
+    const t = this.ctx.currentTime + at;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
+  /** Шокер: электрический треск — дрожащая «пила» и сухие искры. */
+  zap() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("zap", 0.09)) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const depth = this.ctx.createGain();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(900 + Math.random() * 300, t);
+    o.frequency.exponentialRampToValueAtTime(220, t + 0.16);
+    lfo.type = "square";
+    lfo.frequency.value = 60 + Math.random() * 30;
+    depth.gain.value = 380;
+    lfo.connect(depth);
+    depth.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + 0.19);
+    lfo.stop(t + 0.19);
+    o.onended = () => {
+      o.disconnect();
+      lfo.disconnect();
+      depth.disconnect();
+      g.disconnect();
+    };
+    this.noiseBurst(0.09, 0.09, 5200, 2400, 1.4);
+  }
+
+  /** Плевок зомби: мокрый «пфу» — глухой шум и тон вниз. */
+  spit() {
+    this.unlock();
+    if (!this.zGate("spit", 0.14)) return;
+    this.noiseBurst(0.13, 0.07, 1100, 260, 0.9);
+    this.sweep("sine", 420 + Math.random() * 80, 130, 0.12, 0.05);
+  }
+
+  /** Импульс: тугая волна — низкий удар и свист воздуха. */
+  pulseWave() {
+    this.unlock();
+    this.sweep("sine", 210, 48, 0.4, 0.22);
+    this.sweep("triangle", 900, 240, 0.22, 0.05);
+    this.noiseBurst(0.32, 0.13, 2600, 260, 0.7);
+  }
+
+  /** Огненное кольцо: вспышка «вжух» — нарастающий шум пламени и гул. */
+  ringFire() {
+    this.unlock();
+    this.noiseBurst(0.55, 0.2, 280, 2200, 0.6);
+    this.noiseBurst(0.7, 0.1, 900, 160, 0.5);
+    this.sweep("sine", 90, 40, 0.6, 0.16);
+  }
+
+  /** Ульта: удар о землю — тяжёлый взрыв, гул земли и треск камня. */
+  slam() {
+    this.unlock();
+    this.explode(true);
+    this.sweep("sine", 70, 26, 0.9, 0.32);
+    this.noiseBurst(0.5, 0.14, 420, 60, 0.4);
+    this.noiseBurst(0.2, 0.06, 3200, 900, 1.2);
+  }
+
+  private flameG: GainNode | null = null;
+  private flameLevel = 0;
+
+  /** Огнемёт: непрерывный рёв пламени, пока струя горит (level 0..1). */
+  setFlame(level: number) {
+    if (!this.ctx || !this.sfx) return;
+    const want = this.held || this.muted ? 0 : Math.max(0, Math.min(1, level));
+    if (!this.flameG) {
+      if (want <= 0) return;
+      const ctx = this.ctx;
+      // Шум в две полосы: низкий гул факела и шипение газа, гул «дышит» медленной волной.
+      const src = this.noiseSrc();
+      const low = ctx.createBiquadFilter();
+      low.type = "lowpass";
+      low.frequency.value = 620;
+      const hiss = ctx.createBiquadFilter();
+      hiss.type = "bandpass";
+      hiss.frequency.value = 2600;
+      hiss.Q.value = 0.8;
+      const hissG = ctx.createGain();
+      hissG.gain.value = 0.25;
+      const wob = ctx.createOscillator();
+      const wobG = ctx.createGain();
+      wob.frequency.value = 7;
+      wobG.gain.value = 140;
+      wob.connect(wobG);
+      wobG.connect(low.frequency);
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(low);
+      src.connect(hiss);
+      hiss.connect(hissG);
+      low.connect(g);
+      hissG.connect(g);
+      g.connect(this.sfx);
+      src.start();
+      wob.start();
+      this.flameG = g;
+    }
+    if (Math.abs(want - this.flameLevel) < 0.02) return;
+    this.flameLevel = want;
+    const t = this.ctx.currentTime;
+    this.flameG.gain.cancelScheduledValues(t);
+    this.flameG.gain.setTargetAtTime(want * 0.34, t, want > 0 ? 0.04 : 0.12);
+  }
+
   private now() {
     return this.ctx?.currentTime ?? 0;
   }

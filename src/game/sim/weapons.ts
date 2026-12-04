@@ -21,6 +21,8 @@ export const weaponsMethods = {
     b.kind = 2;
     b.owner = -1;
     b.nid = ++this.nextNid;
+    // Звук плевка — один на кадр, сколько бы снарядов ни вылетело.
+    this.spitCue = true;
   },
 
 
