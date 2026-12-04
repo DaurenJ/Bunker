@@ -3,7 +3,30 @@ import { asset } from "../asset";
 
 const NAMES = ["field", "meadow", "desert", "mud", "water"] as const;
 export type FieldTex = (typeof NAMES)[number];
-const imgs: Partial<Record<FieldTex, HTMLImageElement>> = {};
+const imgs: Partial<Record<FieldTex, HTMLImageElement | HTMLCanvasElement>> = {};
+
+/** Дневной свет: картинки земли тёмные, осветляем их один раз при загрузке (в кадре это ничего не стоит). */
+function brighten(im: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = im.naturalWidth || im.width;
+  c.height = im.naturalHeight || im.height;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (!g || !c.width || !c.height) return im;
+  g.drawImage(im, 0, 0);
+  try {
+    const d = g.getImageData(0, 0, c.width, c.height);
+    const a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      a[i] = Math.min(255, a[i]! * 1.22 + 16);
+      a[i + 1] = Math.min(255, a[i + 1]! * 1.22 + 16);
+      a[i + 2] = Math.min(255, a[i + 2]! * 1.16 + 12);
+    }
+    g.putImageData(d, 0, 0);
+  } catch {
+    return im;
+  }
+  return c;
+}
 // Объекты поля в 3/4: бункер, деревья, кусты, камни.
 const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks", "ship"] as const;
 export type FieldObj = (typeof OBJS)[number];
@@ -25,7 +48,7 @@ export function loadFieldArt(): void {
         .decode()
         .catch(() => {})
         .finally(() => {
-          imgs[n] = im;
+          imgs[n] = n === "water" ? im : brighten(im);
         });
     };
     im.src = asset(`sprites/field/${n}.webp`);

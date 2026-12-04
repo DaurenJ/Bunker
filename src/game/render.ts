@@ -90,7 +90,9 @@ export function renderWorld(
   // Экранные слои — плавные градиенты, растянутые на весь экран: простого сглаживания хватает.
   ctx.imageSmoothingQuality = "low";
 
-  drawVignette(ctx, w, h, sim.attract ? 0 : 0.22 + sim.light * 0.15);
+  // В поле днём края почти не затемняем: должно быть светло.
+  const field = !sim.indoors && !sim.street && !sim.tunnel && sim.biome === "day";
+  drawVignette(ctx, w, h, sim.attract ? 0 : field ? 0.06 : 0.22 + sim.light * 0.15);
   if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
   // Туннель, мотор заглох: аварийный красный свет пульсирует.
   if (sim.tunnel && sim.tunnelHold > 0 && !reduced) {
