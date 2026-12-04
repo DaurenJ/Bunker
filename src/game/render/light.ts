@@ -148,30 +148,7 @@ export function drawGrade(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: num
   gradeK += (night - gradeK) * 0.03;
   duskK += (dusk - duskK) * 0.03;
   if (sim.attract || sim.indoors) return;
-  if (duskK > 0.01) {
-    ctx.save();
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "rgba(255,120,60,1)");
-    g.addColorStop(0.55, "rgba(190,70,90,1)");
-    g.addColorStop(1, "rgba(70,40,110,1)");
-    ctx.globalCompositeOperation = "soft-light";
-    ctx.globalAlpha = 0.8 * duskK;
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.3 * duskK;
-    ctx.fillStyle = "#9a5a6a";
-    ctx.fillRect(0, 0, w, h);
-    // Низкое солнце: тёплый свет из верхнего угла.
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.22 * duskK;
-    const sun = ctx.createRadialGradient(w * 0.85, -h * 0.1, 0, w * 0.85, -h * 0.1, Math.max(w, h) * 0.9);
-    sun.addColorStop(0, "#ffb060");
-    sun.addColorStop(1, "rgba(255,120,40,0)");
-    ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
+  // Закатной красно-оранжевой окраски экрана больше нет: мешала смотреть.
   if (gradeK < 0.01) return;
   const pw = Math.max(1, Math.ceil(w / 2));
   const ph = Math.max(1, Math.ceil(h / 2));

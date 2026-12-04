@@ -259,6 +259,8 @@ export const progressMethods = {
     const max = body.maxHp ?? body.hp;
     if (body.hp >= max) return;
     const med = this.indoors && !this.street && !this.tunnel && (body.y ?? 99) < -260 && (body.x ?? 0) < 200;
+    // Самолечения стоя больше нет — лечит только лазарет в бункере.
+    if (!med) return;
     const n = Math.max(1, Math.min(10, this.stageN));
     const rate = (0.45 + (n - 1) * 0.35) * (med ? 5 : 1);
     body.hp = Math.min(max, body.hp + rate * dt);

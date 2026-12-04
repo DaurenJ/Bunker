@@ -4,34 +4,8 @@ import { paintTurret } from "../bunker";
 import { nearView } from "./light";
 
 // Огонь, лампа, турели, клинки, частицы, числа
-export function drawTele(ctx: CanvasRenderingContext2D, sim: Sim) {
-  const tl = sim.tele;
-  if (!tl) return;
-  const u = 1 - Math.max(0, Math.min(1, tl.t / Math.max(0.01, tl.max)));
-  ctx.save();
-  ctx.fillStyle = `rgba(255,60,40,${0.12 + u * 0.22})`;
-  ctx.strokeStyle = `rgba(255,90,60,${0.55 + u * 0.4})`;
-  ctx.lineWidth = 3;
-  if (tl.k === 2) {
-    ctx.restore();
-    return;
-  }
-  if (tl.k === 1) {
-    ctx.beginPath();
-    ctx.arc(tl.x, tl.y, tl.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(tl.x, tl.y, tl.r * u, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (tl.k !== 2) {
-    ctx.translate(tl.x, tl.y);
-    ctx.rotate(tl.a);
-    ctx.fillRect(0, -tl.r, 560, tl.r * 2);
-    ctx.strokeRect(0, -tl.r, 560, tl.r * 2);
-  }
-  ctx.restore();
-}
+/** Предупреждения об ударах босса (красные круги и полосы) убраны — ничего не рисуем. */
+export function drawTele(_ctx: CanvasRenderingContext2D, _sim: Sim) {}
 
 
 export function capLamp(x: number, y: number, facing: number) {
