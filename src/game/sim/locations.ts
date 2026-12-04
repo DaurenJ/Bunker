@@ -6,7 +6,8 @@ import type { Sim } from "./core";
 // Локации: бункер, улица, город, побег на машине, тоннель
 export const locationsMethods = {
 
-  clampBox(this: Sim, x: number, y: number, pad: number): { x: number; y: number; } {
+  /** deep — зомби: в туннеле им можно стоять ниже въезда, они оттуда приходят. */
+  clampBox(this: Sim, x: number, y: number, pad: number, deep = false): { x: number; y: number; } {
     if (this.ship) {
       return {
         x: Math.max(-276, Math.min(276, x)),
@@ -24,7 +25,7 @@ export const locationsMethods = {
     if (this.tunnel) {
       return {
         x: Math.max(TUNNEL_L + pad, Math.min(TUNNEL_R - pad, x)),
-        y: Math.max(TUNNEL_PILE + pad, Math.min(TUNNEL_B - pad, y)),
+        y: Math.max(TUNNEL_PILE + pad, Math.min(deep ? TUNNEL_B + 1400 : TUNNEL_B - pad, y)),
       };
     }
     const l = BUNKER_L;
@@ -848,13 +849,9 @@ export const locationsMethods = {
           p.vy = 0;
           p.facing = -Math.PI / 2;
           this.spawnMg(0, 120);
-          const spots: Array<[number, number, EnemyKind]> = [
-            [-30, TUNNEL_B - 40, "wisp"],
-            [34, TUNNEL_B - 70, "dart"],
-            [0, TUNNEL_B - 100, "wisp"],
-            [-18, TUNNEL_B - 130, "dart"],
-          ];
-          for (const [x, y, kind] of spots) this.spawnEnemy(kind, false, { x, y });
+          // Первые зомби уже идут следом из-за нижнего края экрана.
+          const kinds: EnemyKind[] = ["wisp", "dart", "wisp", "dart"];
+          for (const kind of kinds) this.spawnEnemy(kind, false, this.tunnelSpot());
         }
       }
     } else if (ride.stage === "door") {
@@ -910,7 +907,10 @@ export const locationsMethods = {
 
   tunnelSpot(this: Sim): { x: number; y: number; } {
     // Сверху завал — зомби идут только снизу, со стороны въезда.
-    return { x: (this.rng() - 0.5) * 150, y: TUNNEL_B - 30 - this.rng() * 40 };
+    // Появляются за нижним краем экрана и сами входят в кадр, а не возникают на виду.
+    const p = this.player;
+    const edge = this.viewBottom > p.y ? this.viewBottom : p.y + 480;
+    return { x: (this.rng() - 0.5) * 150, y: Math.max(edge, p.y + 150) + 60 + this.rng() * 70 };
   },
 
 

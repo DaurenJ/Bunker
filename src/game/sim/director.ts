@@ -1,5 +1,5 @@
 import { stageDef, STAGE_COUNT } from "../stages";
-import { TUNNEL_B, type SimEvent } from "./shared";
+import { type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
@@ -247,7 +247,7 @@ export const directorMethods = {
     while (this.spawnAcc >= rate) {
       this.spawnAcc -= rate;
       if (this.aliveEnemies() >= Math.min(this.enemyCap, 26)) break;
-      this.tunnelSpawn(this.rng() < 0.5, this.pickKind(this.stageT));
+      this.tunnelSpawn(this.pickKind(this.stageT));
     }
     // Прорыв: пачка бегунов с выезда, за спиной у героя.
     this.tunnelRushT -= dt;
@@ -256,15 +256,14 @@ export const directorMethods = {
       this.banner = "ПРОРЫВ С ВЫЕЗДА!";
       this.bannerT = 1.6;
       events.push({ type: "sfx", name: "zgroan", vol: 0.8, big: true });
-      for (let i = 0; i < 5 + Math.floor(k * 4); i++) this.tunnelSpawn(true, i % 3 === 0 ? "brute" : "dart");
+      for (let i = 0; i < 5 + Math.floor(k * 4); i++) this.tunnelSpawn(i % 3 === 0 ? "brute" : "dart");
     }
   },
 
 
   /** Зомби в туннеле: всегда снизу, со стороны въезда (наверху завал). */
-  tunnelSpawn(this: Sim, fromExit: boolean, kind: EnemyKind): void {
-    const at = fromExit ? { x: (this.rng() - 0.5) * 150, y: TUNNEL_B - 30 - this.rng() * 40 } : this.tunnelSpot();
-    this.spawnEnemy(kind, false, at, false, true);
+  tunnelSpawn(this: Sim, kind: EnemyKind): void {
+    this.spawnEnemy(kind, false, this.tunnelSpot(), false, true);
   },
 
 

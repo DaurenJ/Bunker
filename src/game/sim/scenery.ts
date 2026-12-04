@@ -24,7 +24,7 @@ export const sceneryMethods = {
       e.x += (-dy / far) * side * step;
       e.y += (dx / far) * side * step;
       if (this.indoors) {
-        const c = this.clampBox(e.x, e.y, e.r + 8);
+        const c = this.clampBox(e.x, e.y, e.r + 8, true);
         e.x = c.x;
         e.y = c.y;
       }

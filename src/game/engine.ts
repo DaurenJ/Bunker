@@ -780,6 +780,7 @@ export class PulsarEngine {
     this.shakeX = (Math.sin(s * 71.3) * 0.6 + Math.sin(s * 113.7 + 1.3) * 0.4) * mag;
     this.shakeY = (Math.sin(s * 83.1 + 2.1) * 0.6 + Math.sin(s * 127.9 + 0.7) * 0.4) * mag;
     this.cam.trauma = amt;
+    this.sim.viewBottom = this.cam.y + viewH / 2;
     this.cam.x += this.shakeX;
     this.cam.y += this.shakeY;
   }

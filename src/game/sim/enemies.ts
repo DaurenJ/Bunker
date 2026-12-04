@@ -482,7 +482,7 @@ export const enemiesMethods = {
       e.y += e.vy * dt;
       this.shoveCover(e, e.r);
       if (this.indoors) {
-        const c = this.clampBox(e.x, e.y, e.r + 6);
+        const c = this.clampBox(e.x, e.y, e.r + 6, true);
         e.x = c.x;
         e.y = c.y;
       } else if (e.bits === 1 && this.zoneR > 0.92) {
