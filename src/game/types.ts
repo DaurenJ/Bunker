@@ -39,7 +39,7 @@ export type Screen =
   | "perks"
   | "daily";
 
-export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
+export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number; pcd?: number; pmax?: number; boost?: number };
 
 export type HudSnapshot = {
   hp: number;
@@ -169,4 +169,6 @@ export type Actions = {
   pick: number;
   dodge: boolean;
   skill: boolean;
+  /** Номер оружия, чей сильный приём включили кнопкой (или -1). */
+  power?: number;
 };

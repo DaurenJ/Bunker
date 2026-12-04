@@ -335,6 +335,9 @@ export const lifecycleMethods = {
       level: w.level,
       ammo: w.mag >= 0 ? w.ammo : undefined,
       mag: w.mag >= 0 ? w.mag : undefined,
+      pcd: w.pcd ?? 0,
+      pmax: this.powerMax(),
+      boost: w.boost ?? 0,
     }));
   },
 };

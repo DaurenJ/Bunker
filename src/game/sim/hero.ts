@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, type SimEvent } from "./shared";
+import { inCinemaZone, POWER_CD, POWER_T, type SimEvent, type WeaponState } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -147,6 +147,29 @@ export const heroMethods = {
 
   skillMax(this: Sim, _slot: number): number {
     return SKILL_CD * perkMul(this.perks).skill * this.runMul().skill;
+  },
+
+
+  /** Перезарядка сильного приёма оружия (тот же перк и событие уровня, что и у дроби). */
+  powerMax(this: Sim): number {
+    return POWER_CD * perkMul(this.perks).skill * this.runMul().skill;
+  },
+
+
+  /** Кнопка оружия: это оружие на несколько секунд стреляет втрое чаще и мощнее. */
+  castPower(this: Sim, slot: number, index: number, events: SimEvent[]): void {
+    if (this.attract) return;
+    const body = slot === 0 ? (this.slot0in ? this.player : null) : this.allies.find((a) => a.slot === slot && a.connected);
+    if (!body || !body.alive || body.dying || body.away) return;
+    const list = slot === 0 ? this.weapons : (body as { weapons: WeaponState[] }).weapons;
+    const w = list[index];
+    if (!w || (w.pcd ?? 0) > 0) return;
+    w.pcd = this.powerMax();
+    w.boost = POWER_T;
+    w.cd = 0;
+    if (w.id === "turret" && slot === 0) for (const t of this.turrets) t.cd = 0;
+    events.push({ type: "sfx", name: "dash" });
+    this.kick(0.6, 1.4);
   },
 
 

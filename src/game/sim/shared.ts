@@ -335,7 +335,10 @@ export type StageGrade = {
   lines: { key: "hurt" | "combo" | "style"; val: number; pts: number; max: number }[];
 };
 export type Drop = { alive: boolean; x: number; y: number; kind: "gl" | "mg" };
-export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number };
+export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number; boost?: number; pcd?: number };
+/** Сильный приём оружия с кнопки: сколько длится и сколько перезаряжается (сек). */
+export const POWER_T = 5;
+export const POWER_CD = 20;
 
 export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }

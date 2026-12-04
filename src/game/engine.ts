@@ -451,6 +451,10 @@ export class PulsarEngine {
     this.input.queueSkill();
   }
 
+  power(i: number) {
+    this.input.queuePower(i);
+  }
+
   private closeOffer() {
     const st = useGameStore.getState();
     if (st.screen === "levelup") {
@@ -500,6 +504,7 @@ export class PulsarEngine {
       this.pick(actions.pick);
       return;
     }
+    if (store.screen !== "playing") actions.power = -1;
     const events = this.sim.step(dt, actions);
     if (this.sim.styleStop > 0) {
       if (!store.meta.settings.reducedMotion) this.stopFrame(this.sim.styleStop);

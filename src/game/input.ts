@@ -37,6 +37,8 @@ export class Input {
   pickQueued = -1;
   dodgeQueued = false;
   skillQueued = false;
+  powerQueued = -1;
+  powerHeld = -1;
   skillHeld = false;
   dodgeHeld = false;
   lastTap = 0;
@@ -95,6 +97,10 @@ export class Input {
     this.skillQueued = true;
   }
 
+  queuePower(i: number) {
+    this.powerQueued = i;
+  }
+
   poll(): Actions {
     const keys = this.forced.size ? this.forced : this.keys;
     let mx = 0;
@@ -146,7 +152,15 @@ export class Input {
     this.skillHeld = skillDown;
     this.skillQueued = false;
 
-    return { mx, my, pause, pick, dodge, skill };
+    // Сильный приём оружия: кнопка на экране или цифра 1–8 (номер оружия по порядку).
+    let held = -1;
+    for (let i = 0; i < 8; i++) if (keys.has(`Digit${i + 1}`)) held = i;
+    let power = this.powerQueued;
+    if (power < 0 && held >= 0 && held !== this.powerHeld) power = held;
+    this.powerHeld = held;
+    this.powerQueued = -1;
+
+    return { mx, my, pause, pick, dodge, skill, power };
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -156,6 +170,7 @@ export class Input {
     if (e.code === "Escape" || e.code === "KeyP") this.pauseQueued = true;
     if (e.code === "KeyF") this.skillQueued = true;
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") this.pickQueued = Number(e.code.slice(5)) - 1;
+    if (/^Digit[1-8]$/.test(e.code)) this.powerQueued = Number(e.code.slice(5)) - 1;
     if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") this.dodgeQueued = true;
     if (GAME_CODES.has(e.code)) e.preventDefault();
   };

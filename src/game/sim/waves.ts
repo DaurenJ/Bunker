@@ -67,6 +67,8 @@ export const wavesMethods = {
 
   restoreCrew(this: Sim): void {
     for (const i of [0, 1, 2, 3]) this.skillCd[i] = 0;
+    for (const w of this.weapons) w.pcd = 0;
+    for (const ally of this.allies) for (const w of ally.weapons) w.pcd = 0;
     const heal = (body: { alive: boolean; away?: boolean; dying: boolean; hp: number; maxHp: number }) => {
       if (!body.alive || body.away || body.dying) return;
       body.hp = Math.min(body.maxHp, body.hp + body.maxHp * 0.3);

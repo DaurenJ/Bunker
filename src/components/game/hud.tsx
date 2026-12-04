@@ -24,7 +24,7 @@ function comboTier(n: number) {
   return tier;
 }
 
-export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill?: () => void; coarse?: boolean }) {
+export function Hud({ onPause, onSkill, onPower, coarse }: { onPause: () => void; onSkill?: () => void; onPower?: (i: number) => void; coarse?: boolean }) {
   const hud = useGameStore((s) => s.hud);
   const screen = useGameStore((s) => s.screen);
   const lang = useGameStore((s) => s.meta.settings.lang);
@@ -104,12 +104,13 @@ export function Hud({ onPause, onSkill, coarse }: { onPause: () => void; onSkill
         </p>
       ) : null}
 
-      {/* Нижняя полоса: оружие и дробь */}
-      <div className="absolute inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] flex items-end justify-between gap-2 px-[max(10px,env(safe-area-inset-left))] sm:px-4">
-        <WeaponRow weapons={hud.weapons} lang={lang} />
-        {!hud.ghost ? <SkillButton onSkill={onSkill} coarse={!!coarse} lang={lang} /> : null}
-        <div className="w-[38%] max-w-[260px]" />
-      </div>
+      {/* Справа внизу: дробь и вокруг неё кнопки оружия; левый нижний угол свободен для пальца. */}
+      {!hud.ghost ? (
+        <div className="absolute bottom-[max(12px,env(safe-area-inset-bottom))] right-[max(10px,env(safe-area-inset-right))] sm:right-4">
+          <WeaponArc weapons={hud.weapons} lang={lang} coarse={!!coarse} onPower={onPower} />
+          <SkillButton onSkill={onSkill} coarse={!!coarse} lang={lang} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -327,21 +328,67 @@ function RewardPop({ lang }: { lang: Lang }) {
   );
 }
 
-function WeaponRow({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
+/** Места кнопок оружия вокруг дроби: ближняя четверть круга на 4, дальняя на 6 (угол от «влево» к «вверх»). */
+const ARC: [number, number][] = [
+  [1, 180], [1, 150], [1, 120], [1, 90],
+  [2, 180], [2, 162], [2, 144], [2, 126], [2, 108], [2, 90],
+];
+
+function WeaponArc({ weapons, lang, coarse, onPower }: { weapons: WeaponLoadout[]; lang: Lang; coarse: boolean; onPower?: (i: number) => void }) {
+  // Центр дроби относительно правого нижнего угла блока (кнопка + подпись под ней).
+  const size = coarse ? 78 : 70;
+  const cx = size / 2;
+  const cy = size / 2 + 20;
+  const btn = coarse ? 52 : 46;
+  const rings = coarse ? [0, 104, 166] : [0, 94, 150];
   return (
-    <div className="flex w-[38%] max-w-[260px] flex-wrap items-end gap-1">
-      {weapons.slice(0, 8).map((w) => (
-        <div key={w.id} className="hud-chip relative flex size-9 flex-col items-center justify-center rounded-xl sm:size-10" title={WEAPON_COPY[w.id]?.name[lang]}>
-          <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />
-          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.level}</span>
-          {w.mag != null && w.ammo != null && w.mag > 0 ? (
-            <span className="absolute inset-x-1 bottom-0.5 h-[3px] overflow-hidden rounded-full bg-black/60">
-              <span className="block h-full rounded-full bg-accent-2" style={{ width: `${Math.max(0, Math.min(1, w.ammo / w.mag)) * 100}%` }} />
-            </span>
-          ) : null}
-        </div>
-      ))}
-    </div>
+    <>
+      {weapons.slice(0, ARC.length).map((w, i) => {
+        const [ring, deg] = ARC[i]!;
+        const a = (deg * Math.PI) / 180;
+        const r = rings[ring]!;
+        const right = cx - Math.cos(a) * r - btn / 2;
+        const bottom = cy + Math.sin(a) * r - btn / 2;
+        return <PowerButton key={w.id} w={w} index={i} lang={lang} coarse={coarse} size={btn} style={{ right, bottom }} onPower={onPower} />;
+      })}
+    </>
+  );
+}
+
+function PowerButton({ w, index, lang, coarse, size, style, onPower }: { w: WeaponLoadout; index: number; lang: Lang; coarse: boolean; size: number; style: { right: number; bottom: number }; onPower?: (i: number) => void }) {
+  const cd = w.pcd ?? 0;
+  const max = w.pmax ?? 1;
+  const boost = (w.boost ?? 0) > 0;
+  const ready = cd <= 0;
+  const R = 23;
+  const C = 2 * Math.PI * R;
+  const pct = boost ? (w.boost ?? 0) / 5 : ready ? 1 : Math.max(0, Math.min(1, 1 - cd / Math.max(1, max)));
+  const name = WEAPON_COPY[w.id]?.name[lang] ?? w.id;
+  return (
+    <button
+      type="button"
+      onClick={() => onPower?.(index)}
+      aria-label={name}
+      title={name}
+      className={cn(
+        "pointer-events-auto absolute grid place-items-center rounded-full border-2 transition-transform active:scale-90",
+        boost ? "border-[#ffd27a] bg-[radial-gradient(circle_at_40%_30%,#ffb347,#c2410c_70%)] shadow-[0_0_18px_rgba(255,170,60,0.8)]" : ready ? "border-accent-2/80 bg-black/65" : "border-white/15 bg-black/70",
+      )}
+      style={{ width: size, height: size, right: style.right, bottom: style.bottom }}
+    >
+      <svg viewBox="0 0 52 52" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+        {!ready || boost ? <circle cx="26" cy="26" r={R} fill="none" stroke={boost ? "#fff3c4" : "#ffb347"} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} /> : null}
+      </svg>
+      <UpgradeGlyph id={w.id} size={coarse ? 24 : 22} className={cn("relative", boost ? "text-[#2a1003]" : ready ? "text-accent-2" : "text-muted opacity-50")} />
+      {!ready && !boost ? <span className="absolute inset-0 grid place-items-center font-display text-base text-fg text-stroke">{Math.ceil(cd)}</span> : null}
+      <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold leading-none text-accent-fg">{w.level}</span>
+      {w.mag != null && w.ammo != null && w.mag > 0 ? (
+        <span className="absolute inset-x-2.5 bottom-1 h-[3px] overflow-hidden rounded-full bg-black/60">
+          <span className="block h-full rounded-full bg-accent-2" style={{ width: `${Math.max(0, Math.min(1, w.ammo / w.mag)) * 100}%` }} />
+        </span>
+      ) : null}
+      {!coarse && index < 8 ? <span className="absolute -bottom-1 -left-1 grid size-4 place-items-center rounded bg-black/70 font-mono text-[9px] text-muted">{index + 1}</span> : null}
+    </button>
   );
 }
 

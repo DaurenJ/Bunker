@@ -95,6 +95,7 @@ export const loopMethods = {
       this.skillLeft[i] = Math.max(0, (this.skillLeft[i] ?? 0) - dt);
     }
     if (actions.skill && !this.heli) this.castSkill(this.coop ? 0 : 0, events);
+    if ((actions.power ?? -1) >= 0 && !this.heli) this.castPower(0, actions.power!, events);
     if (this.coop) {
       for (const ally of this.allies) {
         if (!ally.connected || !ally.alive || ally.dying) continue;
