@@ -42,6 +42,7 @@ export class Input {
   lastTap = 0;
   prevPause = false;
   stickPointer: number | null = null;
+  stickMoved = false;
   stickOrigin = { x: 0, y: 0 };
   stickNow = { x: 0, y: 0 };
   canvas: HTMLCanvasElement | null = null;
@@ -181,8 +182,9 @@ export class Input {
     const y = e.clientY - rect.top;
     const now = performance.now();
     // Двойное касание — рывок. 330 мс: стандартное окно двойного касания на телефонах около 300 мс.
-    if (now - this.lastTap < 330) this.dodgeQueued = true;
+    if (!this.stickMoved && now - this.lastTap < 300) this.dodgeQueued = true;
     this.lastTap = now;
+    this.stickMoved = false;
     this.stickPointer = e.pointerId;
     this.stickKind = e.pointerType || "touch";
     this.stickOrigin = { x, y };
@@ -196,6 +198,9 @@ export class Input {
     if (e.pointerId !== this.stickPointer || !this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     this.stickNow = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    if (Math.hypot(this.stickNow.x - this.stickOrigin.x, this.stickNow.y - this.stickOrigin.y) > 12) {
+      this.stickMoved = true;
+    }
     this.updateStick();
   };
 

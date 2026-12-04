@@ -264,7 +264,7 @@ export const weaponsMethods = {
         p.shootT = 0.34;
         this.showGun("gl", 0.8);
       } else if (w.id === "well") {
-        const shape = lv <= 1 ? { reach: 70, dot: 0.96 } : lv === 2 ? { reach: 114, dot: 0.9 } : { reach: 158 + (lv - 3) * 28, dot: Math.max(0.58, 0.76 - (lv - 3) * 0.06) };
+        const shape = lv <= 1 ? { reach: 95, dot: 0.94 } : lv === 2 ? { reach: 126, dot: 0.88 } : { reach: 164 + (lv - 3) * 28, dot: Math.max(0.58, 0.76 - (lv - 3) * 0.06) };
         if (!this.targetWithin(shape.reach)) {
           w.cd = 0.12;
           continue;

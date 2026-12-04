@@ -408,12 +408,12 @@ export const projectilesMethods = {
             b.alive = false;
           }
         } else if (b.kind === 4) {
-          if (b.ttl < 0.62 && this.anyEnemy(b.x, b.y, b.r + 8)) {
+          if (b.ttl < 0.71 && this.anyEnemy(b.x, b.y, b.r + 8)) {
             this.detonate(b.x, b.y, b.pierce || 78, b.dmg, events, "nade");
             b.alive = false;
           }
         } else if (b.kind === 5) {
-          if (b.ttl < 0.5 && this.anyEnemy(b.x, b.y, b.r + 10)) {
+          if (b.ttl < 0.57 && this.anyEnemy(b.x, b.y, b.r + 10)) {
             this.detonate(b.x, b.y, b.pierce || 130, b.dmg, events, "nade");
             b.alive = false;
           }

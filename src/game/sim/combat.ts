@@ -86,14 +86,14 @@ export const combatMethods = {
   },
 
 
-  hitCircle(this: Sim, x: number, y: number, r: number, dmg: number, events: SimEvent[], knock: number): boolean {
+  hitCircle(this: Sim, x: number, y: number, r: number, dmg: number, events: SimEvent[], knock: number, fromChain = false): boolean {
     let hit = false;
     const apply = (e: Enemy) => {
       const dx = e.x - x;
       const dy = e.y - y;
       const reach = e.r + r;
       if (dx * dx + dy * dy > reach * reach) return;
-      this.hurtEnemy(e, dmg, x, y, events, true);
+      this.hurtEnemy(e, dmg, x, y, events, true, fromChain);
       if (knock > 0) {
         const d = Math.hypot(dx, dy) || 1;
         e.kx += (dx / d) * knock;
@@ -110,19 +110,22 @@ export const combatMethods = {
   },
 
 
-  hurtEnemy(this: Sim, e: Enemy, dmg: number, hx: number, hy: number, events: SimEvent[], juice: boolean): void {
+  hurtEnemy(this: Sim, e: Enemy, dmg: number, hx: number, hy: number, events: SimEvent[], juice: boolean, fromChain = false): void {
     if (!e.alive || dmg <= 0 || e.hide >= 2) return;
     if (e.kind === "block" && !e.boss) {
       const dx = hx - e.x;
       const dy = hy - e.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > e.r * 0.55) {
+      if (dist > Math.max(0.001, e.r * 0.55)) {
         const face = (dx / dist) * Math.cos(e.heading) + (dy / dist) * Math.sin(e.heading);
         if (face > 0.35) {
           dmg *= 0.12;
           this.burst(e.x + Math.cos(e.heading) * e.r, e.y + Math.sin(e.heading) * e.r, 3, 210, 196, 150, 0.18, 70);
           e.flash = 0.1;
-          if (dmg < 0.8) return;
+          if (dmg < 0.8) {
+            this.critFlash = false;
+            return;
+          }
         }
       }
     }
@@ -204,9 +207,9 @@ export const combatMethods = {
       this.dropGems(e.x + 10, e.y - 8, 18);
       events.push({ type: "sfx", name: "pickup" });
     }
-    if (!this.chaining && !e.boss && !e.prize && p.combo >= 6 && p.combo % 6 === 0 && this.aliveN < 72) {
+    if (!fromChain && !this.chaining && !e.boss && !e.prize && p.combo >= 6 && p.combo % 6 === 0 && this.aliveN < 72) {
       this.chaining = true;
-      this.hitCircle(e.x, e.y, 84, 7 + p.level * 0.7, events, 100);
+      this.hitCircle(e.x, e.y, 84, 7 + p.level * 0.7, events, 100, true);
       this.ringBurst(e.x, e.y, 72);
       this.chaining = false;
     }
