@@ -1,6 +1,7 @@
 // Общие типы, константы и вспомогательные функции симуляции (вынесено из world.ts).
 import type { DraftCard, RunStats, WeaponId } from "../types";
 import type { EnemyKind } from "../types";
+import type { PropType } from "../city/model";
 
 
 // Неровный край арены: множитель радиуса в зависимости от угла (от ~0.79 до 1)
@@ -71,6 +72,39 @@ export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; le
   { x: 42, y: 28, ang: -1.2, hue: "#c4a15a", len: 80 },
   { x: -78, y: 36, ang: 0.35, hue: "#2e3238", len: 92 },
 ];
+const SPEC_LEN: Partial<Record<string, number>> = { truck: 176, ambulance: 126 };
+/**
+ * Брошенные машины вдоль стен туннеля: дорогу впереди перекрыло, люди бросили машины и ушли пешком.
+ * Стоят у стен, середина свободна — там едет машина героя и идут зомби.
+ */
+export const TUNNEL_PARKED: { type: PropType; x: number; y: number; ang: number; hazard: boolean }[] = (() => {
+  let seed = 917;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const kinds: PropType[] = ["sedan", "hatch", "suv", "van", "taxi", "pickup", "sedan", "hatch", "police", "suv", "ambulance", "truck"];
+  const out: { type: PropType; x: number; y: number; ang: number; hazard: boolean }[] = [];
+  let side = rnd() < 0.5 ? -1 : 1;
+  for (let y = TUNNEL_PILE + 230; y < TUNNEL_DEEP - 120; y += 190 + rnd() * 120) {
+    const type = kinds[Math.floor(rnd() * kinds.length)]!;
+    const deep = y > TUNNEL_B + 250;
+    // Глубже некоторые стоят наискосок — бросили как попало, носом в стену.
+    const slant = deep && (type === "sedan" || type === "hatch" || type === "suv") && rnd() < 0.5;
+    const up = rnd() < 0.7;
+    const ang = slant ? (up ? -Math.PI / 2 + side * 0.8 : Math.PI / 2 - side * 0.8) : up ? -Math.PI / 2 : Math.PI / 2;
+    const len = SPEC_LEN[type] ?? 106;
+    const x = side * (slant ? 98 : 110);
+    out.push({ type, x, y: y + (slant ? 0 : len * 0.12), ang, hazard: !slant && rnd() < 0.35 });
+    // Иногда — и на другой стороне рядом, но середина остаётся открытой.
+    if (deep && rnd() < 0.25) {
+      const t2 = kinds[Math.floor(rnd() * 8)]!;
+      out.push({ type: t2, x: -side * 110, y: y + 60 + rnd() * 50, ang: rnd() < 0.6 ? -Math.PI / 2 : Math.PI / 2, hazard: rnd() < 0.3 });
+    }
+    side = rnd() < 0.7 ? -side : side;
+  }
+  return out;
+})();
 export const PLAYER_R = 16;
 export const CULL_R = 3600;
 

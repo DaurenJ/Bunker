@@ -1,7 +1,9 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, drawTunnelBeyond, TUNNEL_ART_HALF } from "./tunnelArt";
-import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
+import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS, TUNNEL_PARKED } from "../world";
+import { drawCar34, CAR_DEPTH } from "../city/carArt34";
+import { SPEC } from "../city/model";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
 
@@ -84,6 +86,7 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
     if (!wreckArt) drawDebris(ctx);
     ctx.restore();
   }
+  drawParked(ctx, t);
   if (sealing && fixT > 0) {
     const k = Math.min(1, fixT / 1.5);
     ctx.fillStyle = "#5c584e";
@@ -91,6 +94,35 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
       const y = bot - 28 - i * 10 * k;
       ctx.fillRect(-70 + (i % 3) * 8, y, 140 - (i % 2) * 16, 12);
     }
+  }
+}
+
+
+/** Брошенные машины у стен; у некоторых ещё мигает аварийка. */
+function drawParked(ctx: CanvasRenderingContext2D, t: number) {
+  const m = ctx.getTransform();
+  const z = Math.hypot(m.a, m.b) || 1;
+  const top = -m.f / z - 160;
+  const bottom = top + ctx.canvas.height / z + 320;
+  for (const car of TUNNEL_PARKED) {
+    if (car.y < top || car.y > bottom) continue;
+    if (!drawCar34(ctx, car.type, car.x, car.y, car.ang, false)) continue;
+    if (!car.hazard || Math.sin(t * 5.2 + car.y) < 0.15) continue;
+    const sp = SPEC[car.type]!;
+    const fy = (sp.len / 2) * CAR_DEPTH;
+    const y = car.y + fy - 6;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const sx of [-1, 1]) {
+      const x = car.x + sx * (sp.wid / 2 - 6);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 16);
+      g.addColorStop(0, "rgba(255, 170, 40, 0.9)");
+      g.addColorStop(0.3, "rgba(255, 130, 20, 0.35)");
+      g.addColorStop(1, "rgba(255, 110, 10, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 16, y - 16, 32, 32);
+    }
+    ctx.restore();
   }
 }
 

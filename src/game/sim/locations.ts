@@ -1,6 +1,7 @@
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { SPEC } from "../city/model";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
@@ -714,6 +715,17 @@ export const locationsMethods = {
     // Сплошной ряд у подножия завала: дорога перекрыта целиком, сверху никто не приходит.
     for (let x = TUNNEL_L + 22; x <= TUNNEL_R - 22; x += 26) {
       this.covers.push({ alive: true, x, y: TUNNEL_PILE - 22, r: 17, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -2 });
+    }
+    // Брошенные машины у стен: круги вдоль корпуса, сжатые по y, как у машин города в 3/4.
+    for (const car of TUNNEL_PARKED) {
+      const sp = SPEC[car.type]!;
+      const n = sp.len > 140 ? 3 : 2;
+      const r = sp.wid * 0.4;
+      const span = sp.len * 0.5 - r - 2;
+      for (let i = 0; i < n; i++) {
+        const k = (i / (n - 1)) * 2 - 1;
+        this.covers.push({ alive: true, x: car.x + Math.cos(car.ang) * span * k, y: car.y + Math.sin(car.ang) * span * k * 0.55, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -4 });
+      }
     }
     this.bunkerWait = false;
     this.fixT = 0;
