@@ -37,32 +37,10 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
     <div className="pointer-events-none absolute inset-0 z-10 select-none pt-[max(10px,env(safe-area-inset-top))] pr-[max(10px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(10px,env(safe-area-inset-left))] sm:p-4">
       {/* Верхняя полоса */}
       <div className="flex items-start justify-between gap-2">
-        {/* Здоровье и опыт */}
-        <div className="hud-chip flex w-[58%] max-w-[300px] min-w-0 items-center sm:w-[44%] gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
+        {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками */}
+        <div className="hud-chip flex min-w-0 items-center gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
           <LevelBadge level={hud.level} xp={xp} />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-baseline justify-between font-mono leading-none">
-              <span className={cn("text-[10px] uppercase tracking-[0.16em]", low ? "text-danger pulse-soft" : "text-muted")}>{t("hp", lang)}</span>
-              <span className="text-[13px] font-bold tabular-nums text-fg">
-                {Math.ceil(hud.hp)}
-                <span className="text-[10px] text-muted">/{hud.maxHp}</span>
-              </span>
-            </div>
-            <div className="bar-track h-3 rounded-[5px] sm:h-3.5">
-              <div className="bar-ghost" style={{ width: `${hp * 100}%` }} />
-              <div
-                className="bar-fill rounded-[5px]"
-                style={{
-                  width: `${hp * 100}%`,
-                  background: low ? "linear-gradient(90deg,#b3121c,#ff4b4b)" : hp < 0.6 ? "linear-gradient(90deg,#d65a16,#ffb13c)" : "linear-gradient(90deg,#2fa84f,#8ef07a)",
-                }}
-              />
-              <div className="bar-ticks" />
-            </div>
-            <div className="bar-track h-1.5 rounded-full">
-              <div className="bar-fill rounded-full" style={{ width: `${xp * 100}%`, background: "linear-gradient(90deg,#2b8fff,#6fd3ff)" }} />
-            </div>
-          </div>
+          <Hearts hp={hp} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
         </div>
 
         {/* Уровень: на узком экране — второй строкой по центру */}
@@ -111,6 +89,31 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
           <AbilityPad abil={hud.abil} coarse={!!coarse} lang={lang} onAbility={onAbility} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Здоровье: три сердечка, каждое — треть запаса; неполное сердце заполнено частично. */
+function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string }) {
+  const path = "M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z";
+  return (
+    <div role="img" aria-label={label} className={cn("flex items-center gap-1", low && "pulse-soft")}>
+      {[0, 1, 2].map((i) => {
+        const fill = Math.max(0, Math.min(1, hp * 3 - i));
+        const id = `heart-clip-${i}`;
+        return (
+          <svg key={i} viewBox="0 0 24 24" className="size-7 drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] sm:size-8">
+            <defs>
+              <clipPath id={id}>
+                <rect x="0" y="0" width={24 * fill} height="24" style={{ transition: "width .2s" }} />
+              </clipPath>
+            </defs>
+            <path d={path} fill="rgba(20,22,30,0.85)" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" />
+            <path d={path} fill={low ? "#ff3b46" : "#ff4f5e"} clipPath={`url(#${id})`} />
+            <path d="M7 8.2c.8-1.2 2.2-1.3 2.9-.6" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" strokeLinecap="round" clipPath={`url(#${id})`} />
+          </svg>
+        );
+      })}
     </div>
   );
 }

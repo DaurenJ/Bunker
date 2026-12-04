@@ -87,7 +87,7 @@ export const WEAPON_COPY: Record<
   },
   nova: {
     name: { ru: "Граната", en: "Grenade" },
-    desc: { ru: "Взрыв при падении. С огнемётом оставляет огонь.", en: "Bursts on landing. Leaves fire with the flamethrower." },
+    desc: { ru: "Бросает сразу 2 гранаты. Взрыв при падении.", en: "Throws 2 grenades at once. Bursts on landing." },
   },
   lance: {
     name: { ru: "Дробовик", en: "Slug" },

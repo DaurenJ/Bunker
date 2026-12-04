@@ -120,7 +120,7 @@ export const directorMethods = {
       const moving = Math.hypot(this.player.vx, this.player.vy) > 36;
       this.stillT = moving ? Math.max(0, this.stillT - dt * 2.2) : Math.min(2.4, this.stillT + dt);
     } else this.stillT = 0;
-    if (!this.indoors && this.player.time >= this.nextApe) {
+    if ((!this.indoors || this.street || this.tunnel) && this.player.time >= this.nextApe) {
       let hasApe = false;
       for (const e of this.enemies) {
         if (e.alive && e.kind === "ape") {
