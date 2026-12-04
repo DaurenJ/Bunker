@@ -339,6 +339,8 @@ export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: numbe
 /** Сильный приём оружия с кнопки: сколько длится и сколько перезаряжается (сек). */
 export const POWER_T = 5;
 export const POWER_CD = 20;
+/** У пистолета (база, стреляет всегда) и турели кнопки приёма нет. */
+export const hasPower = (id: WeaponId) => id !== "pulse" && id !== "turret";
 
 export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }

@@ -343,7 +343,7 @@ function WeaponArc({ weapons, lang, coarse, onPower }: { weapons: WeaponLoadout[
   const rings = coarse ? [0, 104, 166] : [0, 94, 150];
   return (
     <>
-      {weapons.slice(0, ARC.length).map((w, i) => {
+      {weapons.filter((w) => w.id !== "pulse" && w.id !== "turret").slice(0, ARC.length).map((w, i) => {
         const [ring, deg] = ARC[i]!;
         const a = (deg * Math.PI) / 180;
         const r = rings[ring]!;

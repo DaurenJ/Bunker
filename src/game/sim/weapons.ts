@@ -525,7 +525,7 @@ export const weaponsMethods = {
       if (!best) continue;
       t.ang = Math.atan2(best.y - t.y, best.x - t.x);
       if (t.cd > 0) continue;
-      t.cd = stats.cd * ((this.weapons.find((w) => w.id === "turret")?.boost ?? 0) > 0 ? 0.35 : 1);
+      t.cd = stats.cd;
       t.kick = 1;
       const fx = Math.cos(t.ang);
       const fy = Math.sin(t.ang);

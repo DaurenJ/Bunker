@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, POWER_CD, POWER_T, type SimEvent, type WeaponState } from "./shared";
+import { inCinemaZone, POWER_CD, POWER_T, hasPower, type SimEvent, type WeaponState } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -162,12 +162,12 @@ export const heroMethods = {
     const body = slot === 0 ? (this.slot0in ? this.player : null) : this.allies.find((a) => a.slot === slot && a.connected);
     if (!body || !body.alive || body.dying || body.away) return;
     const list = slot === 0 ? this.weapons : (body as { weapons: WeaponState[] }).weapons;
-    const w = list[index];
+    // Номер — по порядку среди оружия с кнопками (без пистолета).
+    const w = list.filter((x) => hasPower(x.id))[index];
     if (!w || (w.pcd ?? 0) > 0) return;
     w.pcd = this.powerMax();
     w.boost = POWER_T;
     w.cd = 0;
-    if (w.id === "turret" && slot === 0) for (const t of this.turrets) t.cd = 0;
     events.push({ type: "sfx", name: "dash" });
     this.kick(0.6, 1.4);
   },
