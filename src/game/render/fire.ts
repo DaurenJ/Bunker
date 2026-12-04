@@ -134,45 +134,70 @@ function bakeFrames() {
   }
 }
 
+// Костёр заранее запечён в 16 кадров (плавные переходы между вариантами листа + отсвет)
+// в уменьшенном размере: каждый огонь — одна картинка, без смешивания «lighter». Так огонь не тормозит.
+const BAKE_N = 16;
+const BAKE_PX = 1.8; // пикселей кадра на единицу мира при s = 1
+const BAKE_L = 15; // поле кадра в единицах мира: влево/вправо от основания
+const BAKE_UP = 37; // вверх от основания
+const BAKE_DN = 4; // вниз от основания (отсвет)
+const baked: HTMLCanvasElement[] = [];
+
+function bakeBlaze(): boolean {
+  if (baked.length) return true;
+  if (!groundArt) return false;
+  const g = ART.ground;
+  const W = Math.ceil(BAKE_L * 2 * BAKE_PX);
+  const H = Math.ceil((BAKE_UP + BAKE_DN) * BAKE_PX);
+  for (let k = 0; k < BAKE_N; k++) {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const x = c.getContext("2d")!;
+    x.scale(BAKE_PX, BAKE_PX);
+    x.translate(BAKE_L, BAKE_UP);
+    // Отсвет — обычным смешиванием, мягким пятном под пламенем.
+    x.globalAlpha = 0.3;
+    x.drawImage(blob(2), -15, -22, 30, 26);
+    const h = 36;
+    const w = (h * g.w) / g.h;
+    const [i, j, f] = blend(g.n, (k / BAKE_N) * g.n);
+    x.globalAlpha = 1;
+    x.drawImage(groundArt, i * g.w, 0, g.w, g.h, -w / 2, -h, w, h);
+    x.globalAlpha = f;
+    x.drawImage(groundArt, j * g.w, 0, g.w, g.h, -w / 2, -h, w, h);
+    baked.push(c);
+  }
+  return true;
+}
+
 /**
  * Пламя размером s (1 — как у горящего зомби) с основанием в (x, y).
  * seed разводит соседние огни, чтобы они не плясали одинаково.
+ * age — сколько секунд огонь уже горит: в первые полсекунды он только разгорается.
  */
-/** age — сколько секунд огонь уже горит: в первые полсекунды он только разгорается. */
 export function drawBlaze(ctx: Ctx, x: number, y: number, s: number, t: number, seed = 0, smoky = true, age = 9) {
   if (s <= 0.02) return;
   if (!frames.length) bakeFrames();
   const ga = ctx.globalAlpha;
-  const gc = ctx.globalCompositeOperation;
   if (smoky) {
-    // Дым поднимается и тает.
-    for (let i = 0; i < 2; i++) {
-      const q = (t * 0.7 + i / 2 + seed * 0.37) % 1;
-      ctx.globalAlpha = (1 - q) * 0.3;
-      const r = (8 + q * 18) * s;
-      ctx.drawImage(smoke(), x + Math.sin(t * 1.7 + i * 2 + seed) * 6 * s * q - r, y - (22 + q * 46) * s - r, r * 2, r * 2);
-    }
+    // Дым: один клуб поднимается и тает.
+    const q = (t * 0.7 + seed * 0.37) % 1;
+    ctx.globalAlpha = (1 - q) * 0.3;
+    const r = (8 + q * 18) * s;
+    ctx.drawImage(smoke(), x + Math.sin(t * 1.7 + seed) * 6 * s * q - r, y - (22 + q * 46) * s - r, r * 2, r * 2);
   }
-  // Отсвет вокруг огня.
-  ctx.globalCompositeOperation = "lighter";
-  glow(ctx, 2, x, y - 8 * s, 24 * s, 0.4);
-  ctx.globalCompositeOperation = gc;
-  if (groundArt) {
-    const g = ART.ground;
-    const h = 36 * s * (1 + Math.sin(t * 9 + seed * 3) * 0.04);
-    const w = (h * g.w) / g.h;
-    const [i, j, f] = blend(g.n, t * 9 + seed * 5.3);
-    // Начало: маленький язычок растёт и перетекает в полный костёр.
-    const st = groundStart && age < 0.5 ? 1 - Math.max(0, Math.min(1, (age - 0.22) / 0.28)) : 0;
-    const full = 1 - st;
-    if (full > 0) {
-      ctx.globalAlpha = full;
-      ctx.drawImage(groundArt, i * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
-      ctx.globalAlpha = full * f;
-      ctx.drawImage(groundArt, j * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+  const st = groundStart && age < 0.5 ? 1 - Math.max(0, Math.min(1, (age - 0.22) / 0.28)) : 0;
+  if (bakeBlaze()) {
+    const k = 1 + Math.sin(t * 9 + seed * 3) * 0.04;
+    const fr = baked[Math.floor((((t * 9 + seed * 5.3) / 8) * BAKE_N) % BAKE_N + BAKE_N) % BAKE_N]!;
+    if (st < 1) {
+      ctx.globalAlpha = 1 - st;
+      ctx.drawImage(fr, x - BAKE_L * s * k, y - BAKE_UP * s * k, BAKE_L * 2 * s * k, (BAKE_UP + BAKE_DN) * s * k);
     }
+    // Начало: маленький язычок растёт и перетекает в полный костёр.
     if (st > 0 && groundStart) {
-      const sh = h * (0.45 + Math.min(1, age / 0.3) * 0.4);
+      const sh = 36 * s * (0.45 + Math.min(1, age / 0.3) * 0.4);
       ctx.globalAlpha = st;
       ctx.drawImage(groundStart, x - sh / 2, y - sh, sh, sh);
     }
@@ -261,7 +286,10 @@ export function drawFlameJet(ctx: Ctx, sim: Sim, back = false) {
 type Mark = { x: number; y: number; r: number; t: number };
 const marks: Mark[] = [];
 const seen = new WeakMap<object, number>();
-const MARK_LIFE = 9;
+const MARK_LIFE = 6;
+/** Больше языков огня за кадр не рисуем: глазу хватает, а телефон не тормозит. */
+const BLAZE_CAP = 14;
+const drawn: number[] = [];
 
 /** Земля горит, где прошла струя; после огня остаётся чёрная подпалина. */
 export function drawGroundFire(ctx: Ctx, sim: Sim) {
@@ -272,12 +300,15 @@ export function drawGroundFire(ctx: Ctx, sim: Sim) {
     const last = seen.get(s);
     // Новый огонь (или переиспользованный с полным запасом) — новая подпалина.
     if (last === undefined || s.ttl > last + 0.01) {
-      if (marks.length >= 48) marks.shift();
+      if (marks.length >= 24) marks.shift();
       marks.push({ x: s.x, y: s.y, r: s.r, t: now });
     }
     seen.set(s, s.ttl);
   }
   ctx.save();
+  // Огонь мягкий — дорогое сглаживание картинок ему не нужно.
+  ctx.imageSmoothingQuality = "low";
+  const spot = scorchSpot();
   for (let i = marks.length - 1; i >= 0; i--) {
     const m = marks[i]!;
     const age = now - m.t;
@@ -287,21 +318,67 @@ export function drawGroundFire(ctx: Ctx, sim: Sim) {
     }
     const k = Math.min(1, age / 0.4) * (1 - Math.max(0, (age - MARK_LIFE * 0.6) / (MARK_LIFE * 0.4)));
     ctx.globalAlpha = 0.42 * k;
-    ctx.fillStyle = "#140c08";
-    ctx.beginPath();
-    ctx.ellipse(m.x, m.y + 2, m.r * 1.15, m.r * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Подпалина — готовая картинка тёмного пятна (дешевле, чем рисовать эллипс).
+    ctx.drawImage(spot, m.x - m.r * 1.15, m.y + 2 - m.r * 0.5, m.r * 2.3, m.r);
   }
-  ctx.restore();
+  ctx.globalAlpha = 1;
+  // Только то, что на экране; когда огней много — по одному языку на пятно.
+  const m = ctx.getTransform();
+  const z = Math.hypot(m.a, m.b) || 1;
+  const vx0 = -m.e / z - 60;
+  const vy0 = -m.f / z - 60;
+  const vx1 = vx0 + ctx.canvas.width / z + 120;
+  const vy1 = vy0 + ctx.canvas.height / z + 120;
+  let lit = 0;
+  for (const s of sim.scorches) if (s.alive) lit++;
+  // Много огней — по одному языку на пятно и без дыма: дым и второй язык закрашивают много экрана.
+  const lean = lit > 3;
+  // Пятна, почти накрытые уже нарисованным огнём, не рисуем — снаружи разницы не видно.
+  drawn.length = 0;
   for (const s of sim.scorches) {
     if (!s.alive) continue;
+    if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+    let covered = false;
+    for (let i = 0; i < drawn.length; i += 3) {
+      const dx = drawn[i]! - s.x;
+      const dy = drawn[i + 1]! - s.y;
+      const rr = Math.max(drawn[i + 2]!, s.r) * 0.75;
+      if (dx * dx + dy * dy < rr * rr) {
+        covered = true;
+        break;
+      }
+    }
+    if (covered) continue;
+    if (drawn.length >= BLAZE_CAP * 3) break;
+    drawn.push(s.x, s.y, s.r);
     const k = Math.max(0, s.ttl / s.max);
     // Разгорается быстро, гаснет к концу.
     const life = Math.min(1, (1 - k) * 6) * Math.min(1, k * 2.2);
     const seed = s.x * 0.071 + s.y * 0.113;
     const size = (s.r / 18) * (0.55 + life * 0.6);
     const age = (1 - k) * s.max;
+    if (lean) {
+      drawBlaze(ctx, s.x, s.y, size * 1.1, now, seed, false, age);
+      continue;
+    }
     drawBlaze(ctx, s.x + s.r * 0.3, s.y + 3, size * 0.75, now, seed + 2, false, age - 0.08);
     drawBlaze(ctx, s.x - s.r * 0.15, s.y - 1, size, now, seed, true, age);
   }
+  ctx.restore();
+}
+
+let spotCv: HTMLCanvasElement | null = null;
+/** Тёмное овальное пятно подпалины (одно на всю игру). */
+function scorchSpot(): HTMLCanvasElement {
+  if (spotCv) return spotCv;
+  const c = document.createElement("canvas");
+  c.width = 48;
+  c.height = 22;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#140c08";
+  g.beginPath();
+  g.ellipse(24, 11, 23, 10, 0, 0, Math.PI * 2);
+  g.fill();
+  spotCv = c;
+  return c;
 }

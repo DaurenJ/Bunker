@@ -216,13 +216,14 @@ export const heroMethods = {
       if (!e.alive || Math.hypot(e.x - p.x, e.y - p.y) > rad + e.r) continue;
       e.burn = Math.max(e.burn, 3.2);
     }
-    const n = 14;
+    // 10 костров по кругу: достаточно, чтобы кольцо читалось, и не тормозит.
+    const n = 10;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
       const x = p.x + Math.cos(a) * rad * 0.75;
       const y = p.y + Math.sin(a) * rad * 0.75;
-      this.dropScorch(x, y, 24);
-      this.burst(x, y - 8, 3, 255, 150, 50, 0.5, 90);
+      this.dropScorch(x, y, 28);
+      this.burst(x, y - 8, 2, 255, 150, 50, 0.5, 90);
     }
     this.addGlow(p.x, p.y, rad, 0.5);
     events.push({ type: "sfx", name: "nade" });

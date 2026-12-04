@@ -201,10 +201,11 @@ export const projectilesMethods = {
       );
     }
     this.addGlow(p.x + cosA * reach * 0.45, p.y + sinA * reach * 0.45, 70, 0.28);
-    for (let i = 0; i < 4; i++) {
-      const t = 0.28 + (i / 3) * 0.62;
+    // Два горящих пятна за «вдох» (было 4): огни накладывались друг на друга и тормозили телефон.
+    for (let i = 0; i < 2; i++) {
+      const t = 0.4 + i * 0.45;
       const spread = (this.rng() - 0.5) * fan;
-      this.dropScorch(p.x + Math.cos(ang + spread) * reach * t, p.y + Math.sin(ang + spread) * reach * t, 16 + i * 3);
+      this.dropScorch(p.x + Math.cos(ang + spread) * reach * t, p.y + Math.sin(ang + spread) * reach * t, 20 + i * 4);
     }
   },
 
