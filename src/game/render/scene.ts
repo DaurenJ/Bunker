@@ -15,28 +15,30 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   const r = TUNNEL_R;
   const top = TUNNEL_T;
   const bot = TUNNEL_B;
-  const art = drawTunnelArt(ctx, top - 80, bot + 80);
+  // Туннель тянется вниз за край экрана: въезда не видно, зомби приходят из темноты.
+  const far = bot + 2400;
+  const art = drawTunnelArt(ctx, top - 80, far);
   if (!art) {
     ctx.fillStyle = "#2a2e34";
-    ctx.fillRect(l - 80, top - 80, r - l + 160, bot - top + 160);
+    ctx.fillRect(l - 80, top - 80, r - l + 160, far - top + 80);
     ctx.fillStyle = "#3a3e44";
-    ctx.fillRect(l + 18, top, r - l - 36, bot - top);
+    ctx.fillRect(l + 18, top, r - l - 36, far - top);
     ctx.strokeStyle = "#6a6558";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(l + 28, top);
-    ctx.lineTo(l + 28, bot);
+    ctx.lineTo(l + 28, far);
     ctx.moveTo(r - 28, top);
-    ctx.lineTo(r - 28, bot);
+    ctx.lineTo(r - 28, far);
     ctx.stroke();
     ctx.strokeStyle = "rgba(230, 210, 140, 0.35)";
     ctx.setLineDash([16, 22]);
     ctx.beginPath();
     ctx.moveTo(0, top + 20);
-    ctx.lineTo(0, bot - 20);
+    ctx.lineTo(0, far);
     ctx.stroke();
     ctx.setLineDash([]);
-    for (let y = top + 40; y < bot; y += 92) {
+    for (let y = top + 40; y < far; y += 92) {
       const flick = Math.sin(t * 6 + y) > 0.92 ? 0.15 : 0.55;
       ctx.fillStyle = `rgba(255, 214, 140, ${flick})`;
       ctx.fillRect(-10, y, 20, 6);
@@ -50,19 +52,14 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   dark.addColorStop(1, "rgba(4, 6, 10, 0)");
   ctx.fillStyle = dark;
   ctx.fillRect(gl, top - 80, gw, 320);
-  const day = ctx.createLinearGradient(0, bot - 180, 0, bot);
-  day.addColorStop(0, "rgba(255, 236, 190, 0)");
-  day.addColorStop(1, "rgba(255, 236, 190, 0.55)");
-  ctx.fillStyle = day;
-  ctx.fillRect(gl, bot - 180, gw, 180);
-  ctx.fillStyle = "rgba(255, 236, 190, 0.55)";
-  ctx.fillRect(gl, bot - 0.5, gw, 80.5);
+  // За стенами — толща земли: тёмная, ничего не видно.
+  drawRock(ctx, art ? TUNNEL_ART_HALF : r + 46, top - 2400, far + 2400);
   if (!art) {
     ctx.fillStyle = "#1c2128";
-    ctx.fillRect(l - 46, top, 46, bot - top);
-    ctx.fillRect(r, top, 46, bot - top);
+    ctx.fillRect(l - 46, top, 46, far - top);
+    ctx.fillRect(r, top, 46, far - top);
     ctx.fillStyle = "#4a515a";
-    for (let y = top; y < bot; y += 28) {
+    for (let y = top; y < far; y += 28) {
       ctx.fillRect(l - 8, y, 10, 16);
       ctx.fillRect(r - 2, y, 10, 16);
     }
@@ -94,6 +91,23 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
       const y = bot - 28 - i * 10 * k;
       ctx.fillRect(-70 + (i % 3) * 8, y, 140 - (i % 2) * 16, 12);
     }
+  }
+}
+
+
+/** Тёмная толща за стенами туннеля (слева и справа от x = ±edge). */
+function drawRock(ctx: CanvasRenderingContext2D, edge: number, y0: number, y1: number) {
+  const span = 3000;
+  ctx.fillStyle = "#24221f";
+  ctx.fillRect(-edge - span, y0, span, y1 - y0);
+  ctx.fillRect(edge, y0, span, y1 - y0);
+  // У самой стены чуть светлее — бетон уходит в темноту, без резкой границы.
+  for (const side of [-1, 1]) {
+    const g = ctx.createLinearGradient(side * edge, 0, side * (edge + 90), 0);
+    g.addColorStop(0, "rgba(70, 67, 61, 1)");
+    g.addColorStop(1, "rgba(36, 34, 31, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(side > 0 ? edge : -edge - 90, y0, 90, y1 - y0);
   }
 }
 
