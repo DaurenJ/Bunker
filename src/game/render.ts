@@ -13,7 +13,8 @@ import { drawCovers } from "./render/props";
 import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawDoorFront } from "./bunkerInterior";
 import { drawPlayer } from "./render/hero";
-import { drawTele, drawScorches, drawFlame, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters } from "./render/effects";
+import { drawFlameJet, drawGroundFire } from "./render/fire";
+import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters } from "./render/effects";
 
 export { type Cam, CAM_SPAN } from "./render/common";
 export { drawCinema } from "./render/ground";
@@ -58,6 +59,8 @@ export function renderWorld(
   const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
   if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, !!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit"), sim.tunnel && sim.tunnelHold > 0, !!sim.tunnelCar.door);
   drawCovers(ctx, sim);
+  // Горящая земля — под зомби: они проходят сквозь огонь.
+  drawGroundFire(ctx, sim);
   drawWells(ctx, sim, t);
   drawGems(ctx, sim, t);
   drawDrops(ctx, sim, t);
@@ -75,8 +78,7 @@ export function renderWorld(
     drawDoorFront(ctx, sim.fixT, performance.now() / 1000);
   }
   if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor);
-  drawFlame(ctx, sim);
-  drawScorches(ctx, sim);
+  drawFlameJet(ctx, sim);
   drawLamp(ctx, sim);
   drawOrbit(ctx, sim, t, 1);
   drawParticles(ctx, sim);

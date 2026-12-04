@@ -276,8 +276,10 @@ export const weaponsMethods = {
         }
         w.cd = Math.max(0.48, 0.86 - lv * 0.06) * haste;
         this.breatheFire(shape.reach, 5 + lv * 2, shape.dot, events);
+        // Струя не обрывается между «вдохами»: огонь льётся, пока рядом есть цель.
+        this.flameT = Math.max(this.flameT, w.cd + 0.14);
         p.shootT = 0.16;
-        this.showGun("well", 0.7);
+        this.showGun("well", w.cd + 0.5);
       } else if (w.id === "arc") {
         if (!this.targetWithin(260)) {
           w.cd = 0.12;

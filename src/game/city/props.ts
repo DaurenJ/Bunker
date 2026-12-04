@@ -1,3 +1,4 @@
+import { drawBlaze } from "../render/fire";
 import { drawHeroCar, drawWreckArt, heroCarReady, wreckArtReady } from "../render/heroCar";
 import { carArtReady, drawCarArt } from "./carArt";
 import { car34Ready, drawCar34 } from "./carArt34";
@@ -182,7 +183,7 @@ export function paintCityProps(
     if (!isVehicle(p.type)) continue;
     const wreck = !standing(p);
     const sp = SPEC[p.type]!;
-    const burning = p.fire || wreck;
+    const burning = p.fire || wreck || (p.burnT ?? 0) > 0;
     if (p.lights && !wreck) {
       const ph = Math.floor(t * 4 + p.seed) % 2;
       for (const sd of [-1, 1]) {
@@ -200,7 +201,7 @@ export function paintCityProps(
         ctx.restore();
       }
     }
-    if (burning && (p.fire || hashSeed(p.seed) < 0.4)) {
+    if (burning && (p.fire || (p.burnT ?? 0) > 0 || hashSeed(p.seed) < 0.4)) {
       for (let i = 0; i < 4; i++) {
         const k = (t * 0.35 + i / 4 + hashSeed(p.seed + i)) % 1;
         ctx.fillStyle = `rgba(70, 70, 74, ${((1 - k) * 0.32).toFixed(3)})`;
@@ -209,27 +210,21 @@ export function paintCityProps(
         ctx.fill();
       }
     }
-    if (p.fire && !wreck) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
+    const lit = (p.burnT ?? 0) > 0;
+    if ((p.fire && !wreck) || lit) {
+      // Огонь по всей машине: три очага от капота до багажника.
+      const k = p.fire ? 1 : Math.min(1, (p.burnT ?? 0) / 1.2);
       for (let i = 0; i < 3; i++) {
-        const fx = p.x + Math.cos(p.ang) * (i - 1) * sp.len * 0.22;
-        const fy = p.y + Math.sin(p.ang) * (i - 1) * sp.len * 0.22;
-        const h = 14 + Math.sin(t * 13 + i * 2 + p.seed) * 4;
-        ctx.fillStyle = "rgba(255, 120, 30, 0.7)";
-        ctx.beginPath();
-        ctx.moveTo(fx - 6, fy);
-        ctx.quadraticCurveTo(fx - 2, fy - h * 0.7, fx + Math.sin(t * 8 + i) * 2, fy - h);
-        ctx.quadraticCurveTo(fx + 3, fy - h * 0.5, fx + 6, fy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "rgba(255, 230, 150, 0.75)";
-        ctx.beginPath();
-        ctx.ellipse(fx, fy - 3, 2.2, h * 0.3, 0, 0, Math.PI * 2);
-        ctx.fill();
+        const fx = p.x + Math.cos(p.ang) * (i - 1) * sp.len * 0.26;
+        const fy = p.y + Math.sin(p.ang) * (i - 1) * sp.len * 0.14 - 10;
+        drawBlaze(ctx, fx, fy, (i === 1 ? 1.15 : 0.85) * k, t, p.seed + i * 3.7, i === 1);
       }
-      ctx.restore();
     }
+  }
+  // Горят от огнемёта и прочие предметы (скамейки, киоски, урны).
+  for (const p of list) {
+    if (isVehicle(p.type) || !((p.burnT ?? 0) > 0)) continue;
+    drawBlaze(ctx, p.x, p.y - 4, Math.min(1, (p.burnT ?? 0) / 1.2) * 0.95, t, p.seed, true);
   }
 }
 

@@ -34,66 +34,6 @@ export function drawTele(ctx: CanvasRenderingContext2D, sim: Sim) {
 }
 
 
-export function drawScorches(ctx: CanvasRenderingContext2D, sim: Sim) {
-  for (const s of sim.scorches) {
-    if (!s.alive) continue;
-    const k = Math.max(0, s.ttl / s.max);
-    const flick = Math.sin(s.ttl * 18 + s.x) * 2;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = `rgba(255, 120, 30, ${0.28 * k})`;
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y + 3, s.r * (0.7 + k * 0.2), s.r * 0.28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = `rgba(255, 200, 70, ${0.7 * k})`;
-    ctx.beginPath();
-    ctx.moveTo(s.x - 4, s.y + 2);
-    ctx.quadraticCurveTo(s.x - 3, s.y - 8 - flick, s.x, s.y - 14 * k + flick);
-    ctx.quadraticCurveTo(s.x + 3, s.y - 8, s.x + 4, s.y + 2);
-    ctx.fill();
-    ctx.fillStyle = `rgba(255, 90, 20, ${0.45 * k})`;
-    ctx.beginPath();
-    ctx.moveTo(s.x - 7, s.y + 1);
-    ctx.quadraticCurveTo(s.x - 8, s.y - 5, s.x - 5, s.y - 9 * k);
-    ctx.quadraticCurveTo(s.x - 3, s.y - 4, s.x - 2, s.y + 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-
-export function drawFlame(ctx: CanvasRenderingContext2D, sim: Sim) {
-  if (sim.flameT <= 0) return;
-  const p = sim.player;
-  const k = Math.min(1, sim.flameT / 0.28);
-  const reach = sim.flameReach;
-  const fan = Math.acos(Math.min(0.99, Math.max(-1, sim.flameDot || 0.9)));
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.facing);
-  ctx.globalCompositeOperation = "lighter";
-  const mz = sim.muzzleOff[0];
-  const cf = Math.cos(p.facing);
-  const sf = Math.sin(p.facing);
-  for (let i = 0; i < 6; i++) {
-    const t = 0.16 + i * 0.14;
-    // Огонь вырывается из ствола и по пути опускается на линию поражения.
-    const drop = mz ? Math.max(0, 1 - t * 1.5) : 0;
-    const wx = (mz?.x ?? 0) * drop;
-    const wy = (mz?.y ?? 0) * drop;
-    const flick = Math.sin(sim.flameT * 40 + i) * 4 + (-sf * wx + cf * wy);
-    const x = reach * t + (cf * wx + sf * wy);
-    const wide = 7 + i * (4 + fan * 18);
-    const hot = i % 2 === 0;
-    ctx.fillStyle = hot ? `rgba(255, 210, 80, ${0.55 * k})` : `rgba(255, 90, 24, ${0.42 * k})`;
-    ctx.beginPath();
-    ctx.ellipse(x, flick, wide, Math.max(5, wide * 0.62), 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-
 export function capLamp(x: number, y: number, facing: number) {
   return {
     x: x + Math.cos(facing) * 6.4,

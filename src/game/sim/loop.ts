@@ -189,6 +189,12 @@ export const loopMethods = {
     this.punch = Math.max(0, this.punch - dt * 1.6);
     this.flash = Math.max(0, this.flash - dt * 1.7);
     this.flameT = Math.max(0, this.flameT - dt);
+    if (this.flameT > 0) {
+      // Струя идёт за героем и поворачивается вместе с ним.
+      this.flameX = p.x;
+      this.flameY = p.y;
+      this.flameAng = p.facing;
+    }
     this.stepScorches(dt);
     this.rush = Math.max(0, this.rush - dt);
     p.popT = Math.max(0, p.popT - dt);

@@ -344,7 +344,7 @@ export class Sim {
 
   flameDot = 0.94;
 
-  scorches: Scorch[] = Array.from({ length: 28 }, () => ({ alive: false, x: 0, y: 0, r: 0, ttl: 0, max: 1 }));
+  scorches: Scorch[] = Array.from({ length: 40 }, () => ({ alive: false, x: 0, y: 0, r: 0, ttl: 0, max: 1 }));
 
   mobile = false;
 

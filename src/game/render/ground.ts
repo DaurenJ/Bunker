@@ -5,6 +5,7 @@ import { paintCinemaPicture } from "../cinema";
 import { paintBush, paintFlowers, paintTree, paintTuft } from "../flora";
 import { shadow } from "./common";
 import { nearView } from "./light";
+import { drawBlaze } from "./fire";
 
 // Земля, пруды, декорации, кинотеатр, край арены
 const bakedGround = new Map<string, HTMLCanvasElement>();
@@ -296,24 +297,9 @@ export function drawCinema(ctx: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 
-export function drawFire(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, flick: number) {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = "rgba(255, 120, 30, 0.28)";
-  ctx.beginPath();
-  ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = flick > 0 ? "rgba(255, 170, 50, 0.9)" : "rgba(255, 90, 20, 0.9)";
-  ctx.beginPath();
-  ctx.moveTo(x - 5 * s, y + 6 * s);
-  ctx.quadraticCurveTo(x - 7 * s, y - 8 * s, x, y - 16 * s - flick * 3);
-  ctx.quadraticCurveTo(x + 7 * s, y - 8 * s, x + 5 * s, y + 6 * s);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255, 236, 170, 0.95)";
-  ctx.beginPath();
-  ctx.arc(x, y - 2 * s, 3 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+/** Огонь на горящем (зомби, куст, укрытие): (x, y) — середина пламени, s — размер. */
+export function drawFire(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, _flick: number) {
+  drawBlaze(ctx, x, y + 8 * s, s, performance.now() / 1000, x * 0.071 + y * 0.037);
 }
 
 

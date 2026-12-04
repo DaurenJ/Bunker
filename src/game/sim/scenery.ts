@@ -352,8 +352,12 @@ export const sceneryMethods = {
         if ((dx / dist) * cosA + (dy / dist) * sinA < this.flameDot) continue;
         c.burn = Math.max(c.burn, 2.2);
         c.hit = Math.max(c.hit, 0.16);
+        // В городе загорается сам предмет: машина, скамейка, киоск — горят ещё несколько секунд.
+        const cp = this.city && c.prop !== undefined && c.prop >= 0 ? this.city.props[c.prop] : undefined;
+        if (cp && cp.role !== "getaway") cp.burnT = Math.max(cp.burnT ?? 0, 6);
       }
     }
+    if (this.city) for (const cp of this.city.props) if (cp.burnT && cp.burnT > 0) cp.burnT = Math.max(0, cp.burnT - dt);
     for (const c of this.covers) {
       if (!c.alive) continue;
       c.hit = Math.max(0, c.hit - dt);

@@ -216,7 +216,7 @@ export const projectilesMethods = {
     s.x = x;
     s.y = y;
     s.r = r;
-    s.max = 1.15 + this.rng() * 0.45;
+    s.max = 2.2 + this.rng() * 0.9;
     s.ttl = s.max;
   },
 
