@@ -138,7 +138,7 @@ export class Sim {
   /** Въезд в туннель и выезд на той же машине. */
   arrival: { stage: "drive" | "stop" | "out" | "door" | "inside" | "approach" | "sit" | "depart"; t: number; v: number; where: "tunnel" | "field" } | null = null;
 
-  tunnelCar: { x: number; y: number; ang: number } | null = null;
+  tunnelCar: { x: number; y: number; ang: number; door?: boolean } | null = null;
 
   /** Корабль после вертолёта: палуба, дальше оборона. */
   ship = false;

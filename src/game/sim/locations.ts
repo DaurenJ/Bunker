@@ -634,6 +634,8 @@ export const locationsMethods = {
           p.y = s.y + (oy / od) * need;
         }
       }
+      // Герой подходит — водительская дверь открыта.
+      car.heroDoor = d < 46;
       if (d < 10 || e.t > 7) {
         e.stage = "board";
         e.t = 0;
@@ -642,6 +644,7 @@ export const locationsMethods = {
       }
     } else if (e.stage === "board") {
       if (e.t > 0.2) this.heroHidden = true;
+      car.heroDoor = e.t < 0.55;
       if (exitGate) exitGate.open = Math.min(1, exitGate.open + dt * 1.2);
       p.x = car.x;
       p.y = car.y;
@@ -656,6 +659,7 @@ export const locationsMethods = {
       e.s += e.v * dt;
       place(e.s);
       car.drive = Math.min(1, e.v / 520);
+      car.heroDoor = false;
       p.x = car.x;
       p.y = car.y;
       p.facing = car.ang;
@@ -664,6 +668,7 @@ export const locationsMethods = {
         this.ending = null;
         this.heroHidden = false;
         car.drive = 0;
+        car.heroDoor = false;
         this.startWave(3);
       }
     }
@@ -744,6 +749,7 @@ export const locationsMethods = {
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 16;
       }
+      car.door = d < 50;
       if (d < 12 || ride.t > 6) {
         ride.stage = "sit";
         ride.t = 0;
@@ -754,6 +760,7 @@ export const locationsMethods = {
     }
     if (ride.where === "tunnel" && ride.stage === "sit") {
       if (ride.t > 0.15) this.heroHidden = true;
+      car.door = ride.t < 0.2;
       p.x = car.x;
       p.y = car.y;
       const turn = Math.min(1, ride.t / 0.55);
@@ -770,6 +777,7 @@ export const locationsMethods = {
     }
     if (ride.where === "tunnel" && ride.stage === "depart") {
       this.heroHidden = true;
+      car.door = false;
       ride.v = Math.min(340, ride.v + 260 * dt);
       car.y += ride.v * dt;
       car.ang = Math.PI / 2;
@@ -794,12 +802,15 @@ export const locationsMethods = {
     } else if (ride.stage === "stop") {
       p.x = car.x;
       p.y = car.y;
+      car.door = ride.t > 0.2;
       if (ride.t > 0.4) {
         ride.stage = "out";
         ride.t = 0;
         this.heroHidden = false;
       }
     } else if (ride.stage === "out") {
+      // Дверь открыта, пока герой выходит, потом захлопывается.
+      car.door = ride.t < 0.6;
       const tx = car.x - 48;
       const ty = car.y + 6;
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;

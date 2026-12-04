@@ -234,8 +234,8 @@ export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, al
 }
 
 
-export function drawTunnelCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, ride?: CityProp | null, t = 0, lights = false, stalled = false) {
-  if (drawHeroCar(ctx, x, y, ang, t, lights, stalled)) return;
+export function drawTunnelCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, ride?: CityProp | null, t = 0, lights = false, stalled = false, door = false) {
+  if (drawHeroCar(ctx, x, y, ang, t, lights, stalled, door)) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);

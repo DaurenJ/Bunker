@@ -103,7 +103,7 @@ export function paintCityProps(
       if (spriteBudget.n >= budget) continue;
       spriteBudget.n++;
     }
-    if (p.role === "getaway" && drawHeroCar(ctx, p.x, p.y, p.ang, t, (p.drive ?? 0) > 0.05, false)) continue;
+    if (p.role === "getaway" && drawHeroCar(ctx, p.x, p.y, p.ang, t, (p.drive ?? 0) > 0.05, false, !!p.heroDoor)) continue;
     const s = spriteFor(p, wreck);
     ctx.save();
     ctx.translate(p.x, p.y);

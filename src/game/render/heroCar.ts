@@ -1,6 +1,25 @@
 // Машина героя из нарисованной картинки: фары, дым из-под капота и аварийка — кодом.
 import { asset } from "../asset";
 
+// Машина героя в 3/4, как машины города: 5 нарисованных видов (запад — отражение востока),
+// у каждого вида есть вариант с открытой водительской дверью — когда герой садится или выходит.
+type View = "S" | "SE" | "E" | "NE" | "N";
+/** вид → [x, y, ширина, высота, точка центра машины по x] в пикселях атласа; sk — пикселей на игровую единицу. */
+const ATLAS = {"sk": 2.5, "v": {"c": {"S": [0, 0, 159, 173, 79.5], "SE": [352, 0, 214, 174, 107.0], "E": [778, 0, 265, 140, 132.5], "NE": [261, 176, 205, 169, 102.5], "N": [681, 176, 149, 166, 74.5]}, "o": {"S": [161, 0, 189, 173, 81.0], "SE": [568, 0, 208, 174, 104.8], "E": [0, 176, 259, 140, 128.9], "NE": [468, 176, 211, 169, 100.9], "N": [832, 176, 188, 166, 111.4]}}} as { sk: number; v: Record<"c" | "o", Record<View, [number, number, number, number, number]>> };
+// Сектор 45° (0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE) → вид и отражение.
+const SECT: [View, number][] = [
+  ["E", 1],
+  ["SE", 1],
+  ["S", 1],
+  ["SE", -1],
+  ["E", -1],
+  ["NE", -1],
+  ["N", 1],
+  ["NE", 1],
+];
+/** Глубина на экране: в виде 3/4 расстояния вдоль y сжаты (как у машин города). */
+const DEPTH = 0.55;
+
 let img: HTMLImageElement | null = null;
 let started = false;
 
@@ -17,87 +36,103 @@ export function loadHeroCar(): void {
         img = i;
       });
   };
-  i.src = asset("sprites/herocar.webp");
+  i.src = asset("sprites/herocar34.webp");
 }
 
 export function heroCarReady(): boolean {
   return !!img;
 }
 
-/** Длина машины в игровых единицах (как у седана в городе). */
+/** Длина и ширина машины в игровых единицах (как у седана в городе). */
 const LEN = 106;
+const WID = 48;
 
 /**
  * Рисует машину. ang — направление капота (0 — вправо).
- * lights — горят фары (едет), stalled — заглохла: дым и аварийка.
+ * lights — горят фары (едет), stalled — заглохла: дым и аварийка, door — открыта водительская дверь.
  */
-export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, t: number, lights: boolean, stalled: boolean): boolean {
+export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, t: number, lights: boolean, stalled: boolean, door = false): boolean {
   if (!img) return false;
-  const k = LEN / img.height;
-  const w = img.width * k;
-  const h = LEN;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
+  const sec = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+  const [view, flip] = SECT[sec]!;
+  const [rx, ry, rw, rh, ax] = ATLAS.v[door ? "o" : "c"][view];
+  const k = 1 / ATLAS.sk;
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  // Место на земле в проекции.
+  const fx = (Math.abs(ca) * LEN + Math.abs(sa) * WID) / 2;
+  const fy = ((Math.abs(sa) * LEN + Math.abs(ca) * WID) / 2) * DEPTH;
+  // Нос и корма на земле (для фар и фонарей).
+  const hx = ca * LEN * 0.48;
+  const hy = sa * LEN * 0.48 * DEPTH;
   // тень
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillStyle = "rgba(10,10,8,0.36)";
   ctx.beginPath();
-  ctx.ellipse(4, 6, h * 0.52, w * 0.55, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 3, y + 3, fx + 5, fy + 6, 0, 0, Math.PI * 2);
   ctx.fill();
-  // фары: конусы света вперёд
+  // фары: конус света вперёд по земле
   if (lights) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    for (const side of [-1, 1]) {
-      const fx = h * 0.48;
-      const fy = side * w * 0.3;
-      const g = ctx.createRadialGradient(fx, fy, 2, fx + 70, fy, 150);
-      g.addColorStop(0, "rgba(255,244,190,0.55)");
-      g.addColorStop(1, "rgba(255,244,190,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.arc(fx, fy, 160, -0.32, 0.32);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.translate(x + hx, y + hy);
+    ctx.scale(1, DEPTH);
+    ctx.rotate(ang);
+    const g = ctx.createRadialGradient(0, 0, 4, 70, 0, 170);
+    g.addColorStop(0, "rgba(255,244,190,0.5)");
+    g.addColorStop(1, "rgba(255,244,190,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -WID * 0.35);
+    ctx.arc(0, 0, 175, -0.36, 0.36);
+    ctx.lineTo(0, WID * 0.35);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
-  // сама машина: картинка смотрит капотом вверх, а «вперёд» в игре — по +x
+  // сама машина: низ картинки (колёса) — у ближнего края места на земле
+  const w = rw * k;
+  const h = rh * k;
   ctx.save();
-  ctx.rotate(Math.PI / 2);
-  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.translate(x, y + fy + 4 - h);
+  ctx.scale(flip, 1);
+  ctx.drawImage(img, rx, ry, rw, rh, -ax * k, 0, w, h);
   ctx.restore();
-  // задние фонари
+  // задние фонари (горят на ходу) и аварийка (мигает, заглохла)
   if (lights || stalled) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (const side of [-1, 1]) {
-      const on = !stalled || Math.sin(t * 9) > 0;
-      if (!on) continue;
+    const on = !stalled || Math.sin(t * 9) > 0;
+    if (on) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
       const col = stalled ? "255,150,40" : "255,40,40";
-      for (const [px, a] of [[-h * 0.47, 0.9], [h * 0.47, stalled ? 0.9 : 0]] as const) {
-        if (a <= 0) continue;
-        const g = ctx.createRadialGradient(px, side * w * 0.32, 0, px, side * w * 0.32, 16);
-        g.addColorStop(0, `rgba(${col},${a})`);
+      // Два фонаря по углам кормы (и носа — у аварийки).
+      const px0 = -sa * WID * 0.36;
+      const py0 = ca * WID * 0.36 * DEPTH;
+      const ends: Array<[number, number]> = [];
+      // Корма видна, только если машина не едет прямо на нас (и нос — если не от нас).
+      for (const sd of [-1, 1]) {
+        if (sa < 0.4) ends.push([x - hx + px0 * sd, y - hy + py0 * sd - 12]);
+        if (stalled && sa > -0.4) ends.push([x + hx + px0 * sd, y + hy + py0 * sd - 12]);
+      }
+      for (const [px, py] of ends) {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, 13);
+        g.addColorStop(0, `rgba(${col},0.7)`);
         g.addColorStop(1, `rgba(${col},0)`);
         ctx.fillStyle = g;
-        ctx.fillRect(px - 16, side * w * 0.32 - 16, 32, 32);
+        ctx.fillRect(px - 13, py - 13, 26, 26);
       }
+      ctx.restore();
     }
-    ctx.restore();
   }
-  ctx.restore();
-  // дым из-под капота — поднимается вверх по экрану, не вращается с машиной
+  // дым из-под капота — поднимается вверх по экрану
   if (stalled) {
-    const hx = x + Math.cos(ang) * h * 0.3;
-    const hy = y + Math.sin(ang) * h * 0.3;
+    const sx = x + hx * 0.6;
+    const sy = y + hy * 0.6 - 18;
     for (let i = 0; i < 9; i++) {
       const q = (t * 0.55 + i / 9) % 1;
       const grey = 150 - q * 40;
       ctx.fillStyle = `rgba(${grey},${grey},${grey + 5},${((1 - q) * 0.7).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(hx + Math.sin(t * 2 + i * 1.7) * 10 * q, hy - 6 - q * 80, 7 + q * 22, 0, Math.PI * 2);
+      ctx.arc(sx + Math.sin(t * 2 + i * 1.7) * 10 * q, sy - q * 80, 7 + q * 22, 0, Math.PI * 2);
       ctx.fill();
     }
   }
