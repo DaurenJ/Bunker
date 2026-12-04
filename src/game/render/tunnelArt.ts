@@ -61,3 +61,52 @@ export function drawTunnelArt(ctx: CanvasRenderingContext2D, y0: number, y1: num
   ctx.restore();
   return true;
 }
+
+
+let beyond: CanvasPattern | null = null;
+
+/**
+ * Бетон за стенами: гладкая часть стены (без ламп и трубы) уходит дальше в стороны,
+ * чуть темнея, — будто стена продолжается, а что за ней, не видно.
+ */
+export function drawTunnelBeyond(ctx: CanvasRenderingContext2D, y0: number, y1: number): boolean {
+  if (!road || !wall) return false;
+  const k = (ROAD_HALF * 2) / road.width;
+  if (!beyond) {
+    // Полоса гладкого бетона и её зеркало рядом — плитка без шва.
+    const sx = Math.round(wall.width * 0.5);
+    const sw = wall.width - sx;
+    const c = document.createElement("canvas");
+    c.width = sw * 2;
+    c.height = wall.height;
+    const g = c.getContext("2d");
+    if (!g) return false;
+    g.drawImage(wall, sx, 0, sw, wall.height, 0, 0, sw, wall.height);
+    g.save();
+    g.translate(sw * 2, 0);
+    g.scale(-1, 1);
+    g.drawImage(wall, sx, 0, sw, wall.height, 0, 0, sw, wall.height);
+    g.restore();
+    beyond = ctx.createPattern(c, "repeat");
+    if (!beyond) return false;
+  }
+  const edge = TUNNEL_ART_HALF;
+  const span = 3000;
+  beyond.setTransform(new DOMMatrix().translate(edge, 0).scale(k, k));
+  ctx.fillStyle = beyond;
+  ctx.fillRect(edge - 1, y0, span, y1 - y0);
+  ctx.fillRect(-edge - span, y0, span + 1, y1 - y0);
+  // Чем дальше от дороги, тем темнее.
+  for (const side of [-1, 1]) {
+    const x0 = side * edge;
+    const x1 = side * (edge + 420);
+    const gr = ctx.createLinearGradient(x0, 0, x1, 0);
+    gr.addColorStop(0, "rgba(8, 7, 6, 0)");
+    gr.addColorStop(1, "rgba(8, 7, 6, 0.55)");
+    ctx.fillStyle = gr;
+    ctx.fillRect(Math.min(x0, x1), y0, 420, y1 - y0);
+    ctx.fillStyle = "rgba(8, 7, 6, 0.55)";
+    ctx.fillRect(side > 0 ? edge + 420 : -edge - span, y0, span - 420, y1 - y0);
+  }
+  return true;
+}

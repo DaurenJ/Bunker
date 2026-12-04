@@ -1,6 +1,6 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
-import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
+import { drawTunnelArt, drawTunnelBeyond, TUNNEL_ART_HALF } from "./tunnelArt";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
@@ -53,7 +53,7 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   ctx.fillStyle = dark;
   ctx.fillRect(gl, top - 80, gw, 320);
   // За стенами — толща земли: тёмная, ничего не видно.
-  drawRock(ctx, art ? TUNNEL_ART_HALF : r + 46, top - 2400, far + 2400);
+  if (!art || !drawTunnelBeyond(ctx, top - 2400, far + 2400)) drawRock(ctx, art ? TUNNEL_ART_HALF : r + 46, top - 2400, far + 2400);
   if (!art) {
     ctx.fillStyle = "#1c2128";
     ctx.fillRect(l - 46, top, 46, far - top);

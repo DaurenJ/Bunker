@@ -47,10 +47,13 @@ export const SHIP_RAILS: readonly (readonly [number, number, number, number])[] 
 export const WALL_STEP = 30;
 export const WALL_R = 16;
 /** Туннель между городом и бункером. Север — тьма, юг — выезд. */
-export const TUNNEL_L = -118;
-export const TUNNEL_R = 118;
+/** Стены туннеля для движения: герой подходит к самому основанию стены. */
+export const TUNNEL_L = -150;
+export const TUNNEL_R = 150;
 export const TUNNEL_T = -480;
 export const TUNNEL_B = 460;
+/** Докуда вниз может уйти герой: туннель тянется за край экрана, зомби приходят ещё ниже. */
+export const TUNNEL_FLOOR = TUNNEL_B + 560;
 /** Туннель наверху перекрыт завалом машин: здесь стоят передние колёса завала, выше не пройти. */
 export const TUNNEL_PILE = -270;
 /** Завал: машины столкнулись, проход остаётся справа. */

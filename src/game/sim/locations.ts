@@ -1,6 +1,6 @@
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_PILE, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_PILE, TUNNEL_WRECKS, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
@@ -25,7 +25,7 @@ export const locationsMethods = {
     if (this.tunnel) {
       return {
         x: Math.max(TUNNEL_L + pad, Math.min(TUNNEL_R - pad, x)),
-        y: Math.max(TUNNEL_PILE + pad, Math.min(deep ? TUNNEL_B + 1400 : TUNNEL_B - pad, y)),
+        y: Math.max(TUNNEL_PILE + pad, Math.min(deep ? TUNNEL_B + 1400 : TUNNEL_FLOOR - pad, y)),
       };
     }
     const l = BUNKER_L;
@@ -687,8 +687,8 @@ export const locationsMethods = {
     for (const bit of this.scenery) bit.alive = false;
     this.ponds.length = 0;
     this.covers = [];
-    this.wallLine(TUNNEL_L, TUNNEL_T, TUNNEL_L, TUNNEL_B);
-    this.wallLine(TUNNEL_R, TUNNEL_T, TUNNEL_R, TUNNEL_B);
+    this.wallLine(TUNNEL_L, TUNNEL_T, TUNNEL_L, TUNNEL_B + 1400);
+    this.wallLine(TUNNEL_R, TUNNEL_T, TUNNEL_R, TUNNEL_B + 1400);
     for (const c of this.covers) c.prop = -3;
     for (const w of TUNNEL_WRECKS) {
       const c = Math.cos(w.ang);

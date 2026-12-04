@@ -1,4 +1,4 @@
-import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_B, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, clipSize, type Ally, type WeaponState, type SimEvent } from "./shared";
+import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, clipSize, type Ally, type WeaponState, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { Sim } from "./core";
 
@@ -101,7 +101,7 @@ export const lootMethods = {
       if (!d.alive) continue;
       if (this.tunnel) {
         d.x = Math.max(TUNNEL_L + 28, Math.min(TUNNEL_R - 28, d.x));
-        d.y = Math.max(TUNNEL_PILE + 36, Math.min(TUNNEL_B - 48, d.y));
+        d.y = Math.max(TUNNEL_PILE + 36, Math.min(TUNNEL_FLOOR - 48, d.y));
       } else {
         const clear = this.offScreen(d.x, d.y);
         d.x = clear.x;
@@ -274,7 +274,7 @@ export const lootMethods = {
         g.y += (dy / d) * s * dt;
       }
       const held = this.tunnel
-        ? { x: Math.max(TUNNEL_L + 24, Math.min(TUNNEL_R - 24, g.x)), y: Math.max(TUNNEL_PILE + 30, Math.min(TUNNEL_B - 28, g.y)) }
+        ? { x: Math.max(TUNNEL_L + 24, Math.min(TUNNEL_R - 24, g.x)), y: Math.max(TUNNEL_PILE + 30, Math.min(TUNNEL_FLOOR - 28, g.y)) }
         : clampDisk(g.x, g.y, 8, this.arenaR());
       const clear = this.offScreen(held.x, held.y);
       g.x = clear.x;
