@@ -4,6 +4,7 @@
 
 import { asset, keepDecoded, type Pic } from "./asset";
 import { drawGirl, girlReady } from "./render/girlArt";
+import { bunkerWallArt, drawBunkerWalls } from "./render/wallArt";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -52,6 +53,8 @@ const FLOOR_ART = {
 } as const;
 type FloorArt = keyof typeof FLOOR_ART;
 const floorImgs: Partial<Record<FloorArt, Pic>> = {};
+/** Растёт, когда догрузилась картинка пола или мебели: готовые куски комнат надо перерисовать. */
+let artVer = 0;
 let floorsStarted = false;
 
 export function loadFloorArt(): void {
@@ -62,6 +65,7 @@ export function loadFloorArt(): void {
     im.onload = () => {
       keepDecoded(im, (src) => {
         floorImgs[k] = src;
+        artVer++;
       });
     };
     im.src = asset(`sprites/floors/${k}.webp`);
@@ -136,6 +140,7 @@ function loadFurniture(): void {
     im.onload = () => {
       keepDecoded(im, (src) => {
         furnImgs[k] = src;
+        artVer++;
       });
     };
     im.src = asset(`sprites/furniture/${k}.webp`);
@@ -1558,37 +1563,16 @@ export function drawBunkerInside(
   danger = 1e9,
 ) {
   const { l, r, t: top, b } = box;
-  // Тёмная подложка далеко за стенами: ничего снаружи не просвечивает.
-  ctx.fillStyle = "#0e0c0a";
-  ctx.fillRect(l - 4000, top - 4000, r - l + 8000, b - top + 8000);
-
-  infirmary(ctx, t, view);
-  kitchen(ctx, t, view);
-  command(ctx, t, view);
-  hall(ctx, t, view);
-  storage(ctx, t, view);
-  dorm(ctx, t, view);
-
-  // Светлые пятна от ламп на полу.
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const lamps: [number, number, number][] = [
-    [0, -110, 200],
-    [0, 250, 210],
-    [0, 480, 190],
-    [-345, -20, 190],
-    [-150, -440, 230],
-    [60, -440, 200],
-    [350, 120, 230],
-    [350, -430, 220],
-    [350, 440, 190],
-    [-345, 420, 190],
-  ];
-  lamps.forEach(([lx, ly, lr], i) => {
-    if (vis(view, lx - lr, ly - lr, lr * 2, lr * 2)) lightPool(ctx, lx, ly, lr, t, i);
+  // Готовые куски закрывают весь экран сами (в них же тёмная подложка) — заливка нужна только без них.
+  const baked = roomsTiled(ctx, t, view, () => {
+    // Тёмная подложка далеко за стенами: ничего снаружи не просвечивает.
+    ctx.fillStyle = "#0e0c0a";
+    ctx.fillRect(l - 4000, top - 4000, r - l + 8000, b - top + 8000);
   });
-  ctx.restore();
-  lamps.forEach(([lx, ly], i) => {
+
+  // Светлые пятна от ламп на полу (в готовых кусках они уже есть).
+  if (!baked) lightPools(ctx, t, view);
+  LAMPS.forEach(([lx, ly], i) => {
     if (vis(view, lx - 10, ly - 10, 20, 20)) lamp(ctx, lx, ly, t, i);
   });
 
@@ -1598,8 +1582,33 @@ export function drawBunkerInside(
   if (loot?.crate) ammoCrate(ctx, 292, 4);
   if (loot?.gunL) floorGun(ctx, -460, -500);
   if (loot?.gunR) floorGun(ctx, 460, -500);
+}
 
-  // Названия комнат — тихо, как краска на полу.
+/** Лампы на потолке: x, y и радиус светлого пятна на полу. */
+const LAMPS: [number, number, number][] = [
+  [0, -110, 200],
+  [0, 250, 210],
+  [0, 480, 190],
+  [-345, -20, 190],
+  [-150, -440, 230],
+  [60, -440, 200],
+  [350, 120, 230],
+  [350, -430, 220],
+  [350, 440, 190],
+  [-345, 420, 190],
+];
+
+function lightPools(ctx: Ctx, t: number, view?: View) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  LAMPS.forEach(([lx, ly, lr], i) => {
+    if (vis(view, lx - lr, ly - lr, lr * 2, lr * 2)) lightPool(ctx, lx, ly, lr, t, i);
+  });
+  ctx.restore();
+}
+
+/** Названия комнат — тихо, как краска на полу. */
+function roomLabels(ctx: Ctx, view?: View) {
   ctx.save();
   ctx.font = "700 13px Roboto, sans-serif";
   ctx.textAlign = "center";
@@ -1615,6 +1624,121 @@ export function drawBunkerInside(
     if (vis(view, x - 60, y - 14, 120, 28)) ctx.fillText(txt, x, y);
   }
   ctx.restore();
+}
+
+function rooms(ctx: Ctx, t: number, view?: View) {
+  infirmary(ctx, t, view);
+  kitchen(ctx, t, view);
+  command(ctx, t, view);
+  hall(ctx, t, view);
+  storage(ctx, t, view);
+  dorm(ctx, t, view);
+}
+
+// Комнаты бункера рисуются кодом — сотни фигур. Каждый кадр это дорого (телефон еле тянул),
+// поэтому рисуем их один раз кусками 256×256 и дальше только накладываем готовые картинки.
+const ROOM_TILE = 256;
+const ROOM_CAP = 40;
+const roomTiles = new Map<string, HTMLCanvasElement>();
+/** В этом кадре стены уже нарисованы в готовых кусках — второй раз их рисовать не нужно. */
+let wallsBaked = false;
+export function bunkerWallsBaked(): boolean {
+  return wallsBaked;
+}
+
+/** Рисует комнаты, лужи света от ламп и стены. true — всё взято из готовых кусков. */
+function roomsTiled(ctx: Ctx, t: number, view: View | undefined, under: () => void): boolean {
+  wallsBaked = false;
+  if (!view || typeof document === "undefined") {
+    under();
+    rooms(ctx, t, view);
+    roomLabels(ctx, view);
+    return false;
+  }
+  const walls = bunkerWallArt();
+  const m = ctx.getTransform();
+  // Масштаб кусков — почти как на экране: тогда наложение идёт почти один к одному, без дорогого сглаживания.
+  const q = Math.min(2.5, Math.max(1, Math.round(Math.hypot(m.a, m.b) * 4) / 4));
+  const T = ROOM_TILE;
+  const tx0 = Math.floor(view.x0 / T);
+  const tx1 = Math.floor(view.x1 / T);
+  const ty0 = Math.floor(view.y0 / T);
+  const ty1 = Math.floor(view.y1 / T);
+  const key = (tx: number, ty: number) => `${tx},${ty},${q},${artVer},${walls}`;
+  let missing = 0;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!roomTiles.has(key(tx, ty))) missing++;
+  if (missing > 6) {
+    // Только вошли: кусков ещё нет. Этот кадр — по-старому, а три куска готовим к следующим.
+    let budget = 3;
+    for (let ty = ty0; ty <= ty1 && budget > 0; ty++)
+      for (let tx = tx0; tx <= tx1 && budget > 0; tx++) {
+        if (roomTiles.has(key(tx, ty))) continue;
+        roomTiles.set(key(tx, ty), bakeRooms(tx, ty, q, walls));
+        budget--;
+      }
+    trimRooms();
+    under();
+    rooms(ctx, t, view);
+    roomLabels(ctx, view);
+    return false;
+  }
+  const sq = ctx.imageSmoothingQuality;
+  ctx.imageSmoothingQuality = "low";
+  for (let ty = ty0; ty <= ty1; ty++)
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const k = key(tx, ty);
+      let cv = roomTiles.get(k);
+      if (cv) roomTiles.delete(k);
+      else cv = bakeRooms(tx, ty, q, walls);
+      roomTiles.set(k, cv);
+      // Чуть внахлёст — без волосяных щелей между кусками.
+      ctx.drawImage(cv, tx * T, ty * T, T + 0.6, T + 0.6);
+    }
+  ctx.imageSmoothingQuality = sq;
+  // Заранее — один кусок за кадр из кольца вокруг экрана, чтобы при ходьбе не ждать.
+  if (missing === 0) {
+    outer: for (let ty = ty0 - 1; ty <= ty1 + 1; ty++)
+      for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
+        if (ty >= ty0 && ty <= ty1 && tx >= tx0 && tx <= tx1) continue;
+        const k = key(tx, ty);
+        if (roomTiles.has(k)) continue;
+        // Кладём в начало очереди (самые старые выбрасываются первыми) — но не выше видимых.
+        roomTiles.set(k, bakeRooms(tx, ty, q, walls));
+        break outer;
+      }
+  }
+  trimRooms();
+  wallsBaked = walls > 0;
+  return true;
+}
+
+function trimRooms() {
+  while (roomTiles.size > ROOM_CAP) {
+    const first = roomTiles.keys().next().value;
+    if (first === undefined) break;
+    roomTiles.delete(first);
+  }
+}
+
+function bakeRooms(tx: number, ty: number, q: number, walls: number): HTMLCanvasElement {
+  (globalThis as unknown as { __bakes: number }).__bakes = ((globalThis as unknown as { __bakes: number }).__bakes ?? 0) + 1;
+  const T = ROOM_TILE;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(T * q);
+  cv.height = Math.ceil(T * q);
+  const g = cv.getContext("2d", { alpha: false });
+  if (!g) return cv;
+  g.setTransform(q, 0, 0, q, -tx * T * q, -ty * T * q);
+  g.fillStyle = "#0e0c0a";
+  g.fillRect(tx * T, ty * T, T, T);
+  // Мелкие анимации комнат (пар, мигание) в готовом куске застывают — это цена скорости.
+  const v = { x0: tx * T - 8, y0: ty * T - 8, x1: (tx + 1) * T + 8, y1: (ty + 1) * T + 8 };
+  rooms(g, 0, v);
+  lightPools(g, 0, v);
+  roomLabels(g, v);
+  // Стены тоже неподвижны — запекаем вместе с комнатами (их передний проход рисуется отдельно, поверх героев).
+  if (walls > 0) drawBunkerWalls(g);
+  return cv;
 }
 
 function floorGun(ctx: Ctx, x: number, y: number) {

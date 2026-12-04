@@ -801,9 +801,9 @@ export class PulsarEngine {
     this.tuneT += rawDt;
     if (this.tuneT < 1.5) return;
     this.tuneT = 0;
-    if (this.frameAvg > 0.021 && this.dprScale > 0.7) {
-      // Меньше ~48 кадров/с: снижаем разрешение.
-      this.dprScale = Math.max(0.7, this.dprScale - 0.1);
+    if (this.frameAvg > 0.021 && this.dprScale > 0.55) {
+      // Меньше ~48 кадров/с: снижаем разрешение (на слабом телефоне — до 55%, иначе поле и бункер еле идут).
+      this.dprScale = Math.max(0.55, this.dprScale - 0.1);
       this.downgrades += 1;
       this.calmChecks = 0;
       this.frameAvg = 1 / 60;

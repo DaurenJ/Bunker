@@ -4,12 +4,13 @@ import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { coverKind, drawItem } from "./itemArt";
 import { drawBunkerWalls } from "./wallArt";
+import { bunkerWallsBaked } from "../bunkerInterior";
 
 // Укрытия и деревья
 export function drawCovers(ctx: CanvasRenderingContext2D, sim: Sim) {
   const now = performance.now() / 1000;
   // В бункере стены рисуются картинкой целиком, блоки-столкновения не видны.
-  const artWalls = sim.indoors && !sim.street && !sim.tunnel && drawBunkerWalls(ctx);
+  const artWalls = sim.indoors && !sim.street && !sim.tunnel && (bunkerWallsBaked() || drawBunkerWalls(ctx));
   for (const c of sim.covers) {
     if (!c.alive || c.prop !== undefined) continue;
     if (c.tree) {

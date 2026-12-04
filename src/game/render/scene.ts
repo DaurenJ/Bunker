@@ -1,7 +1,7 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, drawTunnelBeyond, TUNNEL_ART_HALF } from "./tunnelArt";
-import { TUNNEL_B, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
+import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
 
@@ -16,7 +16,7 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   const top = TUNNEL_T;
   const bot = TUNNEL_B;
   // Туннель тянется вниз за край экрана: въезда не видно, зомби приходят из темноты.
-  const far = bot + 2400;
+  const far = TUNNEL_DEEP + 600;
   const art = drawTunnelArt(ctx, top - 80, far);
   if (!art) {
     ctx.fillStyle = "#2a2e34";
@@ -316,11 +316,10 @@ function drawWreck(ctx: CanvasRenderingContext2D, x: number, y: number, ang: num
 
 
 export function drawIndoorMood(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.fillStyle = "rgba(12, 9, 6, 0.22)";
-  ctx.fillRect(0, 0, w, h);
+  // Одна заливка вместо двух (тёплая дымка + тёмные края): на телефоне каждая — весь экран.
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.78);
-  g.addColorStop(0, "rgba(0, 0, 0, 0)");
-  g.addColorStop(1, "rgba(0, 0, 0, 0.45)");
+  g.addColorStop(0, "rgba(12, 9, 6, 0.22)");
+  g.addColorStop(1, "rgba(5, 4, 3, 0.57)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 }

@@ -509,6 +509,17 @@ export const enemiesMethods = {
         }
       }
       this.loose(e, p, dt);
+      // Туннель тянется вниз далеко за экран. Зомби, ушедший глубоко вниз (отбросило, убегал),
+      // возвращается к нижнему краю экрана и снова идёт к герою — иначе волна не кончится.
+      if (this.tunnel && !e.boss && this.viewBottom > 0 && e.y > Math.max(this.viewBottom, p.y + 300) + 420) {
+        const at = this.tunnelSpot();
+        e.x = at.x;
+        e.y = at.y;
+        e.prevX = e.x;
+        e.prevY = e.y;
+        e.kx = 0;
+        e.ky = 0;
+      }
 
       if (Math.hypot(e.x - p.x, e.y - p.y) > CULL_R) {
         e.alive = false;

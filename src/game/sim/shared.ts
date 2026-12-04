@@ -53,7 +53,9 @@ export const TUNNEL_R = 150;
 export const TUNNEL_T = -480;
 export const TUNNEL_B = 460;
 /** Докуда вниз может уйти герой: туннель тянется за край экрана, зомби приходят ещё ниже. */
-export const TUNNEL_FLOOR = TUNNEL_B + 560;
+export const TUNNEL_FLOOR = TUNNEL_B + 1500;
+/** Самый низ туннеля: стены, картинка и место, откуда ещё могут прийти зомби. */
+export const TUNNEL_DEEP = TUNNEL_FLOOR + 1200;
 /** Туннель наверху перекрыт завалом машин: здесь стоят передние колёса завала, выше не пройти. */
 export const TUNNEL_PILE = -270;
 /** Завал: машины столкнулись, проход остаётся справа. */

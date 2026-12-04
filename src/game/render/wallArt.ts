@@ -167,6 +167,12 @@ export function drawBunkerWallsFront(ctx: CanvasRenderingContext2D, bodies: { x:
 }
 
 /** Рисует все стены бункера. false — картинки ещё не загрузились (тогда рисуются старые блоки). */
+/** Какие картинки стен готовы: 2 — в 3/4, 1 — старые сверху, 0 — никакие. */
+export function bunkerWallArt(): number {
+  if (imgs.h3 && imgs.v3 && imgs.vend3) return 2;
+  return imgs.h && imgs.v && imgs.pillar ? 1 : 0;
+}
+
 export function drawBunkerWalls(ctx: CanvasRenderingContext2D): boolean {
   if (drawWalls34(ctx)) return true;
   const h = imgs.h;
