@@ -410,6 +410,8 @@ export const spawningMethods = {
     slot.ay = 0;
     slot.seq = 0;
     slot.lag = 0;
+    slot.detour = 0;
+    slot.detourProp = -1;
     slot.prevX = slot.x;
     slot.prevY = slot.y;
     if (!boss && !at && !baby && kind === "spitter" && this.stageN > 6 && this.rng() < 0.7) {

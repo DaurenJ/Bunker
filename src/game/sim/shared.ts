@@ -119,6 +119,9 @@ export type Enemy = {
   seq: number;
   /** Сколько секунд почти стоит, не доходя до героя. */
   lag: number;
+  /** Обход машины: с какой стороны (±1, 0 — нет) и какую машину обходит. */
+  detour: number;
+  detourProp: number;
 };
 
 export type Bullet = {

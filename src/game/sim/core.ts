@@ -4,6 +4,7 @@ import type { City, CityProp } from "../city";
 import type { RunSave } from "../save";
 import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
 import { lifecycleMethods } from "./lifecycle";
+import { FlowField } from "./flow";
 import { coopMethods } from "./coop";
 import { movementMethods } from "./movement";
 import { loopMethods } from "./loop";
@@ -265,6 +266,8 @@ export class Sim {
 
   /** Город на первых волнах: дороги, машины, дома. */
   city: City | null = null;
+  /** Карта путей к герою по городу (обход машин и завалов). */
+  flow: FlowField | null = null;
 
   nightLatch = false;
 

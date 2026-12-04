@@ -1,7 +1,11 @@
 import { arenaShape, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, inCinemaZone, type Enemy, type Cover, type SceneryBit } from "./shared";
 import type { Sim } from "./core";
+import { FlowField } from "./flow";
 
 // Декорации, укрытия, деревья, пруды, кинотеатр
+
+/** Рабочий список для обхода машин (без новых массивов каждый кадр). */
+const clump: Cover[] = [];
 export const sceneryMethods = {
 
   /** Если зомби застрял в машине или стене, сдвигает его вбок. К герою он не прыгает. */
@@ -37,16 +41,37 @@ export const sceneryMethods = {
   },
 
 
-  /** Зомби обходят машины, а не стоят в них. */
+  /**
+   * Зомби обходят машины целиком, а не тычутся в них.
+   * Машина — цепочка кругов; смотрим на всю машину поперёк пути и идём к её ближнему краю.
+   * Сторону обхода запоминаем, пока обходим ту же машину, — иначе зомби дёргается туда-сюда.
+   */
   steerAround(this: Sim, e: Enemy, tx: number, ty: number): [number, number] {
     if (!this.street && !this.tunnel) return [tx, ty];
     const sp = Math.hypot(tx, ty);
     if (sp < 4) return [tx, ty];
     const hx = tx / sp;
     const hy = ty / sp;
-    const look = e.r + 80;
-    let sx = 0;
-    let sy = 0;
+    // В городе — по карте путей: она знает про дома и тупики, обходит всё сразу.
+    const city = this.city;
+    if (this.street && city) {
+      const p = this.player;
+      const ax = p.x - e.x;
+      const ay = p.y - e.y;
+      const far = Math.hypot(ax, ay);
+      if (far > 60 && (ax * hx + ay * hy) / far > 0.3) {
+        let flow = this.flow;
+        if (!flow || flow.w !== Math.ceil((city.hw * 2) / 20) + 4 || flow.h !== Math.ceil((city.hh * 2) / 20) + 4) flow = this.flow = new FlowField(city.hw, city.hh);
+        flow.update(this.covers, p.x, p.y, p.time);
+        const d = flow.dir(e.x, e.y);
+        if (d) return [d[0] * sp, d[1] * sp];
+      }
+    }
+    const px = -hy;
+    const py = hx;
+    const look = e.r + 90;
+    let block: Cover | null = null;
+    let near = 1e9;
     for (const c of this.covers) {
       if (!c.alive || c.prop === undefined) continue;
       const dx = c.x - e.x;
@@ -54,20 +79,76 @@ export const sceneryMethods = {
       const reach = look + c.r;
       if (dx * dx + dy * dy > reach * reach) continue;
       const ahead = dx * hx + dy * hy;
-      if (ahead < -c.r * 0.5) continue;
-      const side = dx * -hy + dy * hx;
-      const clear = c.r + e.r + 10;
-      if (Math.abs(side) > clear) continue;
-      const dir = Math.abs(side) < 4 ? ((e.gid & 1) === 0 ? -1 : 1) : side > 0 ? -1 : 1;
-      const w = (1 - Math.max(0, ahead) / reach) * (1.2 - (Math.abs(side) / clear) * 0.6);
-      sx += -hy * dir * w;
-      sy += hx * dir * w;
+      if (ahead < -c.r * 0.3) continue;
+      const side = dx * px + dy * py;
+      if (Math.abs(side) > c.r + e.r + 6) continue;
+      if (ahead < near) {
+        near = ahead;
+        block = c;
+      }
     }
-    if (sx === 0 && sy === 0) return [tx, ty];
-    const nx = hx + sx * 1.8;
-    const ny = hy + sy * 1.8;
-    const nl = Math.hypot(nx, ny) || 1;
-    return [(nx / nl) * sp, (ny / nl) * sp];
+    if (!block) {
+      e.detour = 0;
+      e.detourProp = -1;
+      return [tx, ty];
+    }
+    // Препятствие целиком: машина и всё, что стоит к ней вплотную (другие машины, завалы),
+    // если между ними зомби не протиснуться. Иначе он лезет в «карман» между ними и застревает.
+    const near2 = 320 * 320;
+    const pool = clump;
+    pool.length = 0;
+    for (const c of this.covers) {
+      if (!c.alive || c.prop === undefined) continue;
+      const dx = c.x - e.x;
+      const dy = c.y - e.y;
+      if (dx * dx + dy * dy < near2) pool.push(c);
+    }
+    let lo = 1e9;
+    let hi = -1e9;
+    let prop = block.prop ?? -1;
+    let n = 0;
+    const grab = (c: Cover) => {
+      const s = (c.x - e.x) * px + (c.y - e.y) * py;
+      if (s - c.r < lo) lo = s - c.r;
+      if (s + c.r > hi) hi = s + c.r;
+      if ((c.prop ?? -1) < prop) prop = c.prop ?? -1;
+    };
+    // Сначала вся машина, потом всё, что к ней прилегает (обход в ширину).
+    for (let i = 0; i < pool.length; i++) {
+      const c = pool[i]!;
+      if (c.prop !== block.prop) continue;
+      pool[i] = pool[n]!;
+      pool[n++] = c;
+    }
+    for (let i = 0; i < n; i++) grab(pool[i]!);
+    const squeeze = e.r * 2 + 4;
+    for (let head = 0; head < n; head++) {
+      const a = pool[head]!;
+      for (let i = n; i < pool.length; i++) {
+        const c = pool[i]!;
+        const need = a.r + c.r + squeeze;
+        const dx = c.x - a.x;
+        const dy = c.y - a.y;
+        if (dx * dx + dy * dy > need * need) continue;
+        pool[i] = pool[n]!;
+        pool[n++] = c;
+        grab(c);
+      }
+    }
+    const gap = e.r + 10;
+    const left = hi + gap;
+    const right = lo - gap;
+    if (e.detourProp !== prop || e.detour === 0) {
+      const d = left + right;
+      e.detour = Math.abs(d) < 6 ? ((e.gid & 1) === 0 ? -1 : 1) : d < 0 ? 1 : -1;
+      e.detourProp = prop;
+    }
+    const off = e.detour > 0 ? left : right;
+    const ahead = Math.max(e.r * 0.6, near);
+    const wx = hx * ahead + px * off;
+    const wy = hy * ahead + py * off;
+    const wl = Math.hypot(wx, wy) || 1;
+    return [(wx / wl) * sp, (wy / wl) * sp];
   },
 
 

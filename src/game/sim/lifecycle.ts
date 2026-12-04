@@ -96,6 +96,8 @@ export const lifecycleMethods = {
       ay: 0,
       seq: 0,
       lag: 0,
+      detour: 0,
+      detourProp: -1,
     };
   },
 
