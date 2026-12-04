@@ -338,7 +338,7 @@ export type Drop = { alive: boolean; x: number; y: number; kind: "gl" | "mg" };
 export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number; boost?: number; pcd?: number };
 /** Сильный приём оружия с кнопки: сколько длится и сколько перезаряжается (сек). */
 export const POWER_T = 5;
-export const POWER_CD = 20;
+export const POWER_CD = 14;
 /** У пистолета (база, стреляет всегда) и турели кнопки приёма нет. */
 export const hasPower = (id: WeaponId) => id !== "pulse" && id !== "turret";
 

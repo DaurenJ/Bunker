@@ -1,4 +1,4 @@
-import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
+import { clampDisk, hasPower, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Оружие героя: стрельба, штыки, турели
@@ -196,11 +196,13 @@ export const weaponsMethods = {
     for (const w of this.weapons) {
       if (w.boost) w.boost = Math.max(0, w.boost - dt);
       if (w.pcd) w.pcd = Math.max(0, w.pcd - dt);
+      // Оружие с кнопкой — суперка: стреляет только несколько секунд после нажатия, потом перезаряжается.
+      // Сам стреляет только пистолет (и турель стоит сама).
+      const boost = (w.boost ?? 0) > 0;
+      if (hasPower(w.id) && !boost) continue;
       w.cd -= dt;
       if (w.cd > 0) continue;
       const lv = w.level;
-      // Сильный приём с кнопки: оружие несколько секунд стреляет втрое чаще и мощнее, патроны не тратятся.
-      const boost = (w.boost ?? 0) > 0;
       let haste = p.cooldownMul * (p.combo >= 12 ? 0.68 : p.combo >= 6 ? 0.82 : 1);
       if (this.rush > 0) haste *= 0.48;
       if (boost) haste *= 0.38;

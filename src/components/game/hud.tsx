@@ -382,11 +382,6 @@ function PowerButton({ w, index, lang, coarse, size, style, onPower }: { w: Weap
       <UpgradeGlyph id={w.id} size={coarse ? 24 : 22} className={cn("relative", boost ? "text-[#2a1003]" : ready ? "text-accent-2" : "text-muted opacity-50")} />
       {!ready && !boost ? <span className="absolute inset-0 grid place-items-center font-display text-base text-fg text-stroke">{Math.ceil(cd)}</span> : null}
       <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold leading-none text-accent-fg">{w.level}</span>
-      {w.mag != null && w.ammo != null && w.mag > 0 ? (
-        <span className="absolute inset-x-2.5 bottom-1 h-[3px] overflow-hidden rounded-full bg-black/60">
-          <span className="block h-full rounded-full bg-accent-2" style={{ width: `${Math.max(0, Math.min(1, w.ammo / w.mag)) * 100}%` }} />
-        </span>
-      ) : null}
       {!coarse && index < 8 ? <span className="absolute -bottom-1 -left-1 grid size-4 place-items-center rounded bg-black/70 font-mono text-[9px] text-muted">{index + 1}</span> : null}
     </button>
   );
