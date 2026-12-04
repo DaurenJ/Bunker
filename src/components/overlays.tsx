@@ -8,7 +8,7 @@ import { useGameStore } from "@/game/store";
 import type { DraftCard } from "@/game/types";
 import { cn } from "@/lib/utils";
 import { CARD, cardLabel } from "@/game/upgrades";
-import { STAGE_COUNT, stageDef } from "@/game/stages";
+import { SHOWN_STAGES, stageDef } from "@/game/stages";
 import { PERKS, perkCostFor, perkLv, runRank } from "@/game/perks";
 import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
 import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls } from "./game/meta";
@@ -175,7 +175,7 @@ export function MainMenu({
                 {ru ? "Продолжить" : "Continue"}
               </button>
               <div className="-mt-1 flex items-center justify-center gap-2 font-cond text-xs uppercase tracking-[0.18em] text-muted">
-                {ru ? "Уровень" : "Stage"} {saveStage}/{STAGE_COUNT} · {stageDef(saveStage).name[lang]}
+                {ru ? "Уровень" : "Stage"} {saveStage}/{SHOWN_STAGES} · {stageDef(saveStage).name[lang]}
                 {saveThreat > 0 ? <ThreatSkulls t={saveThreat} size={10} /> : null}
               </div>
               <ThreatPicker sfx={sfx} />
@@ -223,7 +223,7 @@ export function MainMenu({
       {/* Рекорды */}
       <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2 short:hidden" style={{ animationDelay: "260ms" }}>
         <MiniStat label={ru ? "Рекорд" : "Best"} value={(rec?.score ?? 0).toLocaleString()} />
-        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, rec?.stage ?? 1)}/${STAGE_COUNT}`} />
+        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, rec?.stage ?? 1)}/${SHOWN_STAGES}`} />
         <MiniStat label={ru ? "Убито" : "Killed"} value={meta.life.kills.toLocaleString()} />
       </div>
     </div>
@@ -516,7 +516,7 @@ export function PauseOverlay({
   const ru = lang === "ru";
   return (
     <Panel dim>
-      <Title sub={`${ru ? "Уровень" : "Stage"} ${hud.stage}/${STAGE_COUNT} · ${hud.stageName}`}>{t("pause", lang)}</Title>
+      <Title sub={`${ru ? "Уровень" : "Stage"} ${hud.stage}/${SHOWN_STAGES} · ${hud.stageName}`}>{t("pause", lang)}</Title>
       {modDef(hud.mod) ? (
         <div className="glass -mt-2 mb-4 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left">
           <span className="text-xl">{modDef(hud.mod)!.icon}</span>

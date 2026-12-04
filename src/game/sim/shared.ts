@@ -408,9 +408,13 @@ export function inCinemaZone(x: number, y: number, pad = 0) {
 /** Ни один зомби не меньше героя: герой ~53 px в высоту, зомби ~1.9 радиуса. */
 export const MIN_ZOMBIE_R = 26;
 
+/** Граната: подобрал — две штуки в запасе, бросил обе — граната пропала. */
+export const NOVA_STOCK = 2;
+
 export function magFor(id: WeaponId) {
   if (id === "mg") return 100;
   if (id === "bazooka") return 10;
+  if (id === "nova") return NOVA_STOCK;
   return -1;
 }
 

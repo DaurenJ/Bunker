@@ -14,7 +14,13 @@ export const lootMethods = {
     if (body.away || body.iframes > 0 || this.attract || body.dying || !body.alive) return;
     const bag = body === this.player || !("passives" in body) ? this.passives : body.passives;
     const arm = Math.min(0.5, bag.arm ?? 0);
-    const hit = dmg * (1 - arm);
+    let hit = dmg * (1 - arm);
+    if (body === this.player && dmg > 0) {
+      // Три сердечка: любой удар забирает одно сердце целиком (неполное — тоже целиком).
+      const heart = body.maxHp / 3;
+      const left = Math.max(0, Math.ceil(body.hp / heart - 1e-6) - 1) * heart;
+      hit = body.hp - left;
+    }
     body.hp -= hit;
     if (body === this.player) {
       this.player.dmgTaken += hit;
@@ -23,7 +29,8 @@ export const lootMethods = {
       this.kick(3.4, 4.6);
       this.flash = Math.min(0.4, this.flash + 0.24);
     }
-    body.iframes = 0.95;
+    // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
+    body.iframes = body === this.player ? 1.4 : 0.95;
     body.hurtT = 0.42;
     this.burst(body.x, body.y, 8, 240, 220, 200, 0.28, 120);
     events.push({ type: "sfx", name: "hurt" });

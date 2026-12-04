@@ -1,5 +1,5 @@
 import type { DraftCard, WeaponId } from "../types";
-import { STEP_XP, magFor, isGun, type Enemy, type Ally, type SimEvent } from "./shared";
+import { NOVA_STOCK, STEP_XP, magFor, isGun, type Enemy, type Ally, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 import { CARD_CAP } from "../upgrades";
 import { perkMul } from "../perks";
@@ -235,6 +235,8 @@ export const progressMethods = {
       existing.level = Math.min(5, existing.level + 1);
       if (id === "orbit") this.syncOrbit(existing.level);
       if (id === "turret") this.placeTurret(existing.level);
+      // Граната: снова две в запасе.
+      if (id === "nova") existing.ammo = existing.mag = NOVA_STOCK;
       return;
     }
     if (this.weapons.length >= 6) return;

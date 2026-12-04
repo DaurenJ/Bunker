@@ -1,3 +1,4 @@
+import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
 import { SPEC } from "../city/model";
@@ -99,7 +100,7 @@ export const locationsMethods = {
   },
 
 
-  /** Вертолёт забирает героя и сажает на корабль. Это не конец. */
+  /** Вертолёт забирает героя. Пока корабля нет (SHIP_READY), на этом игра и заканчивается. */
   beginHeli(this: Sim): void {
     if (this.heli) return;
     for (const e of this.enemies) e.alive = false;
@@ -121,7 +122,7 @@ export const locationsMethods = {
   },
 
 
-  stepHeli(this: Sim, dt: number, _events: SimEvent[]): boolean {
+  stepHeli(this: Sim, dt: number, events: SimEvent[]): boolean {
     const h = this.heli;
     if (!h) return false;
     h.t += dt;
@@ -195,6 +196,16 @@ export const locationsMethods = {
       p.x = h.x;
       p.y = h.y;
       p.facing = -Math.PI / 2;
+      // Пока корабль не готов, игра заканчивается победой: герой улетел.
+      if (h.t > 1.7 && !SHIP_READY) {
+        if (!this.cleared) {
+          this.cleared = true;
+          this.finishGrade();
+          this.frozen = true;
+          events.push({ type: "gameover", stats: this.stats() });
+        }
+        return true;
+      }
       if (h.t > 1.7) {
         this.enterShip();
         h.stage = "drop";

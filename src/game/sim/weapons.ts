@@ -256,6 +256,7 @@ export const weaponsMethods = {
         const fired = this.throwGrenade(20 + lv * 8, rad, events);
         w.cd = fired ? (1.9 - lv * 0.1) * haste : 0.12;
         if (fired) {
+          w.ammo -= 1;
           p.shootT = 0.32;
           this.heroDo("throw", 0.45);
         }
@@ -311,6 +312,8 @@ export const weaponsMethods = {
       this.weapons = this.weapons.filter((w) => !isGun(w.id) || w.ammo > 0);
       this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
     }
+    // Обе гранаты брошены — граната пропадает до следующей карточки.
+    if (this.weapons.some((w) => w.id === "nova" && w.ammo <= 0)) this.weapons = this.weapons.filter((w) => w.id !== "nova" || w.ammo > 0);
   },
 
 

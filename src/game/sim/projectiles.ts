@@ -10,23 +10,20 @@ export const projectilesMethods = {
     if (!target) return false;
     const base = Math.atan2(target.y - p.y, target.x - p.x);
     if (!this.barrelReady(base)) return false;
-    // Всегда две гранаты: веером, чуть разной дальности.
-    for (const [da, sp] of [[-0.2, 240], [0.2, 262]] as const) {
-      const aim = p.facing + da;
-      this.spawnBullet(
-        true,
-        p.x + Math.cos(aim) * 22,
-        p.y + Math.sin(aim) * 22 - 8,
-        Math.cos(aim) * sp,
-        Math.sin(aim) * sp,
-        dmg * p.damageMul,
-        7,
-        0.78,
-        rad,
-        0,
-        4,
-      );
-    }
+    const aim = p.facing;
+    this.spawnBullet(
+      true,
+      p.x + Math.cos(aim) * 22,
+      p.y + Math.sin(aim) * 22 - 8,
+      Math.cos(aim) * 250,
+      Math.sin(aim) * 250,
+      dmg * p.damageMul,
+      7,
+      0.78,
+      rad,
+      0,
+      4,
+    );
     events.push({ type: "sfx", name: "toss" });
     return true;
   },

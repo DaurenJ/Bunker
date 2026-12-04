@@ -15,6 +15,10 @@ export type StageDef = {
 };
 
 export const STAGE_COUNT = 12;
+/** Корабль (последний уровень) ещё не доделан: игра заканчивается улётом на вертолёте. */
+export const SHIP_READY = false;
+/** Сколько уровней видит игрок. */
+export const SHOWN_STAGES = SHIP_READY ? STAGE_COUNT : STAGE_COUNT - 1;
 
 export const STAGE_LOOP: StageDef[] = [
   { biome: "day", name: { ru: "Окраина", en: "Outskirts" }, wave: 16, boss: "titan", bossTitle: { ru: "Громила", en: "The Hulk" }, rule: "slow" },

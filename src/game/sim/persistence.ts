@@ -3,7 +3,7 @@ import type { RunStats } from "../types";
 import type { RunSave } from "../save";
 import { waveBudget } from "../upgrades";
 import { STAGE_COUNT } from "../stages";
-import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_LEVEL, isGun } from "./shared";
+import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_LEVEL, isGun, NOVA_STOCK } from "./shared";
 import type { Sim } from "./core";
 
 // Сохранение и восстановление забега, статистика
@@ -144,6 +144,8 @@ export const persistenceMethods = {
         keep.mag = full;
       }
     }
+    // Старые сохранения: у гранаты не было запаса — даём две.
+    for (const w of this.weapons) if (w.id === "nova" && w.mag !== NOVA_STOCK) w.ammo = w.mag = NOVA_STOCK;
     this.passives = { ...data.passives };
     delete this.passives.back;
     delete this.passives.multi;

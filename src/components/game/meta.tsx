@@ -5,7 +5,7 @@ import { useGameStore } from "@/game/store";
 import { soft, WEAPON_COPY, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { DAILY_CHEST, KITS, STREAK_REWARD, THREATS, dayNumber, freshDaily, loginOffer, modDef, threatDef } from "@/game/runmods";
-import { STAGE_COUNT } from "@/game/stages";
+import { SHOWN_STAGES } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
 import { taskText } from "./daily";
@@ -319,7 +319,7 @@ export function RecordsPanel() {
             {open && r ? (
               <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
                 <Cell label={ru ? "Счёт" : "Score"} value={r.score ? r.score.toLocaleString() : "—"} />
-                <Cell label={ru ? "Уровень" : "Stage"} value={r.stage ? `${r.stage}/${STAGE_COUNT}` : "—"} />
+                <Cell label={ru ? "Уровень" : "Stage"} value={r.stage ? `${r.stage}/${SHOWN_STAGES}` : "—"} />
                 <Cell label={ru ? "Серия" : "Combo"} value={r.combo ? `×${r.combo}` : "—"} />
                 <Cell label={ru ? "Победа" : "Win"} value={fmt(r.winTime)} />
               </div>

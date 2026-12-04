@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Skull } from "lucide-react";
 import { useGameStore } from "@/game/store";
 import { t, WEAPON_COPY, type Lang } from "@/game/copy";
-import { STAGE_COUNT } from "@/game/stages";
+import { SHOWN_STAGES } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
 import { ModChip, ModReveal, ThreatSkulls } from "./meta";
@@ -160,7 +160,7 @@ function StageBlock({ lang }: { lang: Lang }) {
           <span>{ru ? "Уровень" : "Stage"}</span>
           <span className="font-bold text-fg">
             {hud.stage}
-            <span className="text-muted">/{STAGE_COUNT}</span>
+            <span className="text-muted">/{SHOWN_STAGES}</span>
           </span>
         </div>
         <div className="mt-1 max-w-[60vw] truncate font-display text-[13px] leading-tight text-accent-2 sm:max-w-none sm:text-base">{hud.stageName}</div>
@@ -170,7 +170,7 @@ function StageBlock({ lang }: { lang: Lang }) {
           </div>
         ) : null}
         <div className="mt-1.5 flex gap-[3px]">
-          {Array.from({ length: STAGE_COUNT }, (_, i) => (
+          {Array.from({ length: SHOWN_STAGES }, (_, i) => (
             <span
               key={i}
               className="h-1 w-1.5 rounded-full sm:w-2"
@@ -333,14 +333,14 @@ function RewardPop({ lang }: { lang: Lang }) {
 
 /** Оружие сейчас: подобранный ствол с патронами (или пистолет) и гранаты / турель из карт с уровнем. */
 function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
-  const gun = weapons.find((w) => w.mag != null && w.mag > 0 && w.id !== "pulse");
+  const gun = weapons.find((w) => w.mag != null && w.mag > 0 && w.id !== "pulse" && w.id !== "nova");
   const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
   return (
     <div className="flex items-center gap-1.5">
       {cards.map((w) => (
         <div key={w.id} className="hud-chip relative grid size-9 place-items-center rounded-xl" title={WEAPON_COPY[w.id]?.name[lang]}>
           <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />
-          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.level}</span>
+          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.id === "nova" ? (w.ammo ?? 0) : w.level}</span>
         </div>
       ))}
       <div className="hud-chip flex h-9 items-center gap-1.5 rounded-xl px-2" title={WEAPON_COPY[gun?.id ?? "pulse"]?.name[lang]}>
