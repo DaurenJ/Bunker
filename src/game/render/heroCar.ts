@@ -251,3 +251,36 @@ export function drawWreckArt(ctx: CanvasRenderingContext2D, i: number, x: number
   ctx.restore();
   return true;
 }
+
+// Завал в туннеле — одна цельная картинка в 3/4 (раньше — десять машин сверху по отдельности).
+let pile: HTMLImageElement | null = null;
+let pileStarted = false;
+
+export function loadTunnelPile(): void {
+  if (pileStarted || typeof Image === "undefined") return;
+  pileStarted = true;
+  const im = new Image();
+  im.onload = () => {
+    // Распаковываем заранее: иначе первый показ картинки даёт рывок.
+    void im
+      .decode()
+      .catch(() => {})
+      .finally(() => {
+        pile = im;
+      });
+  };
+  im.src = asset("sprites/tunnelpile.webp");
+}
+
+/** Завал от стены до стены: cx — середина, w — ширина, bottom — где стоят передние колёса. false — картинка не готова. */
+export function drawTunnelPile(ctx: CanvasRenderingContext2D, cx: number, w: number, bottom: number): boolean {
+  if (!pile) return false;
+  const h = (pile.height / pile.width) * w;
+  // Мягкая тень под завалом.
+  ctx.fillStyle = "rgba(8, 8, 6, 0.42)";
+  ctx.beginPath();
+  ctx.ellipse(cx, bottom - h * 0.4, w * 0.48, h * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(pile, cx - w / 2, bottom - h, w, h);
+  return true;
+}

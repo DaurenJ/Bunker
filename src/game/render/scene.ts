@@ -1,9 +1,13 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
-import { drawHeliArt, drawHeroCar, drawWreckArt } from "./heroCar";
+import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, TUNNEL_ART_HALF } from "./tunnelArt";
 import { TUNNEL_B, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS } from "../world";
 import { drawVehicle } from "../city/vehicles";
 import type { CityProp } from "../city";
+
+/** Ширина картинки завала (чуть заходит на стены) и где стоят передние колёса. */
+const PILE_W = 262;
+const PILE_BOTTOM = 56;
 
 // Тоннель, бункер, подсветка помещений
 export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing: boolean, t: number) {
@@ -63,19 +67,22 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
       ctx.fillRect(r - 2, y, 10, 16);
     }
   }
-  ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
-  ctx.beginPath();
-  ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
-  ctx.fill();
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
-    ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
+  // Завал — одной картинкой в 3/4 от стены до стены; пока она грузится — машины по отдельности.
+  if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
+    ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
+      ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
+    }
+    const order = TUNNEL_WRECKS.map((w, i) => ({ ...w, i })).sort((a, b) => a.y - b.y);
+    let wreckArt = true;
+    for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { wreckArt = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
+    // доски и пыль поверх — только у машин, нарисованных кодом
+    if (!wreckArt) drawDebris(ctx);
   }
-  const order = TUNNEL_WRECKS.map((w, i) => ({ ...w, i })).sort((a, b) => a.y - b.y);
-  let wreckArt = true;
-  for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { wreckArt = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
-  // доски и пыль поверх — только у машин, нарисованных кодом
-  if (!wreckArt) drawDebris(ctx);
   if (sealing && fixT > 0) {
     const k = Math.min(1, fixT / 1.5);
     ctx.fillStyle = "#5c584e";

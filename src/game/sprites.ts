@@ -10,7 +10,7 @@ import { loadSmallArt } from "./city/smallArt";
 import { loadGirlArt } from "./render/girlArt";
 import { loadFieldArt } from "./render/fieldArt";
 import { loadZombieArt } from "./render/zombieArt";
-import { loadHeli, loadHeroCar, loadWrecks } from "./render/heroCar";
+import { loadHeli, loadHeroCar, loadTunnelPile, loadWrecks } from "./render/heroCar";
 import { loadTunnelArt } from "./render/tunnelArt";
 import { loadItemArt } from "./render/itemArt";
 import { loadFloorArt } from "./bunkerInterior";
@@ -48,6 +48,7 @@ export function loadArt() {
   loadHeroArt();
   loadHeroCar();
   loadWrecks();
+  loadTunnelPile();
   loadHeli();
   loadTunnelArt();
   loadItemArt();

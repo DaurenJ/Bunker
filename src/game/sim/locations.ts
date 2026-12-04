@@ -693,10 +693,13 @@ export const locationsMethods = {
       const c = Math.cos(w.ang);
       const s = Math.sin(w.ang);
       for (const t of [-0.28, 0.28]) {
+        // Завал нарисован одной картинкой в 3/4: на земле он ниже и плотнее (y от -125 до 45),
+        // чем старые машины сверху — препятствия сжаты под картинку, проход справа остаётся.
+        const gy = w.y + s * w.len * t;
         this.covers.push({
           alive: true,
           x: w.x + c * w.len * t,
-          y: w.y + s * w.len * t,
+          y: -125 + (gy + 215) * 0.68,
           r: 15,
           hp: 9999,
           max: 9999,
