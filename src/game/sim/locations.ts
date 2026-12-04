@@ -717,14 +717,15 @@ export const locationsMethods = {
       this.covers.push({ alive: true, x, y: TUNNEL_PILE - 22, r: 17, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -2 });
     }
     // Брошенные машины у стен: круги вдоль корпуса, сжатые по y, как у машин города в 3/4.
-    for (const car of TUNNEL_PARKED) {
+    // У каждой машины свой номер (prop): зомби обходят машину целиком, а не все машины туннеля разом.
+    for (const [ci, car] of TUNNEL_PARKED.entries()) {
       const sp = SPEC[car.type]!;
       const n = sp.len > 140 ? 3 : 2;
       const r = sp.wid * 0.4;
       const span = sp.len * 0.5 - r - 2;
       for (let i = 0; i < n; i++) {
         const k = (i / (n - 1)) * 2 - 1;
-        this.covers.push({ alive: true, x: car.x + Math.cos(car.ang) * span * k, y: car.y + Math.sin(car.ang) * span * k * 0.55, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -4 });
+        this.covers.push({ alive: true, x: car.x + Math.cos(car.ang) * span * k, y: car.y + Math.sin(car.ang) * span * k * 0.55, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -10 - ci });
       }
     }
     this.bunkerWait = false;
