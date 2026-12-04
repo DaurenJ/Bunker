@@ -1,4 +1,4 @@
-import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, clipSize, type Ally, type WeaponState, type SimEvent } from "./shared";
+import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_LEVEL, isGun, type GunId, type Ally, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { Sim } from "./core";
 
@@ -112,8 +112,7 @@ export const lootMethods = {
         if (this.coop && "connected" in p && !p.connected) continue;
         if (Math.hypot(d.x - p.x, d.y - p.y) < 28) {
           d.alive = false;
-          if (d.kind === "mg") this.giveMg();
-          else this.giveLauncher();
+          this.grantGun(d.kind);
           events.push({ type: "sfx", name: "pickup" });
           break;
         }
@@ -125,23 +124,49 @@ export const lootMethods = {
   spawnLauncher(this: Sim, x: number, y: number): void {
     let has = false;
     for (const d of this.drops) if (d.alive) has = true;
-    for (const w of this.weapons) if (w.id === "gl" && w.ammo > 0) has = true;
     if (has) return;
     const slot = this.drops.find((d) => !d.alive);
     if (!slot) return;
-    const a = this.rng() * Math.PI * 2;
-    const dist = 160 + this.rng() * 90;
+    const spot = this.gunSpot(x, y, 160, 250);
     slot.alive = true;
-    slot.kind = "gl";
-    const raw = clampDisk(x + Math.cos(a) * dist, y + Math.sin(a) * dist, 18, this.arenaR());
-    const spot = this.offScreen(raw.x, raw.y);
+    slot.kind = this.pickGun();
     slot.x = spot.x;
     slot.y = spot.y;
   },
 
 
-  spawnMg(this: Sim, _x: number, _y: number): void {
-    for (const d of this.drops) if (d.alive && d.kind === "mg") return;
+  /** Какое оружие положить на землю: не то, что уже в руках. */
+  pickGun(this: Sim): GunId {
+    const held = this.weapons.find((w) => isGun(w.id))?.id;
+    const pool = GUNS.filter((g) => g !== held);
+    return pool[Math.floor(this.rng() * pool.length)] ?? "mg";
+  },
+
+
+  /** Свободное место для оружия на земле: не в доме, не в машине, не в пруду, внутри карты. */
+  gunSpot(this: Sim, x: number, y: number, min: number, max: number): { x: number; y: number } {
+    let best = { x, y };
+    for (let n = 0; n < 24; n++) {
+      const a = this.rng() * Math.PI * 2;
+      const dist = (min + this.rng() * (max - min)) * (n < 16 ? 1 : 0.6);
+      let pt = { x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist };
+      pt = this.street || this.indoors ? this.clampBox(pt.x, pt.y, 40) : clampDisk(pt.x, pt.y, 18, this.arenaR());
+      pt = this.offScreen(pt.x, pt.y);
+      best = pt;
+      let blocked = this.hitPond(pt.x, pt.y, 20);
+      for (const c of this.covers) {
+        if (blocked) break;
+        if (c.alive && Math.hypot(c.x - pt.x, c.y - pt.y) < c.r + 34) blocked = true;
+      }
+      if (!blocked) return pt;
+    }
+    return best;
+  },
+
+
+  /** Положить оружие на землю рядом (в туннеле — у правой стены впереди). */
+  spawnMg(this: Sim, _x: number, _y: number, kind?: GunId): void {
+    for (const d of this.drops) if (d.alive) return;
     const slot = this.drops.find((d) => !d.alive);
     if (!slot) return;
     const a = this.rng() * Math.PI * 2;
@@ -152,44 +177,33 @@ export const lootMethods = {
       py = 108;
       if (Math.hypot(px - this.player.x, py - this.player.y) < 70) py = Math.max(TUNNEL_PILE + 70, this.player.y - 150);
     } else {
-      const dist = 220 + this.rng() * 160;
-      const raw = clampDisk(this.player.x + Math.cos(a) * dist, this.player.y + Math.sin(a) * dist, 18, this.arenaR());
-      const spot = this.offScreen(raw.x, raw.y);
+      const spot = this.gunSpot(this.player.x, this.player.y, 220, 380);
       px = spot.x;
       py = spot.y;
     }
     slot.alive = true;
-    slot.kind = "mg";
+    slot.kind = kind ?? this.pickGun();
     slot.x = px;
     slot.y = py;
   },
 
 
   giveMg(this: Sim): void {
-    const have = this.weapons.find((w) => w.id === "mg");
-    this.grantClip("mg", have);
+    this.grantGun("mg");
   },
 
 
-  giveLauncher(this: Sim): void {
-    const have = this.weapons.find((w) => w.id === "gl");
-    this.grantClip("gl", have);
-  },
-
-
-  grantClip(this: Sim, id: "mg" | "gl", existing?: WeaponState): void {
-    const prev = existing?.level ?? this.clipRank[id] ?? 0;
-    const level = Math.min(5, prev + 1);
-    const mag = clipSize(id, level);
-    this.clipRank[id] = Math.max(this.clipRank[id] ?? 0, level);
-    if (existing) {
-      const gain = Math.max(0, mag - existing.mag);
-      existing.level = level;
-      existing.mag = mag;
-      existing.ammo += gain;
+  /** Подобрал оружие: пистолет убирается, стреляет это оружие, пока есть патроны. Прокачки нет. */
+  grantGun(this: Sim, id: GunId): void {
+    const full = GUN_AMMO[id];
+    const same = this.weapons.find((w) => w.id === id);
+    this.weapons = this.weapons.filter((w) => !isGun(w.id) || w.id === id);
+    if (same) {
+      same.ammo = full;
+      same.mag = full;
       return;
     }
-    this.weapons.push({ id, level, cd: id === "gl" ? 0.25 : 0.2, ammo: mag, mag });
+    this.weapons.push({ id, level: GUN_LEVEL, cd: 0.2, ammo: full, mag: full });
   },
 
 

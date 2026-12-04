@@ -62,7 +62,7 @@ export const MODS: ModDef[] = [
   { id: "armor", icon: "🛡", color: "#94a3b8", name: { ru: "Бронированные", en: "Armored" }, desc: { ru: "Зомби крепче, опыта ×1.4", en: "Tougher zombies, ×1.4 XP" }, hp: 1.45, xp: 1.4, score: 1.3 },
   { id: "horde", icon: "🧟", color: "#7ee081", name: { ru: "Орда", en: "The Horde" }, desc: { ru: "Вдвое больше слабых зомби", en: "Twice as many, but weaker" }, budget: 1.7, hp: 0.7, score: 1.25 },
   { id: "gold", icon: "💰", color: "#ffd25a", name: { ru: "Золотая лихорадка", en: "Gold Rush" }, desc: { ru: "Призовые зомби чаще, жетонов ×1.5", en: "More prize zombies, ×1.5 tokens" }, prize: 0.35, tokens: 1.5 },
-  { id: "arsenal", icon: "💥", color: "#ff9a3c", name: { ru: "Склад патронов", en: "Ammo Cache" }, desc: { ru: "Дробь перезаряжается вдвое быстрее", en: "Buckshot recharges twice as fast" }, skill: 0.5 },
+  { id: "arsenal", icon: "💥", color: "#ff9a3c", name: { ru: "Склад патронов", en: "Ammo Cache" }, desc: { ru: "Способности перезаряжаются вдвое быстрее", en: "Abilities recharge twice as fast" }, skill: 0.5 },
   { id: "medic", icon: "➕", color: "#4ade80", name: { ru: "Полевой госпиталь", en: "Field Hospital" }, desc: { ru: "Много аптечек, но зомби бьют больнее", en: "Lots of medkits, but zombies hit harder" }, heart: 0.3, dmg: 1.3 },
   { id: "glass", icon: "🗡", color: "#c084fc", name: { ru: "Стеклянные пушки", en: "Glass Cannons" }, desc: { ru: "Зомби хрупкие, но бьют вдвое сильнее", en: "Fragile zombies that hit twice as hard" }, hp: 0.55, dmg: 2, score: 1.4 },
   { id: "frenzy", icon: "🔥", color: "#ff6a2a", name: { ru: "Азарт", en: "Frenzy" }, desc: { ru: "Серия убийств держится дольше, очков ×1.5", en: "Kill streaks last longer, ×1.5 score" }, combo: 1.8, score: 1.5 },
@@ -115,7 +115,7 @@ export const TASK_TEXT: Record<TaskKind, L> = {
   bosses: { ru: "Победите боссов: {n}", en: "Defeat {n} bosses" },
   combo: { ru: "Наберите серию ×{n}", en: "Reach a ×{n} streak" },
   stages: { ru: "Пройдите уровней: {n}", en: "Clear {n} stages" },
-  skill: { ru: "Выстрелите дробью {n} раз", en: "Fire the buckshot {n} times" },
+  skill: { ru: "Используйте способности {n} раз", en: "Use abilities {n} times" },
   prize: { ru: "Поймайте призовых зомби: {n}", en: "Catch {n} prize zombies" },
   mods: { ru: "Пройдите уровней с событием: {n}", en: "Clear {n} stages with an event" },
 };

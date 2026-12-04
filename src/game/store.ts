@@ -27,6 +27,7 @@ const EMPTY_HUD: HudSnapshot = {
   rest: 0,
   wavesTotal: 14,
   skillCd: 0,
+  abil: [],
   skillMax: 9,
   skillLeft: 0,
   ghost: false,

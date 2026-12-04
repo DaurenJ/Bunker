@@ -334,13 +334,23 @@ export type StageGrade = {
   bonus: number;
   lines: { key: "hurt" | "combo" | "style"; val: number; pts: number; max: number }[];
 };
-export type Drop = { alive: boolean; x: number; y: number; kind: "gl" | "mg" };
-export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number; boost?: number; pcd?: number };
-/** Сильный приём оружия с кнопки: сколько длится и сколько перезаряжается (сек). */
-export const POWER_T = 5;
-export const POWER_CD = 20;
-/** У пистолета (база, стреляет всегда) и турели кнопки приёма нет. */
-export const hasPower = (id: WeaponId) => id !== "pulse" && id !== "turret";
+export type Drop = { alive: boolean; x: number; y: number; kind: GunId };
+export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number };
+/**
+ * Оружие, которое лежит на земле. Подобрал — герой стреляет только им (пистолет молчит), пока не кончатся патроны.
+ * Прокачки у такого оружия нет; новое подобранное заменяет старое.
+ */
+export const GUNS = ["lance", "well", "mg", "arc", "gl", "bazooka"] as const;
+export type GunId = (typeof GUNS)[number];
+export const isGun = (id: WeaponId): id is GunId => (GUNS as readonly string[]).includes(id);
+/** Патронов в подобранном оружии (у огнемёта — «вдохов» огня, у молнии — разрядов). */
+export const GUN_AMMO: Record<GunId, number> = { lance: 16, well: 30, mg: 180, arc: 26, gl: 9, bazooka: 7 };
+/** Сила подобранного оружия постоянная (как 3-й уровень раньше). */
+export const GUN_LEVEL = 3;
+/** Способности: импульс, огненное кольцо, ульта (удар о землю). Перезарядка, сек. */
+export const ABILITY_CD = [6, 12, 35] as const;
+/** Сколько герой в прыжке перед ударом о землю (сек). */
+export const SLAM_AIR = 0.42;
 
 export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }

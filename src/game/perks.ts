@@ -22,7 +22,7 @@ export const PERKS: PerkDef[] = [
   { id: "spd", name: { ru: "Выносливость", en: "Stamina" }, desc: { ru: "+4% скорости бега", en: "+4% run speed" }, step: 0.04, max: 5, color: "#4ade80" },
   { id: "mag", name: { ru: "Магнит", en: "Magnet" }, desc: { ru: "+20% радиуса сбора", en: "+20% pickup reach" }, step: 0.2, max: 5, color: "#38bdf8" },
   { id: "xp", name: { ru: "Смекалка", en: "Insight" }, desc: { ru: "+8% опыта", en: "+8% experience" }, step: 0.08, max: 5, color: "#a78bfa" },
-  { id: "skl", name: { ru: "Дробь", en: "Buckshot" }, desc: { ru: "−8% перезарядки дроби", en: "−8% buckshot cooldown" }, step: 0.08, max: 5, color: "#f472b6" },
+  { id: "skl", name: { ru: "Способности", en: "Abilities" }, desc: { ru: "−8% перезарядки способностей", en: "−8% ability cooldown" }, step: 0.08, max: 5, color: "#f472b6" },
   { id: "rev", name: { ru: "Второе дыхание", en: "Second Wind" }, desc: { ru: "Раз за уровень встаёте с 40% здоровья", en: "Once per stage, get back up with 40% life" }, step: 0, max: 1, color: "#fb7185", cost: [600] },
 ];
 

@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, POWER_CD, POWER_T, hasPower, type SimEvent, type WeaponState } from "./shared";
+import { inCinemaZone, ABILITY_CD, SLAM_AIR, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -150,26 +150,104 @@ export const heroMethods = {
   },
 
 
-  /** Перезарядка сильного приёма оружия (тот же перк и событие уровня, что и у дроби). */
-  powerMax(this: Sim): number {
-    return POWER_CD * perkMul(this.perks).skill * this.runMul().skill;
+  /** Перезарядка способности (перк «Дробь» и событие «Склад патронов» её ускоряют). */
+  abilityMax(this: Sim, i: number): number {
+    return (ABILITY_CD[i] ?? 10) * perkMul(this.perks).skill * this.runMul().skill;
   },
 
 
-  /** Кнопка оружия: это оружие на несколько секунд стреляет втрое чаще и мощнее. */
-  castPower(this: Sim, slot: number, index: number, events: SimEvent[]): void {
-    if (this.attract) return;
-    const body = slot === 0 ? (this.slot0in ? this.player : null) : this.allies.find((a) => a.slot === slot && a.connected);
-    if (!body || !body.alive || body.dying || body.away) return;
-    const list = slot === 0 ? this.weapons : (body as { weapons: WeaponState[] }).weapons;
-    // Номер — по порядку среди оружия с кнопками (без пистолета).
-    const w = list.filter((x) => hasPower(x.id))[index];
-    if (!w || (w.pcd ?? 0) > 0) return;
-    w.pcd = this.powerMax();
-    w.boost = POWER_T;
-    w.cd = 0;
-    events.push({ type: "sfx", name: "dash" });
-    this.kick(0.6, 1.4);
+  /** Способности: 0 — импульс вперёд, 1 — огненное кольцо, 2 — ульта: прыжок и удар о землю. */
+  castAbility(this: Sim, i: number, events: SimEvent[]): void {
+    if (this.attract || this.heroHidden || (this.abilCd[i] ?? 1) > 0 || this.slamT > 0) return;
+    const p = this.player;
+    if (!this.slot0in || !p.alive || p.dying || p.away) return;
+    this.abilCd[i] = this.abilityMax(i);
+    this.skillShots += 1;
+    if (i === 0) this.pulseWave(events);
+    else if (i === 1) this.fireRing(events);
+    else {
+      // Прыжок: удар случится при приземлении (stepSlam).
+      this.slamT = SLAM_AIR;
+      p.iframes = Math.max(p.iframes, SLAM_AIR + 0.3);
+      events.push({ type: "sfx", name: "dash" });
+    }
+  },
+
+
+  /** Импульс: волна вперёд по направлению взгляда — бьёт и отбрасывает всех в конусе. */
+  pulseWave(this: Sim, events: SimEvent[]): void {
+    const p = this.player;
+    const near = this.nearest();
+    const aim = near && Math.hypot(near.x - p.x, near.y - p.y) < 320 ? Math.atan2(near.y - p.y, near.x - p.x) : p.facing;
+    p.facing = aim;
+    const reach = 260;
+    const half = 0.55;
+    const ca = Math.cos(aim);
+    const sa = Math.sin(aim);
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > reach + e.r) continue;
+      if ((dx * ca + dy * sa) / d < Math.cos(half) && d > e.r + 24) continue;
+      this.hurtEnemy(e, 34 * p.damageMul, e.x, e.y, events, true);
+      const push = 340 * (1 - (d / (reach + e.r)) * 0.5);
+      e.kx += ca * push;
+      e.ky += sa * push;
+    }
+    // Видно волну: голубые искры веером.
+    for (let k = 1; k <= 6; k++) {
+      const r = (reach * k) / 6;
+      for (const off of [-half, -half / 2, 0, half / 2, half]) this.burst(p.x + Math.cos(aim + off) * r, p.y + Math.sin(aim + off) * r - 10, 1, 120, 210, 255, 0.35, 60);
+    }
+    events.push({ type: "sfx", name: "shot", gun: "blaster" });
+    this.showGun("pulse", 0.4);
+    this.kick(0.8, 2);
+  },
+
+
+  /** Огненное кольцо: вспышка вокруг героя — поджигает и отбрасывает. */
+  fireRing(this: Sim, events: SimEvent[]): void {
+    const p = this.player;
+    const rad = 140;
+    this.hitCircle(p.x, p.y, rad, 26 * p.damageMul, events, 260);
+    for (const e of this.enemies) {
+      if (!e.alive || Math.hypot(e.x - p.x, e.y - p.y) > rad + e.r) continue;
+      e.burn = Math.max(e.burn, 3.2);
+    }
+    const n = 14;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const x = p.x + Math.cos(a) * rad * 0.75;
+      const y = p.y + Math.sin(a) * rad * 0.75;
+      this.dropScorch(x, y, 24);
+      this.burst(x, y - 8, 3, 255, 150, 50, 0.5, 90);
+    }
+    this.addGlow(p.x, p.y, rad, 0.5);
+    events.push({ type: "sfx", name: "nade" });
+    this.kick(1, 2.4);
+  },
+
+
+  /** Ульта: идёт прыжок; при приземлении — землетрясение, косит всех вокруг (герой не задет). */
+  stepSlam(this: Sim, dt: number, events: SimEvent[]): void {
+    if (this.slamT <= 0) return;
+    this.slamT -= dt;
+    if (this.slamT > 0) return;
+    this.slamT = 0;
+    const p = this.player;
+    const rad = 200;
+    this.hitCircle(p.x, p.y, rad, 140 * p.damageMul, events, 420);
+    for (let k = 0; k < 3; k++) this.ringBurst(p.x, p.y, rad * (0.4 + k * 0.3));
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const r = rad * (0.3 + this.rng() * 0.7);
+      this.burst(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 2, 150, 120, 90, 0.7, 70);
+    }
+    this.addGlow(p.x, p.y, rad, 0.35);
+    events.push({ type: "sfx", name: "explode" });
+    this.kick(3, 6);
   },
 
 

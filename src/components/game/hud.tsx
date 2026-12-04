@@ -1,4 +1,4 @@
-// Игровой HUD: здоровье и опыт, уровень и враги, счёт и серия, оружие, дробь, баннеры.
+// Игровой HUD: здоровье и опыт, уровень и враги, счёт и серия, оружие, способности, баннеры.
 import { useEffect, useRef, useState } from "react";
 import { Pause, Skull } from "lucide-react";
 import { useGameStore } from "@/game/store";
@@ -24,7 +24,7 @@ function comboTier(n: number) {
   return tier;
 }
 
-export function Hud({ onPause, onSkill, onPower, coarse }: { onPause: () => void; onSkill?: () => void; onPower?: (i: number) => void; coarse?: boolean }) {
+export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSkill?: () => void; onAbility?: (i: number) => void; coarse?: boolean }) {
   const hud = useGameStore((s) => s.hud);
   const screen = useGameStore((s) => s.screen);
   const lang = useGameStore((s) => s.meta.settings.lang);
@@ -104,11 +104,11 @@ export function Hud({ onPause, onSkill, onPower, coarse }: { onPause: () => void
         </p>
       ) : null}
 
-      {/* Справа внизу: дробь и вокруг неё кнопки оружия; левый нижний угол свободен для пальца. */}
+      {/* Справа внизу: оружие в руках и три способности; левый нижний угол свободен для пальца. */}
       {!hud.ghost ? (
-        <div className="absolute bottom-[max(12px,env(safe-area-inset-bottom))] right-[max(10px,env(safe-area-inset-right))] sm:right-4">
-          <WeaponArc weapons={hud.weapons} lang={lang} coarse={!!coarse} onPower={onPower} />
-          <SkillButton onSkill={onSkill} coarse={!!coarse} lang={lang} />
+        <div className="absolute bottom-[max(12px,env(safe-area-inset-bottom))] right-[max(10px,env(safe-area-inset-right))] flex flex-col items-end gap-2 sm:right-4">
+          <ArmsChips weapons={hud.weapons} lang={lang} />
+          <AbilityPad abil={hud.abil} coarse={!!coarse} lang={lang} onAbility={onAbility} />
         </div>
       ) : null}
     </div>
@@ -328,111 +328,123 @@ function RewardPop({ lang }: { lang: Lang }) {
   );
 }
 
-/** Места кнопок оружия вокруг дроби: ближняя четверть круга на 4, дальняя на 6 (угол от «влево» к «вверх»). */
-const ARC: [number, number][] = [
-  [1, 180], [1, 150], [1, 120], [1, 90],
-  [2, 180], [2, 162], [2, 144], [2, 126], [2, 108], [2, 90],
+/** Оружие сейчас: подобранный ствол с патронами (или пистолет) и гранаты / турель из карт с уровнем. */
+function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
+  const gun = weapons.find((w) => w.mag != null && w.mag > 0 && w.id !== "pulse");
+  const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
+  return (
+    <div className="flex items-center gap-1.5">
+      {cards.map((w) => (
+        <div key={w.id} className="hud-chip relative grid size-9 place-items-center rounded-xl" title={WEAPON_COPY[w.id]?.name[lang]}>
+          <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />
+          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.level}</span>
+        </div>
+      ))}
+      <div className="hud-chip flex h-9 items-center gap-1.5 rounded-xl px-2" title={WEAPON_COPY[gun?.id ?? "pulse"]?.name[lang]}>
+        <UpgradeGlyph id={gun?.id ?? "pulse"} size={22} className="text-accent-2" />
+        {gun && gun.ammo != null && gun.mag ? (
+          <span className="flex flex-col items-end leading-none">
+            <span className="font-display text-sm tabular-nums text-fg">{gun.ammo}</span>
+            <span className="mt-0.5 h-[3px] w-10 overflow-hidden rounded-full bg-black/60">
+              <span className="block h-full rounded-full bg-accent-2" style={{ width: `${Math.max(0, Math.min(1, gun.ammo / gun.mag)) * 100}%` }} />
+            </span>
+          </span>
+        ) : (
+          <span className="font-display text-sm text-muted">∞</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const ABILITIES = [
+  { ru: "Импульс", en: "Pulse", key: "Q" },
+  { ru: "Кольцо", en: "Ring", key: "E" },
+  { ru: "Удар", en: "Slam", key: "R" },
 ];
 
-function WeaponArc({ weapons, lang, coarse, onPower }: { weapons: WeaponLoadout[]; lang: Lang; coarse: boolean; onPower?: (i: number) => void }) {
-  // Центр дроби относительно правого нижнего угла блока (кнопка + подпись под ней).
-  const size = coarse ? 78 : 70;
-  const cx = size / 2;
-  const cy = size / 2 + 20;
-  const btn = coarse ? 52 : 46;
-  const rings = coarse ? [0, 104, 166] : [0, 94, 150];
+/** Три способности как в MOBA: большая ульта в углу, две обычные дугой вокруг неё. */
+function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
+  const big = coarse ? 82 : 72;
+  const small = coarse ? 58 : 52;
+  const r = coarse ? 98 : 88;
+  // Центр ульты от правого нижнего угла блока (с подписью под кнопкой).
+  const cx = big / 2;
+  const cy = big / 2 + 16;
+  const at = (deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    return { right: cx - Math.cos(a) * r - small / 2, bottom: cy + Math.sin(a) * r - small / 2 };
+  };
   return (
-    <>
-      {weapons.filter((w) => w.id !== "pulse" && w.id !== "turret").slice(0, ARC.length).map((w, i) => {
-        const [ring, deg] = ARC[i]!;
-        const a = (deg * Math.PI) / 180;
-        const r = rings[ring]!;
-        const right = cx - Math.cos(a) * r - btn / 2;
-        const bottom = cy + Math.sin(a) * r - btn / 2;
-        return <PowerButton key={w.id} w={w} index={i} lang={lang} coarse={coarse} size={btn} style={{ right, bottom }} onPower={onPower} />;
-      })}
-    </>
+    <div className="relative" style={{ width: Math.ceil(cx + r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((118 * Math.PI) / 180) * r + small / 2 + 14)) }}>
+      <AbilityButton i={0} st={abil[0]} size={small} pos={at(180)} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={1} st={abil[1]} size={small} pos={at(118)} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={2} st={abil[2]} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
+    </div>
   );
 }
 
-function PowerButton({ w, index, lang, coarse, size, style, onPower }: { w: WeaponLoadout; index: number; lang: Lang; coarse: boolean; size: number; style: { right: number; bottom: number }; onPower?: (i: number) => void }) {
-  const cd = w.pcd ?? 0;
-  const max = w.pmax ?? 1;
-  const boost = (w.boost ?? 0) > 0;
+function AbilityButton({ i, st, size, pos, coarse, lang, onAbility }: { i: number; st?: { cd: number; max: number }; size: number; pos: { right: number; bottom: number }; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
+  const cd = st?.cd ?? 0;
+  const max = st?.max ?? 1;
   const ready = cd <= 0;
-  const R = 23;
-  const C = 2 * Math.PI * R;
-  const pct = boost ? (w.boost ?? 0) / 5 : ready ? 1 : Math.max(0, Math.min(1, 1 - cd / Math.max(1, max)));
-  const name = WEAPON_COPY[w.id]?.name[lang] ?? w.id;
-  return (
-    <button
-      type="button"
-      onClick={() => onPower?.(index)}
-      aria-label={name}
-      title={name}
-      className={cn(
-        "pointer-events-auto absolute grid place-items-center rounded-full border-2 transition-transform active:scale-90",
-        boost ? "border-[#ffd27a] bg-[radial-gradient(circle_at_40%_30%,#ffb347,#c2410c_70%)] shadow-[0_0_18px_rgba(255,170,60,0.8)]" : ready ? "border-accent-2/80 bg-black/65" : "border-white/15 bg-black/70",
-      )}
-      style={{ width: size, height: size, right: style.right, bottom: style.bottom }}
-    >
-      <svg viewBox="0 0 52 52" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        {!ready || boost ? <circle cx="26" cy="26" r={R} fill="none" stroke={boost ? "#fff3c4" : "#ffb347"} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} /> : null}
-      </svg>
-      <UpgradeGlyph id={w.id} size={coarse ? 24 : 22} className={cn("relative", boost ? "text-[#2a1003]" : ready ? "text-accent-2" : "text-muted opacity-50")} />
-      {!ready && !boost ? <span className="absolute inset-0 grid place-items-center font-display text-base text-fg text-stroke">{Math.ceil(cd)}</span> : null}
-      <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold leading-none text-accent-fg">{w.level}</span>
-      {w.mag != null && w.ammo != null && w.mag > 0 ? (
-        <span className="absolute inset-x-2.5 bottom-1 h-[3px] overflow-hidden rounded-full bg-black/60">
-          <span className="block h-full rounded-full bg-accent-2" style={{ width: `${Math.max(0, Math.min(1, w.ammo / w.mag)) * 100}%` }} />
-        </span>
-      ) : null}
-      {!coarse && index < 8 ? <span className="absolute -bottom-1 -left-1 grid size-4 place-items-center rounded bg-black/70 font-mono text-[9px] text-muted">{index + 1}</span> : null}
-    </button>
-  );
-}
-
-function SkillButton({ onSkill, coarse, lang }: { onSkill?: () => void; coarse: boolean; lang: Lang }) {
-  const cd = useGameStore((s) => s.hud.skillCd);
-  const max = useGameStore((s) => s.hud.skillMax);
-  const left = useGameStore((s) => s.hud.skillLeft);
-  const ready = cd <= 0;
-  const pct = max > 0 ? Math.max(0, Math.min(1, 1 - cd / max)) : 1;
+  const pct = ready ? 1 : Math.max(0, Math.min(1, 1 - cd / Math.max(0.1, max)));
   const R = 34;
   const C = 2 * Math.PI * R;
-  const size = coarse ? "size-[78px]" : "size-[70px]";
+  const info = ABILITIES[i]!;
+  const ult = i === 2;
+  const face = ult ? "radial-gradient(circle at 40% 30%, #ffd27a, #ff7a1a 60%, #a33a06)" : i === 0 ? "radial-gradient(circle at 40% 30%, #bfe9ff, #3b9ce0 60%, #0f3d6e)" : "radial-gradient(circle at 40% 30%, #ffe08a, #f25c1f 60%, #7a1d06)";
   return (
-    <div className="flex flex-col items-center">
+    <div className="absolute flex flex-col items-center" style={{ right: pos.right, bottom: pos.bottom - 16, width: size }}>
       <button
         type="button"
-        onClick={onSkill}
-        className={cn("pointer-events-auto relative grid place-items-center rounded-full transition-transform active:scale-90", size, ready ? "glow-ready" : "")}
-        style={{ background: ready ? "radial-gradient(circle at 40% 30%, #ffd27a, #ff7a1a 60%, #a33a06)" : "radial-gradient(circle at 40% 30%, #2a2630, #121016)" }}
-        aria-label="skill"
+        onClick={() => onAbility?.(i)}
+        aria-label={`ability-${i}`}
+        title={info[lang === "ru" ? "ru" : "en"]}
+        className={cn("pointer-events-auto relative grid place-items-center rounded-full transition-transform active:scale-90", ready && ult ? "glow-ready" : "")}
+        style={{ width: size, height: size, background: ready ? face : "radial-gradient(circle at 40% 30%, #2a2630, #121016)", boxShadow: ready ? "0 0 0 2px rgba(255,255,255,0.18) inset" : undefined }}
       >
-        <svg viewBox="0 0 76 76" className="absolute inset-0 size-full -rotate-90">
+        <svg viewBox="0 0 76 76" className="absolute inset-0 size-full -rotate-90" aria-hidden>
           <circle cx="38" cy="38" r={R} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
           {!ready ? <circle cx="38" cy="38" r={R} fill="none" stroke="#ffb347" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} /> : null}
         </svg>
-        {ready ? (
-          <svg viewBox="0 0 32 32" className="relative size-8 text-[#2a1003]" aria-hidden>
-            <circle cx="9" cy="16" r="3" fill="currentColor" />
-            <circle cx="17" cy="9" r="2.6" fill="currentColor" />
-            <circle cx="17" cy="23" r="2.6" fill="currentColor" />
-            <circle cx="24" cy="14" r="2.2" fill="currentColor" />
-            <circle cx="25" cy="21" r="2" fill="currentColor" />
-            <circle cx="18" cy="16" r="2.4" fill="currentColor" />
-          </svg>
-        ) : (
-          <span className="relative font-display text-xl text-fg">{left > 0 ? Math.ceil(left) : Math.ceil(cd)}</span>
-        )}
+        {ready ? <AbilityIcon i={i} size={Math.round(size * 0.46)} /> : <span className="relative font-display text-xl text-fg">{Math.ceil(cd)}</span>}
       </button>
-      {!coarse ? (
-        <span className="mt-1 rounded bg-black/50 px-1.5 font-mono text-[10px] uppercase tracking-wider text-muted">F</span>
+      {coarse ? (
+        <span className="mt-0.5 font-cond text-[10px] uppercase leading-none tracking-wider text-muted text-stroke">{info[lang === "ru" ? "ru" : "en"]}</span>
       ) : (
-        <span className="mt-1 font-cond text-[10px] uppercase tracking-widest text-muted text-stroke">{lang === "ru" ? "Дробь" : "Blast"}</span>
+        <span className="mt-0.5 rounded bg-black/50 px-1.5 font-mono text-[10px] uppercase leading-none tracking-wider text-muted">{info.key}</span>
       )}
     </div>
+  );
+}
+
+/** Временные значки способностей (потом заменим картинками). */
+function AbilityIcon({ i, size }: { i: number; size: number }) {
+  const c = "#1a0c03";
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} className="relative" aria-hidden fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      {i === 0 ? (
+        <>
+          <circle cx="8" cy="16" r="3" fill={c} stroke="none" />
+          <path d="M14 9a10 10 0 0 1 0 14" />
+          <path d="M19 6a14 14 0 0 1 0 20" />
+          <path d="M24 3.5a18 18 0 0 1 0 25" />
+        </>
+      ) : i === 1 ? (
+        <>
+          <circle cx="16" cy="16" r="10" />
+          <path d="M16 12c2 2 2.6 4 1.4 6.2-.7 1.3-2.4 1.6-3.4.6-1-1-.6-2.4.2-3.4" fill={c} />
+        </>
+      ) : (
+        <>
+          <path d="M16 3v11" />
+          <path d="M11 9l5 5 5-5" />
+          <path d="M3 22h7l2-3 3 5 3-5 2 3h9" />
+          <path d="M8 28l3-3M24 28l-3-3" />
+        </>
+      )}
+    </svg>
   );
 }
 

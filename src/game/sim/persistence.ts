@@ -3,7 +3,7 @@ import type { RunStats } from "../types";
 import type { RunSave } from "../save";
 import { waveBudget } from "../upgrades";
 import { STAGE_COUNT } from "../stages";
-import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, clipSize } from "./shared";
+import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_LEVEL, isGun } from "./shared";
 import type { Sim } from "./core";
 
 // Сохранение и восстановление забега, статистика
@@ -132,13 +132,16 @@ export const persistenceMethods = {
       mg: Math.max(0, Math.min(5, data.clips?.mg ?? 0)),
       gl: Math.max(0, Math.min(5, data.clips?.gl ?? 0)),
     };
-    for (const w of this.weapons) {
-      if (w.id !== "mg" && w.id !== "gl") continue;
-      this.clipRank[w.id] = Math.max(this.clipRank[w.id], Math.min(5, w.level));
-      const mag = clipSize(w.id, w.level);
-      if (w.mag < mag) {
-        w.ammo += mag - Math.max(0, w.mag);
-        w.mag = mag;
+    // Старые сохранения: прокачанное оружие становится подобранным (полный запас патронов), в руках — одно.
+    const guns = this.weapons.filter((w) => isGun(w.id));
+    const keep = guns[guns.length - 1];
+    this.weapons = this.weapons.filter((w) => !isGun(w.id) || w === keep);
+    if (keep && isGun(keep.id)) {
+      const full = GUN_AMMO[keep.id];
+      keep.level = GUN_LEVEL;
+      if (keep.mag !== full) {
+        keep.ammo = keep.mag > 0 ? Math.max(1, Math.round((keep.ammo / keep.mag) * full)) : full;
+        keep.mag = full;
       }
     }
     this.passives = { ...data.passives };

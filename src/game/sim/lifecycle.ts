@@ -253,6 +253,8 @@ export const lifecycleMethods = {
     this.netOffer = [false, false, false, false];
     this.netSkillMax = [9, 9, 9, 9];
     this.skillCd = [0, 0, 0, 0];
+    this.abilCd = [0, 0, 0];
+    this.slamT = 0;
     this.skillLeft = [0, 0, 0, 0];
     this.phase = "wave";
     this.biome = "day";
@@ -279,7 +281,7 @@ export const lifecycleMethods = {
     this.eclipseT = 0;
     this.nextGl = opts.attract ? 8 : 26;
     this.nextHeart = opts.attract ? 22 : 46;
-    this.nextMg = opts.attract ? 9999 : 100;
+    this.nextMg = opts.attract ? 9999 : 14;
     this.rearT = 0;
     this.nextPrize = opts.attract ? 9999 : 20;
     this.rush = 0;
@@ -335,9 +337,6 @@ export const lifecycleMethods = {
       level: w.level,
       ammo: w.mag >= 0 ? w.ammo : undefined,
       mag: w.mag >= 0 ? w.mag : undefined,
-      pcd: w.pcd ?? 0,
-      pmax: this.powerMax(),
-      boost: w.boost ?? 0,
     }));
   },
 };

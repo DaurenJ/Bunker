@@ -1,5 +1,5 @@
 import type { DraftCard, WeaponId } from "../types";
-import { STEP_XP, magFor, type Enemy, type Ally, type SimEvent } from "./shared";
+import { STEP_XP, magFor, isGun, type Enemy, type Ally, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 import { CARD_CAP } from "../upgrades";
 import { perkMul } from "../perks";
@@ -226,10 +226,8 @@ export const progressMethods = {
 
 
   addWeapon(this: Sim, id: WeaponId): void {
-    if (id === "mg") {
-      const existing = this.weapons.find((w) => w.id === "mg");
-      if (!existing && this.weapons.length >= 6) return;
-      this.grantClip("mg", existing);
+    if (isGun(id)) {
+      this.grantGun(id);
       return;
     }
     const existing = this.weapons.find((w) => w.id === id);
@@ -284,7 +282,8 @@ export const progressMethods = {
   draft(this: Sim): DraftCard[] {
     const bag: DraftCard[] = [];
     // Штыков вокруг героя больше нет: вместо них у героя всегда нож в руках.
-    const arms: WeaponId[] = ["mg", "bazooka", "nova", "lance", "well"];
+    // Стволы теперь только подбираются с земли; в картах — гранаты и турель.
+    const arms: WeaponId[] = ["nova"];
     if (!this.street && !this.tunnel && !this.indoors) arms.push("turret");
     for (const id of arms) {
       const owned = this.weapons.find((w) => w.id === id);

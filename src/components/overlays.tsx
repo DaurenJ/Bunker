@@ -362,12 +362,13 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
     ? [
         { k: "👆", ru: "Ведите пальцем по экрану — герой бежит. Стик появляется там, где вы коснулись.", en: "Drag anywhere to run. The stick appears where you touch." },
         { k: "👆👆", ru: "Двойное касание — рывок-уворот сквозь толпу.", en: "Double-tap to dash through the crowd." },
-        { k: "💥", ru: "Круглая кнопка внизу — залп дроби. Перезаряжается сама.", en: "The round button fires a buckshot blast. It recharges." },
+        { k: "💥", ru: "Три кнопки справа — способности: импульс, огненное кольцо и удар о землю. Перезаряжаются сами.", en: "Three right buttons are abilities: pulse, fire ring and ground slam. They recharge." },
+        { k: "🔫", ru: "Оружие на земле — подберите: герой стреляет им, пока есть патроны.", en: "Pick up guns from the ground: you fire them until the ammo runs out." },
       ]
     : [
         { k: "WASD", ru: "Движение (или стрелки, или геймпад).", en: "Move (or arrows, or a gamepad)." },
         { k: "Space", ru: "Рывок-уворот сквозь толпу.", en: "Dash through the crowd." },
-        { k: "F", ru: "Залп дроби. Перезаряжается сама.", en: "Buckshot blast. It recharges." },
+        { k: "Q E R", ru: "Способности: импульс, огненное кольцо, удар о землю.", en: "Abilities: pulse, fire ring, ground slam." },
         { k: "1 2 3", ru: "Выбор карты улучшения.", en: "Pick an upgrade card." },
         { k: "Esc", ru: "Пауза.", en: "Pause." },
       ];

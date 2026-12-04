@@ -1,4 +1,4 @@
-import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
+import { clampDisk, isGun, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Оружие героя: стрельба, штыки, турели
@@ -112,9 +112,8 @@ export const weaponsMethods = {
       e.kx += (dx / d) * 70;
       e.ky += (dy / d) * 70;
       if (e.poke > 0) continue;
-      const fury = (this.weapons.find((w) => w.id === "orbit")?.boost ?? 0) > 0;
-      e.poke = fury ? 0.16 : 0.4;
-      this.hurtEnemy(e, this.orbit.dmg * p.damageMul * (fury ? 1.8 : 1), e.x, e.y, events, false);
+      e.poke = 0.4;
+      this.hurtEnemy(e, this.orbit.dmg * p.damageMul, e.x, e.y, events, false);
       this.heroDo("melee", 0.32);
       const flame = this.weapons.find((w) => w.id === "well");
       if (flame) {
@@ -193,64 +192,63 @@ export const weaponsMethods = {
 
   weaponPass(this: Sim, dt: number, events: SimEvent[]): void {
     const p = this.player;
+    // С подобранным оружием в руках пистолет молчит.
+    const armed = this.weapons.some((w) => isGun(w.id) && w.ammo > 0);
     for (const w of this.weapons) {
-      if (w.boost) w.boost = Math.max(0, w.boost - dt);
-      if (w.pcd) w.pcd = Math.max(0, w.pcd - dt);
       w.cd -= dt;
       if (w.cd > 0) continue;
       const lv = w.level;
-      // Сильный приём с кнопки: оружие несколько секунд стреляет втрое чаще и мощнее, патроны не тратятся.
-      const boost = (w.boost ?? 0) > 0;
       let haste = p.cooldownMul * (p.combo >= 12 ? 0.68 : p.combo >= 6 ? 0.82 : 1);
       if (this.rush > 0) haste *= 0.48;
-      if (boost) haste *= 0.38;
+      if (isGun(w.id) && w.ammo <= 0) continue;
       if (w.id === "pulse") {
-        const burst = (this.skillLeft[this.shotOwner] ?? 0) > 0 || boost;
+        if (armed) {
+          w.cd = 0.1;
+          continue;
+        }
+        const burst = (this.skillLeft[this.shotOwner] ?? 0) > 0;
         const gap = 0.52 * (burst ? 0.55 : 1);
         const vel = this.passives["c-ss"] ?? 0;
         const spd = 740 * (1 + 0.12 * vel);
         const pierce = (this.passives["c-sp"] ?? 0) + (burst ? 1 : 0);
-        const count = 1 + p.extra + (burst ? 1 : 0) + (boost ? 1 : 0);
+        const count = 1 + p.extra + (burst ? 1 : 0);
         const fired = this.fireAimed(spd, 13 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
         w.cd = fired ? gap * haste : 0.1;
         if (fired) this.showGun("pulse", 0.3);
       } else if (w.id === "mg") {
-        if (w.ammo <= 0) continue;
-        const through = this.weapons.find((x) => x.id === "lance")?.level ?? 0;
-        const fired = this.fireAimed(700, 7 + lv, 3.2, 0.5, through, 0, 1, events, "auto");
+        const fired = this.fireAimed(700, 7 + lv, 3.2, 0.5, 1, 0, 1, events, "auto");
         if (!fired) {
           w.cd = 0.08;
           continue;
         }
-        w.cd = 0.05 * haste;
-        if (!boost) w.ammo -= 1;
+        w.cd = 0.06 * haste;
+        w.ammo -= 1;
         p.shootT = 0.12;
         this.flashGun("mg");
         this.showGun("mg", 0.35);
       } else if (w.id === "bazooka") {
-        if (w.ammo <= 0) {
-          w.cd = 3.2 * haste;
-          w.ammo = w.mag;
-          this.heroDo("reload", 1.1);
-          continue;
-        }
         const fired = this.fireRocket(28 + lv * 10, events);
         if (!fired) {
           w.cd = 0.1;
           continue;
         }
         w.cd = 0.9 * haste;
-        if (!boost) w.ammo -= 1;
+        w.ammo -= 1;
         p.shootT = 0.2;
         this.showGun("bazooka", 0.9);
       } else if (w.id === "lance") {
-        const fired = this.fireAimed(520, 16 + lv * 7, 6, 0.55, (lv >= 3 ? 2 : 1) + (boost ? 2 : 0), 0, boost ? 3 : 1, events, "shotgun");
-        if (fired) {
-          this.flashGun("lance");
-          this.showGun("lance", 0.6);
-          this.heroDo("pump", 0.5);
+        // Дробовик стреляет тем же залпом дроби, что был на кнопке.
+        const aim = this.nearest();
+        if (!aim || Math.hypot(aim.x - p.x, aim.y - p.y) > 300) {
+          w.cd = 0.1;
+          continue;
         }
-        w.cd = fired ? 0.95 * haste : 0.1;
+        p.facing = Math.atan2(aim.y - p.y, aim.x - p.x);
+        this.fireBuck(events);
+        this.showGun("lance", 0.6);
+        this.heroDo("pump", 0.5);
+        w.ammo -= 1;
+        w.cd = 0.9 * haste;
       } else if (w.id === "nova") {
         const rad = 72 + lv * 10;
         const fired = this.throwGrenade(20 + lv * 8, rad, events);
@@ -265,17 +263,12 @@ export const weaponsMethods = {
           w.cd = 0.1;
           continue;
         }
-        if (!boost) w.ammo -= 1;
+        w.ammo -= 1;
         w.cd = 0.85 * haste;
         p.shootT = 0.34;
         this.showGun("gl", 0.8);
       } else if (w.id === "well") {
         const shape = lv <= 1 ? { reach: 95, dot: 0.94 } : lv === 2 ? { reach: 126, dot: 0.88 } : { reach: 164 + (lv - 3) * 28, dot: Math.max(0.58, 0.76 - (lv - 3) * 0.06) };
-        // Приём огнемёта: струя в полтора раза длиннее и шире.
-        if (boost) {
-          shape.reach *= 1.5;
-          shape.dot = Math.max(0.5, shape.dot - 0.16);
-        }
         if (!this.targetWithin(shape.reach)) {
           w.cd = 0.12;
           continue;
@@ -286,7 +279,8 @@ export const weaponsMethods = {
           continue;
         }
         w.cd = Math.max(0.48, 0.86 - lv * 0.06) * haste;
-        this.breatheFire(shape.reach, (5 + lv * 2) * (boost ? 1.6 : 1), shape.dot, events);
+        this.breatheFire(shape.reach, 5 + lv * 2, shape.dot, events);
+        w.ammo -= 1;
         // Струя не обрывается между «вдохами»: огонь льётся, пока рядом есть цель.
         this.flameT = Math.max(this.flameT, w.cd + 0.14);
         p.shootT = 0.16;
@@ -302,15 +296,18 @@ export const weaponsMethods = {
           continue;
         }
         w.cd = (1.05 - lv * 0.06) * haste;
-        this.castArc(2 + lv + (boost ? 3 : 0), (12 + lv * 5) * p.damageMul, events);
+        this.castArc(2 + lv, (12 + lv * 5) * p.damageMul, events);
+        w.ammo -= 1;
         p.shootT = 0.14;
         this.showGun("arc", 0.5);
       } else if (w.id === "turret" || w.id === "orbit") {
         w.cd = 999;
       }
     }
-    if (this.weapons.some((w) => (w.id === "gl" || w.id === "mg") && w.ammo <= 0)) {
-      this.weapons = this.weapons.filter((w) => (w.id !== "gl" && w.id !== "mg") || w.ammo > 0);
+    // Патроны кончились — оружие пропадает, снова стреляет пистолет.
+    if (this.weapons.some((w) => isGun(w.id) && w.ammo <= 0)) {
+      this.weapons = this.weapons.filter((w) => !isGun(w.id) || w.ammo > 0);
+      this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
     }
   },
 

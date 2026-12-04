@@ -35,12 +35,12 @@ export const STR = {
   motion: { ru: "Меньше движения", en: "Reduce motion" },
   lang: { ru: "Язык", en: "Language" },
   hint: {
-    ru: "WASD — ход · F — дробь · стреляет сам",
-    en: "WASD to move · F for buckshot · auto fire",
+    ru: "WASD — ход · Q E R — способности · стреляет сам",
+    en: "WASD to move · Q E R abilities · auto fire",
   },
   hintTouch: {
-    ru: "Стик — ход · кнопка внизу — дробь · стреляет сам",
-    en: "Stick to move · bottom button for buckshot · auto fire",
+    ru: "Стик — ход · кнопки справа — способности · стреляет сам",
+    en: "Stick to move · right buttons for abilities · auto fire",
   },
   nudge: { ru: "Веди пальцем", en: "Drag to move" },
   dmg: { ru: "Урон", en: "Damage" },
@@ -70,16 +70,16 @@ export const WEAPON_COPY: Record<
   { name: { ru: string; en: string }; desc: { ru: string; en: string } }
 > = {
   pulse: {
-    name: { ru: "Ствол", en: "Blaster" },
-    desc: { ru: "Своя пушка. С 4 уровня бьёт очередью.", en: "Your gun. Bursts from level 4." },
+    name: { ru: "Пистолет", en: "Pistol" },
+    desc: { ru: "Своё оружие, патроны бесконечные. Стреляет, когда в руках нет подобранного.", en: "Your own gun with endless ammo. Fires when you hold nothing else." },
   },
   mg: {
     name: { ru: "Пулемёт", en: "MG" },
-    desc: { ru: "100 патронов, +80 за уровень. С дробовиком пробивает.", en: "100 rounds, +80 per level. Pierces with the Slug." },
+    desc: { ru: "Лежит на земле. 180 патронов, очень быстрая очередь.", en: "Found on the ground. 180 rounds, very fast fire." },
   },
   bazooka: {
     name: { ru: "Базука", en: "Bazooka" },
-    desc: { ru: "10 ракет. Взрыв бьёт всех рядом.", en: "10 rockets. The blast hits everyone nearby." },
+    desc: { ru: "Лежит на земле. 7 ракет, взрыв бьёт всех рядом.", en: "Found on the ground. 7 rockets that blast everyone nearby." },
   },
   orbit: {
     name: { ru: "Штыки", en: "Bayonets" },
@@ -91,19 +91,19 @@ export const WEAPON_COPY: Record<
   },
   lance: {
     name: { ru: "Дробовик", en: "Slug" },
-    desc: { ru: "Сильный выстрел навылет. Его уровень усиливает и дробь с кнопки.", en: "A heavy shot. Its level also powers the buckshot button." },
+    desc: { ru: "Лежит на земле. 16 залпов дроби веером.", en: "Found on the ground. 16 buckshot blasts." },
   },
   well: {
     name: { ru: "Огнемёт", en: "Flamethrower" },
-    desc: { ru: "Струя огня, зомби горят. Уровень — длиннее и шире.", en: "A jet of fire. Levels reach farther and wider." },
+    desc: { ru: "Лежит на земле. Струя огня, зомби горят.", en: "Found on the ground. A jet of fire that burns zombies." },
   },
   arc: {
-    name: { ru: "Цепь", en: "Chain" },
-    desc: { ru: "Молния прыгает с зомби на зомби.", en: "Lightning jumps from zombie to zombie." },
+    name: { ru: "Шокер", en: "Shocker" },
+    desc: { ru: "Лежит на земле. Молния прыгает с зомби на зомби.", en: "Found on the ground. Lightning jumps from zombie to zombie." },
   },
   gl: {
     name: { ru: "Гранатомёт", en: "Launcher" },
-    desc: { ru: "5 залпов, +4 за уровень. С огнемётом жжёт землю.", en: "5 blasts, +4 per level. Scorches ground with the flamethrower." },
+    desc: { ru: "Лежит на земле. 9 залпов, взрывы по площади.", en: "Found on the ground. 9 explosive blasts." },
   },
   turret: {
     name: { ru: "Турель", en: "Turret" },

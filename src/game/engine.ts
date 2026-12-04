@@ -451,8 +451,8 @@ export class PulsarEngine {
     this.input.queueSkill();
   }
 
-  power(i: number) {
-    this.input.queuePower(i);
+  ability(i: number) {
+    this.input.queueAbility(i);
   }
 
   private closeOffer() {
@@ -504,7 +504,7 @@ export class PulsarEngine {
       this.pick(actions.pick);
       return;
     }
-    if (store.screen !== "playing") actions.power = -1;
+    if (store.screen !== "playing") actions.ability = -1;
     const events = this.sim.step(dt, actions);
     if (this.sim.styleStop > 0) {
       if (!store.meta.settings.reducedMotion) this.stopFrame(this.sim.styleStop);
@@ -718,6 +718,7 @@ export class PulsarEngine {
       rest: this.sim.restT,
       wavesTotal: STAGE_COUNT,
       skillCd: this.sim.skillCd[slot] ?? 0,
+      abil: [0, 1, 2].map((i) => ({ cd: this.sim.abilCd[i] ?? 0, max: this.sim.abilityMax(i) })),
       skillMax: this.sim.skillMax(slot),
       skillLeft: this.sim.skillLeft[slot] ?? 0,
       ghost,

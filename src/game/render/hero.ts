@@ -1,4 +1,5 @@
 import type { Sim } from "../world";
+import { SLAM_AIR } from "../world";
 import { drawHeroSprite } from "./heroSprite";
 
 const PILOT_COLORS = ["#3d7dff", "#3dce6e", "#f0c84a", "#e24b3c"];
@@ -421,7 +422,18 @@ const TAU = Math.PI * 2;
 export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   if (sim.heroHidden) return;
   if (!sim.coop) {
+    // Ульта: герой подпрыгивает и с силой опускается.
+    const lift = sim.slamT > 0 ? Math.sin((1 - sim.slamT / SLAM_AIR) * Math.PI) * 46 : 0;
+    if (lift > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(sim.player.x, sim.player.y + 2, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(0, -lift);
+    }
     paintRobot(ctx, sim, sim.player, t, "#2c3440", "#7dffe8", -1);
+    if (lift > 0) ctx.restore();
     return;
   }
   const crew = [

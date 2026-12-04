@@ -39,7 +39,7 @@ export type Screen =
   | "perks"
   | "daily";
 
-export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number; pcd?: number; pmax?: number; boost?: number };
+export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
 
 export type HudSnapshot = {
   hp: number;
@@ -68,6 +68,8 @@ export type HudSnapshot = {
   rest: number;
   wavesTotal: number;
   skillCd: number;
+  /** Способности: перезарядка и её полная длина (импульс, кольцо, ульта). */
+  abil: { cd: number; max: number }[];
   skillMax: number;
   skillLeft: number;
   ghost: boolean;
@@ -169,6 +171,6 @@ export type Actions = {
   pick: number;
   dodge: boolean;
   skill: boolean;
-  /** Номер оружия, чей сильный приём включили кнопкой (или -1). */
-  power?: number;
+  /** Способность, нажатая в этот кадр: 0 импульс, 1 кольцо, 2 ульта (или -1). */
+  ability?: number;
 };

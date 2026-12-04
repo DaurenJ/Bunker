@@ -97,7 +97,8 @@ export const directorMethods = {
     this.nextMg -= dt;
     if (this.nextMg <= 0 && this.phase === "wave") {
       this.spawnMg(this.player.x, this.player.y);
-      this.nextMg = 110 + this.rng() * 50;
+      // Оружие на земле теперь главный способ стрелять мощнее — появляется часто.
+      this.nextMg = 24 + this.rng() * 14;
     }
     this.nextPrize -= dt;
     if (this.nextPrize <= 0 && this.phase === "wave" && this.stageT > 8) {

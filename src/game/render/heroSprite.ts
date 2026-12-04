@@ -59,6 +59,16 @@ export function loadHeroArt(): void {
   }
 }
 
+/** Картинка оружия на земле (подбор): по центру, ширина w. */
+export function drawGunIcon(ctx: CanvasRenderingContext2D, weapon: string, x: number, y: number, w: number): boolean {
+  const id = GUN_FOR[weapon];
+  const g = id ? guns[id] : undefined;
+  if (!g) return false;
+  const h = (g.height / g.width) * w;
+  ctx.drawImage(g, x - w / 2, y - h / 2, w, h);
+  return true;
+}
+
 export function heroArtReady(): boolean {
   return !!atlas;
 }

@@ -1,5 +1,6 @@
 import type { Actions } from "./types";
 
+const ABILITY_KEYS = ["KeyQ", "KeyE", "KeyR"];
 const GAME_CODES = new Set([
   "KeyW",
   "KeyA",
@@ -37,8 +38,8 @@ export class Input {
   pickQueued = -1;
   dodgeQueued = false;
   skillQueued = false;
-  powerQueued = -1;
-  powerHeld = -1;
+  abilityQueued = -1;
+  abilityHeld = -1;
   skillHeld = false;
   dodgeHeld = false;
   lastTap = 0;
@@ -97,8 +98,8 @@ export class Input {
     this.skillQueued = true;
   }
 
-  queuePower(i: number) {
-    this.powerQueued = i;
+  queueAbility(i: number) {
+    this.abilityQueued = i;
   }
 
   poll(): Actions {
@@ -152,15 +153,17 @@ export class Input {
     this.skillHeld = skillDown;
     this.skillQueued = false;
 
-    // Сильный приём оружия: кнопка на экране или цифра 1–8 (номер оружия по порядку).
+    // Способности: кнопки на экране или Q / E / R.
     let held = -1;
-    for (let i = 0; i < 8; i++) if (keys.has(`Digit${i + 1}`)) held = i;
-    let power = this.powerQueued;
-    if (power < 0 && held >= 0 && held !== this.powerHeld) power = held;
-    this.powerHeld = held;
-    this.powerQueued = -1;
+    ABILITY_KEYS.forEach((k, i) => {
+      if (keys.has(k)) held = i;
+    });
+    let ability = this.abilityQueued;
+    if (ability < 0 && held >= 0 && held !== this.abilityHeld) ability = held;
+    this.abilityHeld = held;
+    this.abilityQueued = -1;
 
-    return { mx, my, pause, pick, dodge, skill, power };
+    return { mx, my, pause, pick, dodge, skill, ability };
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -170,7 +173,8 @@ export class Input {
     if (e.code === "Escape" || e.code === "KeyP") this.pauseQueued = true;
     if (e.code === "KeyF") this.skillQueued = true;
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") this.pickQueued = Number(e.code.slice(5)) - 1;
-    if (/^Digit[1-8]$/.test(e.code)) this.powerQueued = Number(e.code.slice(5)) - 1;
+    const ab = ABILITY_KEYS.indexOf(e.code);
+    if (ab >= 0) this.abilityQueued = ab;
     if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") this.dodgeQueued = true;
     if (GAME_CODES.has(e.code)) e.preventDefault();
   };

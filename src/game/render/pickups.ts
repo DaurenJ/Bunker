@@ -1,3 +1,4 @@
+import { drawGunIcon } from "./heroSprite";
 import { Sim } from "../world";
 import { art, drawGround } from "../sprites";
 import { glow, shadow } from "./common";
@@ -99,7 +100,8 @@ export function drawDrops(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     ctx.save();
     ctx.translate(d.x, d.y + bob);
     const pulse = 0.35 + Math.sin(t * 4) * 0.15;
-    if (drawItem(ctx, d.kind === "mg" ? "mg" : "gl", 0, -4, d.kind === "mg" ? 60 : 48)) {
+    const art = d.kind === "mg" || d.kind === "gl" ? drawItem(ctx, d.kind, 0, -4, d.kind === "mg" ? 60 : 48) : drawGunIcon(ctx, d.kind, 0, -6, 52);
+    if (art) {
       ctx.strokeStyle = `rgba(215, 164, 65, ${pulse})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
