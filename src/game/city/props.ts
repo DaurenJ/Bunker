@@ -1,4 +1,7 @@
 import { drawBlaze } from "../render/fire";
+
+/** Когда загорелась вещь (для картинки «только что загорелось»). */
+const litAt = new WeakMap<object, number>();
 import { drawHeroCar, drawWreckArt, heroCarReady, wreckArtReady } from "../render/heroCar";
 import { carArtReady, drawCarArt } from "./carArt";
 import { car34Ready, drawCar34 } from "./carArt34";
@@ -223,8 +226,15 @@ export function paintCityProps(
   }
   // Горят от огнемёта и прочие предметы (скамейки, киоски, урны).
   for (const p of list) {
-    if (isVehicle(p.type) || !((p.burnT ?? 0) > 0)) continue;
-    drawBlaze(ctx, p.x, p.y - 4, Math.min(1, (p.burnT ?? 0) / 1.2) * 0.95, t, p.seed, true);
+    if (isVehicle(p.type)) continue;
+    if (!((p.burnT ?? 0) > 0)) {
+      litAt.delete(p);
+      continue;
+    }
+    // Огонь подливают каждый кадр, поэтому возраст считаем от первой искры.
+    let at = litAt.get(p);
+    if (at === undefined) litAt.set(p, (at = t));
+    drawBlaze(ctx, p.x, p.y - 4, Math.min(1, (p.burnT ?? 0) / 1.2) * 0.95, t, p.seed, true, t - at);
   }
 }
 

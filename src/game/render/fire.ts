@@ -54,6 +54,9 @@ function glow(ctx: Ctx, heat: number, x: number, y: number, r: number, a: number
 const ART = { ground: { n: 8, w: 100, h: 128 }, jet: { n: 6, w: 416, h: 160 } };
 let groundArt: HTMLImageElement | null = null;
 let jetArt: HTMLImageElement | null = null;
+// Картинки начала: только что загоревшийся костёр и первый клуб огня из ствола.
+let groundStart: HTMLImageElement | null = null;
+let jetStart: HTMLImageElement | null = null;
 let artStarted = false;
 
 export function loadFireArt(): void {
@@ -72,6 +75,8 @@ export function loadFireArt(): void {
   };
   load("sprites/fire-ground.webp", (im) => (groundArt = im));
   load("sprites/fire-jet.webp", (im) => (jetArt = im));
+  load("sprites/fire-ground-start.webp", (im) => (groundStart = im));
+  load("sprites/fire-jet-start.webp", (im) => (jetStart = im));
 }
 
 /** Плавный переход между вариантами: два соседних кадра и доля второго. */
@@ -133,7 +138,8 @@ function bakeFrames() {
  * Пламя размером s (1 — как у горящего зомби) с основанием в (x, y).
  * seed разводит соседние огни, чтобы они не плясали одинаково.
  */
-export function drawBlaze(ctx: Ctx, x: number, y: number, s: number, t: number, seed = 0, smoky = true) {
+/** age — сколько секунд огонь уже горит: в первые полсекунды он только разгорается. */
+export function drawBlaze(ctx: Ctx, x: number, y: number, s: number, t: number, seed = 0, smoky = true, age = 9) {
   if (s <= 0.02) return;
   if (!frames.length) bakeFrames();
   const ga = ctx.globalAlpha;
@@ -156,10 +162,20 @@ export function drawBlaze(ctx: Ctx, x: number, y: number, s: number, t: number, 
     const h = 36 * s * (1 + Math.sin(t * 9 + seed * 3) * 0.04);
     const w = (h * g.w) / g.h;
     const [i, j, f] = blend(g.n, t * 9 + seed * 5.3);
-    ctx.globalAlpha = 1;
-    ctx.drawImage(groundArt, i * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
-    ctx.globalAlpha = f;
-    ctx.drawImage(groundArt, j * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+    // Начало: маленький язычок растёт и перетекает в полный костёр.
+    const st = groundStart && age < 0.5 ? 1 - Math.max(0, Math.min(1, (age - 0.22) / 0.28)) : 0;
+    const full = 1 - st;
+    if (full > 0) {
+      ctx.globalAlpha = full;
+      ctx.drawImage(groundArt, i * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+      ctx.globalAlpha = full * f;
+      ctx.drawImage(groundArt, j * g.w, 0, g.w, g.h, x - w / 2, y - h, w, h);
+    }
+    if (st > 0 && groundStart) {
+      const sh = h * (0.45 + Math.min(1, age / 0.3) * 0.4);
+      ctx.globalAlpha = st;
+      ctx.drawImage(groundStart, x - sh / 2, y - sh, sh, sh);
+    }
   } else {
     const fr = frames[Math.floor(((t * 14 + seed * 7.3) % FRAMES + FRAMES) % FRAMES)]!;
     ctx.globalAlpha = 0.97;
@@ -219,10 +235,19 @@ export function drawFlameJet(ctx: Ctx, sim: Sim, back = false) {
   ctx.globalCompositeOperation = "source-over";
   ctx.translate(nx, ny);
   ctx.rotate(Math.atan2(ey - ny, ex - nx));
-  ctx.globalAlpha = fade;
+  // Начало: из ствола вырывается клуб огня, затем вытягивается в струю.
+  const puff = jetStart && on ? 1 - Math.max(0, Math.min(1, (onT - 0.07) / 0.15)) : 0;
+  const jetA = fade * (1 - puff * 0.85);
+  ctx.globalAlpha = jetA;
   ctx.drawImage(jetArt, i0 * j.w, 0, j.w, j.h, -4, -h / 2, len, h);
-  ctx.globalAlpha = fade * f;
+  ctx.globalAlpha = jetA * f;
   ctx.drawImage(jetArt, i1 * j.w, 0, j.w, j.h, -4, -h / 2, len, h);
+  if (puff > 0 && jetStart) {
+    const ph = Math.max(h, 34) * (0.55 + Math.min(1, onT / 0.08) * 0.5);
+    const pw = (ph * jetStart.width) / jetStart.height;
+    ctx.globalAlpha = fade * puff;
+    ctx.drawImage(jetStart, -3, -ph / 2, pw, ph);
+  }
   // Сопло: яркий язычок там, где огонь вырывается из ствола.
   ctx.globalCompositeOperation = "lighter";
   const flick = 0.85 + Math.sin(now * 47) * 0.1 + Math.sin(now * 31) * 0.05;
@@ -275,7 +300,8 @@ export function drawGroundFire(ctx: Ctx, sim: Sim) {
     const life = Math.min(1, (1 - k) * 6) * Math.min(1, k * 2.2);
     const seed = s.x * 0.071 + s.y * 0.113;
     const size = (s.r / 18) * (0.55 + life * 0.6);
-    drawBlaze(ctx, s.x + s.r * 0.3, s.y + 3, size * 0.75, now, seed + 2, false);
-    drawBlaze(ctx, s.x - s.r * 0.15, s.y - 1, size, now, seed, true);
+    const age = (1 - k) * s.max;
+    drawBlaze(ctx, s.x + s.r * 0.3, s.y + 3, size * 0.75, now, seed + 2, false, age - 0.08);
+    drawBlaze(ctx, s.x - s.r * 0.15, s.y - 1, size, now, seed, true, age);
   }
 }
