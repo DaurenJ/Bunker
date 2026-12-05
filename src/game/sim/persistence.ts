@@ -98,8 +98,9 @@ export const persistenceMethods = {
     p.y = spot.y;
     p.vx = 0;
     p.vy = 0;
-    p.hp = Math.min(data.hp, data.maxHp);
+    // Новая попытка (после гибели или из меню) — всегда с тремя полными сердечками.
     p.maxHp = data.maxHp;
+    p.hp = p.maxHp;
     p.iframes = 1.1;
     p.facing = data.facing;
     p.magnet = data.magnet;
@@ -112,7 +113,7 @@ export const persistenceMethods = {
     if (now.hp !== was.hp) {
       const k = now.hp / was.hp;
       p.maxHp = Math.round(data.maxHp * k);
-      p.hp = Math.min(p.maxHp, data.hp * k);
+      p.hp = p.maxHp;
     }
     p.extra = data.extra;
     p.regen = data.regen;
