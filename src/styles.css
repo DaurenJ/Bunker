@@ -123,12 +123,12 @@
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
 }
 
+/* Плашки поверх игры: без размытия фона — под ними каждый кадр движется картинка,
+   и размытие пришлось бы пересчитывать 60 раз в секунду (на телефоне это заметно тормозит). */
 .hud-chip {
-  background: linear-gradient(180deg, rgba(20, 18, 24, 0.72), rgba(10, 9, 12, 0.72));
+  background: linear-gradient(180deg, rgba(20, 18, 24, 0.84), rgba(10, 9, 12, 0.84));
   border: 1px solid rgba(255, 236, 210, 0.1);
   box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 
 .text-stroke {
@@ -297,8 +297,19 @@
 .spin-slow {
   animation: spin 18s linear infinite;
 }
-.glow-ready {
+/* Свечение готовой ульты: мигает только прозрачность готового слоя (это делает видеокарта),
+   а не размытая тень — её браузер перерисовывал бы каждый кадр. */
+.glow-ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px rgba(255, 220, 140, 1),
+    0 0 26px 6px rgba(255, 140, 40, 0.75);
   animation: glow-ready 1.2s ease-in-out infinite;
+  will-change: opacity;
 }
 
 @keyframes shine {
@@ -411,14 +422,10 @@
 @keyframes glow-ready {
   0%,
   100% {
-    box-shadow:
-      0 0 0 2px rgba(255, 200, 100, 0.9),
-      0 0 18px 2px rgba(255, 140, 40, 0.55);
+    opacity: 0.55;
   }
   50% {
-    box-shadow:
-      0 0 0 2px rgba(255, 220, 140, 1),
-      0 0 30px 8px rgba(255, 140, 40, 0.8);
+    opacity: 1;
   }
 }
 @keyframes ember {

@@ -266,25 +266,61 @@ export function drawParticles(ctx: CanvasRenderingContext2D, sim: Sim) {
 }
 
 
+// Надписи над головой (урон, «+опыт»): каждая рисуется шрифтом один раз в маленькую картинку,
+// дальше картинка только копируется. Текст с обводкой каждый кадр — одно из самых дорогих
+// действий холста на телефоне.
+const FLOAT_RES = 2.5;
+const floatCache = new Map<string, { cv: HTMLCanvasElement; w: number; h: number }>();
+
+function floatSprite(text: string, size: number, line: number, color: string) {
+  const key = `${size}|${line}|${color}|${text}`;
+  const hit = floatCache.get(key);
+  if (hit) return hit;
+  const cv = document.createElement("canvas");
+  const g = cv.getContext("2d")!;
+  const font = `400 ${size * FLOAT_RES}px "Russo One", Roboto, sans-serif`;
+  g.font = font;
+  const tw = Math.ceil(g.measureText(text).width + line * 2 * FLOAT_RES + 4);
+  const th = Math.ceil(size * 1.4 * FLOAT_RES + line * 2 * FLOAT_RES);
+  cv.width = Math.max(1, tw);
+  cv.height = Math.max(1, th);
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  g.lineWidth = line * FLOAT_RES;
+  g.strokeStyle = "rgba(20,10,6,0.85)";
+  g.strokeText(text, cv.width / 2, cv.height / 2);
+  g.fillStyle = color;
+  g.fillText(text, cv.width / 2, cv.height / 2);
+  const out = { cv, w: cv.width / FLOAT_RES, h: cv.height / FLOAT_RES };
+  // Пока шрифт игры не загрузился, картинку не запоминаем: иначе цифры так и остались бы запасным шрифтом.
+  let fontReady = true;
+  try {
+    fontReady = document.fonts?.check?.(`16px "Russo One"`) ?? true;
+  } catch {
+    fontReady = true;
+  }
+  if (!fontReady) return out;
+  if (floatCache.size > 160) floatCache.delete(floatCache.keys().next().value!);
+  floatCache.set(key, out);
+  return out;
+}
+
 export function drawFloaters(ctx: CanvasRenderingContext2D, sim: Sim) {
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
   for (const f of sim.floaters) {
     if (!f.alive || !nearView(sim, f.x, f.y)) continue;
     // Цифра выпрыгивает: в первые 0.12 с увеличена, потом тает.
     const age = (f.big ? 1.1 : 0.6) - f.life;
     const crit = f.big || (f.r === 255 && f.g === 214);
     const pop = age < 0.12 ? 1 + (1 - age / 0.12) * (crit ? 0.9 : 0.5) : 1;
-    const size = (f.big ? 17 : crit ? 19 : 14) * pop;
-    ctx.font = `400 ${size.toFixed(1)}px "Russo One", Roboto, sans-serif`;
-    ctx.globalAlpha = Math.min(1, f.life * 3);
-    ctx.lineWidth = crit ? 4 : 3;
-    ctx.strokeStyle = "rgba(20,10,6,0.85)";
+    const size = f.big ? 17 : crit ? 19 : 14;
     const text = f.big ? (liveText(f.text, sim.lang) ?? f.text) : f.text;
-    ctx.strokeText(text, f.x, f.y);
-    ctx.fillStyle = `rgb(${f.r},${f.g},${f.b})`;
-    ctx.fillText(text, f.x, f.y);
+    const sp = floatSprite(text, size, crit ? 4 : 3, `rgb(${f.r},${f.g},${f.b})`);
+    ctx.globalAlpha = Math.min(1, f.life * 3);
+    const w = sp.w * pop;
+    const h = sp.h * pop;
+    ctx.drawImage(sp.cv, f.x - w / 2, f.y - h / 2, w, h);
   }
   ctx.globalAlpha = 1;
 }

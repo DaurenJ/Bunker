@@ -1,4 +1,4 @@
-import { arenaShape, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, inCinemaZone, type Enemy, type Cover, type SceneryBit } from "./shared";
+import { coversNear, arenaShape, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, inCinemaZone, type Enemy, type Cover, type SceneryBit } from "./shared";
 import type { Sim } from "./core";
 import { FlowField } from "./flow";
 
@@ -6,6 +6,9 @@ import { FlowField } from "./flow";
 
 /** Рабочий список для обхода машин (без новых массивов каждый кадр). */
 const clump: Cover[] = [];
+const nearShove: Cover[] = [];
+const nearSteer: Cover[] = [];
+const nearHit: Cover[] = [];
 export const sceneryMethods = {
 
   /** Если зомби застрял в машине или стене, сдвигает его вбок. К герою он не прыгает. */
@@ -72,8 +75,8 @@ export const sceneryMethods = {
     const look = e.r + 90;
     let block: Cover | null = null;
     let near = 1e9;
-    for (const c of this.covers) {
-      if (!c.alive || c.prop === undefined) continue;
+    for (const c of coversNear(this.covers, e.x, e.y, look, nearSteer)) {
+      if (c.prop === undefined) continue;
       const dx = c.x - e.x;
       const dy = c.y - e.y;
       const reach = look + c.r;
@@ -97,8 +100,8 @@ export const sceneryMethods = {
     const near2 = 320 * 320;
     const pool = clump;
     pool.length = 0;
-    for (const c of this.covers) {
-      if (!c.alive || c.prop === undefined) continue;
+    for (const c of coversNear(this.covers, e.x, e.y, 320, nearSteer)) {
+      if (c.prop === undefined) continue;
       const dx = c.x - e.x;
       const dy = c.y - e.y;
       if (dx * dx + dy * dy < near2) pool.push(c);
@@ -153,8 +156,7 @@ export const sceneryMethods = {
 
 
   shoveCover(this: Sim, body: { x: number; y: number; vx: number; vy: number }, rad: number): void {
-    for (const c of this.covers) {
-      if (!c.alive) continue;
+    for (const c of coversNear(this.covers, body.x, body.y, rad, nearShove)) {
       const dx = body.x - c.x;
       const dy = body.y - c.y;
       const d = Math.hypot(dx, dy) || 0.001;
@@ -534,8 +536,8 @@ export const sceneryMethods = {
 
 
   hitCover(this: Sim, x: number, y: number, rad: number, dmg: number): boolean {
-    for (const c of this.covers) {
-      if (!c.alive || c.wall) continue;
+    for (const c of coversNear(this.covers, x, y, rad, nearHit)) {
+      if (c.wall) continue;
       if (Math.hypot(x - c.x, y - c.y) > c.r + rad) continue;
       if (c.ghost) return true;
       c.hp -= dmg;

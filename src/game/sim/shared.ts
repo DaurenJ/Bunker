@@ -239,7 +239,63 @@ export type Ally = {
   rt: number;
 };
 
-export type Cover = { alive: boolean; x: number; y: number; r: number; hp: number; max: number; hit: number; burn: number; tree: boolean; wall?: boolean; prop?: number; ghost?: boolean };
+export type Cover = { alive: boolean; x: number; y: number; r: number; hp: number; max: number; hit: number; burn: number; tree: boolean; wall?: boolean; prop?: number; ghost?: boolean; /** Метка выборки из сетки (служебное). */ q?: number };
+
+// Сетка укрытий: в городе их сотни, а зомби, герой и пули проверяют только ближайшие клетки.
+const COVER_CELL = 128;
+type CoverGrid = { len: number; first: Cover | undefined; last: Cover | undefined; cells: Map<number, Cover[]> };
+const coverGrids = new WeakMap<Cover[], CoverGrid>();
+let coverStamp = 0;
+const cellKey = (ix: number, iy: number) => (ix + 32768) * 65536 + (iy + 32768);
+
+function coverGrid(covers: Cover[]): CoverGrid {
+  const g = coverGrids.get(covers);
+  // Укрытия не двигаются; список меняется только целиком (новая локация) или добавлением.
+  if (g && g.len === covers.length && g.first === covers[0] && g.last === covers[covers.length - 1]) return g;
+  const cells = new Map<number, Cover[]>();
+  for (const c of covers) {
+    const ix0 = Math.floor((c.x - c.r) / COVER_CELL);
+    const ix1 = Math.floor((c.x + c.r) / COVER_CELL);
+    const iy0 = Math.floor((c.y - c.r) / COVER_CELL);
+    const iy1 = Math.floor((c.y + c.r) / COVER_CELL);
+    for (let ix = ix0; ix <= ix1; ix++)
+      for (let iy = iy0; iy <= iy1; iy++) {
+        const k = cellKey(ix, iy);
+        let cell = cells.get(k);
+        if (!cell) cells.set(k, (cell = []));
+        cell.push(c);
+      }
+  }
+  const ng = { len: covers.length, first: covers[0], last: covers[covers.length - 1], cells };
+  coverGrids.set(covers, ng);
+  return ng;
+}
+
+/** Живые укрытия, которые могут задеть круг (x, y, reach) — reach без учёта радиуса укрытия. Порядок — как в списке не гарантирован. */
+export function coversNear(covers: Cover[], x: number, y: number, reach: number, out: Cover[]): Cover[] {
+  out.length = 0;
+  if (covers.length < 24) {
+    for (const c of covers) if (c.alive) out.push(c);
+    return out;
+  }
+  const g = coverGrid(covers);
+  const stamp = ++coverStamp;
+  const ix0 = Math.floor((x - reach) / COVER_CELL);
+  const ix1 = Math.floor((x + reach) / COVER_CELL);
+  const iy0 = Math.floor((y - reach) / COVER_CELL);
+  const iy1 = Math.floor((y + reach) / COVER_CELL);
+  for (let ix = ix0; ix <= ix1; ix++)
+    for (let iy = iy0; iy <= iy1; iy++) {
+      const cell = g.cells.get(cellKey(ix, iy));
+      if (!cell) continue;
+      for (const c of cell) {
+        if (c.q === stamp || !c.alive) continue;
+        c.q = stamp;
+        out.push(c);
+      }
+    }
+  return out;
+}
 
 export type SceneryBit = { x: number; y: number; k: number; s: number; hit: number; burn: number; hp: number; max: number; alive: boolean };
 export type Gem = { alive: boolean; x: number; y: number; vx: number; vy: number; val: number; mag: boolean; bag: boolean; heart: boolean; age: number };

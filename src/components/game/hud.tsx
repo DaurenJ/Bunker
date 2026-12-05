@@ -1,5 +1,6 @@
 // Игровой HUD: здоровье и опыт, уровень и враги, счёт и серия, оружие, способности, баннеры.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Pause, Skull } from "lucide-react";
 import { useGameStore } from "@/game/store";
 import { t, WEAPON_COPY, type Lang } from "@/game/copy";
@@ -25,7 +26,22 @@ function comboTier(n: number) {
 }
 
 export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSkill?: () => void; onAbility?: (i: number) => void; coarse?: boolean }) {
-  const hud = useGameStore((s) => s.hud);
+  // Только то, что рисует сам Hud: остальные части подписаны на свои поля и перерисовываются отдельно.
+  const hud = useGameStore(
+    useShallow((s) => ({
+      hp: s.hud.hp,
+      maxHp: s.hud.maxHp,
+      xp: s.hud.xp,
+      xpNext: s.hud.xpNext,
+      level: s.hud.level,
+      score: s.hud.score,
+      kills: s.hud.kills,
+      weapons: s.hud.weapons,
+      abil: s.hud.abil,
+      ghost: s.hud.ghost,
+      nudge: s.hud.nudge,
+    })),
+  );
   const screen = useGameStore((s) => s.screen);
   const lang = useGameStore((s) => s.meta.settings.lang);
   const ru = lang === "ru";
@@ -39,8 +55,8 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
       <div className="flex items-start justify-between gap-2">
         {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками */}
         <div className="hud-chip flex min-w-0 items-center gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
-          <LevelBadge level={hud.level} xp={xp} />
-          <Hearts hp={hp} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
+          <LevelBadge level={hud.level} xp={Math.round(xp * 100) / 100} />
+          <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
         </div>
 
         {/* Уровень: на узком экране — второй строкой по центру */}
@@ -94,7 +110,7 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
 }
 
 /** Здоровье: три сердечка, каждое — треть запаса; неполное сердце заполнено частично. */
-function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string }) {
+const Hearts = memo(function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string }) {
   const path = "M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z";
   return (
     <div role="img" aria-label={label} className={cn("flex items-center gap-1", low && "pulse-soft")}>
@@ -102,7 +118,7 @@ function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string })
         const fill = Math.max(0, Math.min(1, hp * 3 - i));
         const id = `heart-clip-${i}`;
         return (
-          <svg key={i} viewBox="0 0 24 24" className="size-7 drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] sm:size-8">
+          <svg key={i} viewBox="0 0 24 24" className="size-7 sm:size-8">
             <defs>
               <clipPath id={id}>
                 <rect x="0" y="0" width={24 * fill} height="24" style={{ transition: "width .2s" }} />
@@ -116,9 +132,9 @@ function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string })
       })}
     </div>
   );
-}
+});
 
-function LevelBadge({ level, xp }: { level: number; xp: number }) {
+const LevelBadge = memo(function LevelBadge({ level, xp }: { level: number; xp: number }) {
   const prev = useRef(level);
   const [bump, setBump] = useState(0);
   useEffect(() => {
@@ -142,10 +158,10 @@ function LevelBadge({ level, xp }: { level: number; xp: number }) {
       <span className="relative font-display text-[17px] leading-none text-fg text-stroke">{level}</span>
     </div>
   );
-}
+});
 
-function StageBlock({ lang }: { lang: Lang }) {
-  const hud = useGameStore((s) => s.hud);
+const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
+  const hud = useGameStore(useShallow((s) => ({ phase: s.hud.phase, left: s.hud.left, stage: s.hud.stage, stageName: s.hud.stageName, threat: s.hud.threat, goal: s.hud.goal })));
   const ru = lang === "ru";
   const boss = hud.phase === "boss" || hud.phase === "warn";
   const total = Math.max(1, hud.left + 0);
@@ -196,10 +212,10 @@ function StageBlock({ lang }: { lang: Lang }) {
       <ModChip lang={lang} />
     </div>
   );
-}
+});
 
-function BossBar({ lang }: { lang: Lang }) {
-  const hud = useGameStore((s) => s.hud);
+const BossBar = memo(function BossBar({ lang }: { lang: Lang }) {
+  const hud = useGameStore(useShallow((s) => ({ bossHp: s.hud.bossHp, bossMax: s.hud.bossMax, bossName: s.hud.bossName })));
   if (!(hud.bossMax > 0 && hud.bossHp > 0)) return null;
   const k = Math.max(0, Math.min(1, hud.bossHp / hud.bossMax));
   return (
@@ -220,9 +236,9 @@ function BossBar({ lang }: { lang: Lang }) {
       </div>
     </div>
   );
-}
+});
 
-function Banner() {
+const Banner = memo(function Banner() {
   const banner = useGameStore((s) => s.hud.banner);
   const [shown, setShown] = useState<{ text: string; id: number } | null>(null);
   const last = useRef<string | null>(null);
@@ -245,12 +261,12 @@ function Banner() {
       </div>
     </div>
   );
-}
+});
 
 const GRADE_COLOR: Record<string, string> = { S: "#ffd34a", A: "#7be08a", B: "#6fc3ff", C: "#d8cdb8", D: "#ff7a6a" };
 
 /** Оценка за только что пройденный этап: буква, разбор по пунктам и бонус к счёту. */
-function GradeCard({ lang }: { lang: Lang }) {
+const GradeCard = memo(function GradeCard({ lang }: { lang: Lang }) {
   const g = useGameStore((s) => s.hud.grade);
   if (!g) return null;
   const ru = lang === "ru";
@@ -292,9 +308,9 @@ function GradeCard({ lang }: { lang: Lang }) {
       </div>
     </div>
   );
-}
+});
 
-function ComboMeter({ lang }: { lang: Lang }) {
+const ComboMeter = memo(function ComboMeter({ lang }: { lang: Lang }) {
   const combo = useGameStore((s) => s.hud.combo);
   const comboT = useGameStore((s) => s.hud.comboT);
   const tier = comboTier(combo);
@@ -317,22 +333,22 @@ function ComboMeter({ lang }: { lang: Lang }) {
       </div>
     </div>
   );
-}
+});
 
-function RewardPop({ lang }: { lang: Lang }) {
+const RewardPop = memo(function RewardPop({ lang }: { lang: Lang }) {
   const reward = useGameStore((s) => s.reward);
   if (!reward) return null;
   return (
-    <div key={reward.at} className="float-up absolute left-1/2 top-[56%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/60 px-4 py-1.5 backdrop-blur">
+    <div key={reward.at} className="float-up absolute left-1/2 top-[56%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/75 px-4 py-1.5">
       <TokenIcon size={20} />
       <span className="font-display text-lg text-accent-2">+{reward.n}</span>
       <span className="font-cond text-xs uppercase tracking-widest text-muted">{lang === "ru" ? "жетонов" : "tokens"}</span>
     </div>
   );
-}
+});
 
 /** Оружие сейчас: подобранный ствол с патронами (или пистолет) и гранаты / турель из карт с уровнем. */
-function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
+const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
   const gun = weapons.find((w) => w.mag != null && w.mag > 0 && w.id !== "pulse" && w.id !== "nova");
   const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
   return (
@@ -358,7 +374,7 @@ function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) 
       </div>
     </div>
   );
-}
+});
 
 const ABILITIES = [
   { ru: "Импульс", en: "Pulse", key: "Q" },
@@ -367,7 +383,7 @@ const ABILITIES = [
 ];
 
 /** Три способности как в MOBA: большая ульта в углу, две обычные дугой вокруг неё. */
-function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
+const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const big = coarse ? 82 : 72;
   const small = coarse ? 58 : 52;
   const r = coarse ? 98 : 88;
@@ -380,16 +396,14 @@ function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max
   };
   return (
     <div className="relative" style={{ width: Math.ceil(cx + r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((118 * Math.PI) / 180) * r + small / 2 + 14)) }}>
-      <AbilityButton i={0} st={abil[0]} size={small} pos={at(180)} coarse={coarse} lang={lang} onAbility={onAbility} />
-      <AbilityButton i={1} st={abil[1]} size={small} pos={at(118)} coarse={coarse} lang={lang} onAbility={onAbility} />
-      <AbilityButton i={2} st={abil[2]} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={0} cd={abil[0]?.cd ?? 0} max={abil[0]?.max ?? 1} size={small} pos={at(180)} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} size={small} pos={at(118)} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={2} cd={abil[2]?.cd ?? 0} max={abil[2]?.max ?? 1} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
     </div>
   );
-}
+});
 
-function AbilityButton({ i, st, size, pos, coarse, lang, onAbility }: { i: number; st?: { cd: number; max: number }; size: number; pos: { right: number; bottom: number }; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
-  const cd = st?.cd ?? 0;
-  const max = st?.max ?? 1;
+const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coarse, lang, onAbility }: { i: number; cd: number; max: number; size: number; pos: { right: number; bottom: number }; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const ready = cd <= 0;
   const pct = ready ? 1 : Math.max(0, Math.min(1, 1 - cd / Math.max(0.1, max)));
   const R = 34;
@@ -420,10 +434,10 @@ function AbilityButton({ i, st, size, pos, coarse, lang, onAbility }: { i: numbe
       )}
     </div>
   );
-}
+}, (a, b) => a.i === b.i && a.cd === b.cd && a.max === b.max && a.size === b.size && a.coarse === b.coarse && a.lang === b.lang && a.onAbility === b.onAbility);
 
 /** Временные значки способностей (потом заменим картинками). */
-function AbilityIcon({ i, size }: { i: number; size: number }) {
+const AbilityIcon = memo(function AbilityIcon({ i, size }: { i: number; size: number }) {
   const c = "#1a0c03";
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} className="relative" aria-hidden fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -449,9 +463,9 @@ function AbilityIcon({ i, size }: { i: number; size: number }) {
       )}
     </svg>
   );
-}
+});
 
-function MoveHint({ lang, coarse }: { lang: Lang; coarse: boolean }) {
+const MoveHint = memo(function MoveHint({ lang, coarse }: { lang: Lang; coarse: boolean }) {
   return (
     <div className="pointer-events-none absolute bottom-[26%] left-1/2 -translate-x-1/2 text-center fade-in">
       {coarse ? (
@@ -471,7 +485,7 @@ function MoveHint({ lang, coarse }: { lang: Lang; coarse: boolean }) {
       <p className="mt-3 font-cond text-sm uppercase tracking-[0.18em] text-fg text-stroke">{coarse ? t("nudge", lang) : lang === "ru" ? "Двигайтесь — стрельба автоматическая" : "Move — shooting is automatic"}</p>
     </div>
   );
-}
+});
 
 function Key({ k }: { k: string }) {
   return <span className="grid size-10 place-items-center rounded-lg border border-fg/40 bg-black/50 font-display text-fg shadow-[0_3px_0_rgba(255,255,255,0.15)]">{k}</span>;

@@ -5,7 +5,7 @@ import { renderWorld, CAM_SPAN, type Cam } from "./render";
 import { clearRun, flushCloud, loadRun, saveRun } from "./save";
 import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
-import type { RunStats, WeaponId } from "./types";
+import type { RunStats, WeaponId, WeaponLoadout } from "./types";
 import { Sim, unlocksFromRun } from "./world";
 import { STAGE_COUNT, stageDef } from "./stages";
 import { liveText } from "./copy";
@@ -72,6 +72,9 @@ export class PulsarEngine {
     if (!ctx) throw new Error("Canvas 2D unavailable");
     this.ctx = ctx;
     this.input.attach(canvas);
+    // Телефон: начинаем с чуть меньшей резкости (≈1.6 точки на пиксель вместо 2) — на треть меньше точек
+    // на каждый кадр, на глаз почти не видно. Если запас есть, автоподстройка поднимет её сама.
+    if (window.matchMedia("(pointer: coarse)").matches) this.dprScale = 0.8;
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
@@ -683,6 +686,34 @@ export class PulsarEngine {
     return live[0] ?? own;
   }
 
+  // Оружие и способности для интерфейса: тот же массив, пока ничего не поменялось, —
+  // тогда эти части интерфейса не перерисовываются (на телефоне это заметно).
+  private hudWeapons: WeaponLoadout[] = [];
+  private hudWeaponsKey = "";
+  private hudAbil: { cd: number; max: number }[] = [];
+  private hudAbilKey = "";
+
+  private stableWeapons(): WeaponLoadout[] {
+    const list = this.sim.loadout();
+    const key = list.map((w) => `${w.id}:${w.level}:${w.ammo ?? ""}:${w.mag ?? ""}`).join("|");
+    if (key !== this.hudWeaponsKey) {
+      this.hudWeaponsKey = key;
+      this.hudWeapons = list;
+    }
+    return this.hudWeapons;
+  }
+
+  private stableAbil(): { cd: number; max: number }[] {
+    // Перезарядка с точностью до 0.1 с — кольцу на кнопке этого хватает.
+    const list = [0, 1, 2].map((i) => ({ cd: Math.ceil((this.sim.abilCd[i] ?? 0) * 10) / 10, max: Math.round(this.sim.abilityMax(i) * 10) / 10 }));
+    const key = list.map((a) => `${a.cd}:${a.max}`).join("|");
+    if (key !== this.hudAbilKey) {
+      this.hudAbilKey = key;
+      this.hudAbil = list;
+    }
+    return this.hudAbil;
+  }
+
   private pushHud() {
     const slot = this.sim.coop ? this.sim.viewSlot : 0;
     const p = this.ownBody();
@@ -715,7 +746,7 @@ export class PulsarEngine {
       mod: this.sim.mod,
       threat: this.sim.threat,
       score: meta.score | 0,
-      weapons: this.sim.loadout(),
+      weapons: this.stableWeapons(),
       bossName: liveText(this.sim.bossName, lang),
       wave: this.sim.wave,
       stage: this.sim.stageN,
@@ -727,7 +758,7 @@ export class PulsarEngine {
       rest: this.sim.restT,
       wavesTotal: STAGE_COUNT,
       skillCd: this.sim.skillCd[slot] ?? 0,
-      abil: [0, 1, 2].map((i) => ({ cd: this.sim.abilCd[i] ?? 0, max: this.sim.abilityMax(i) })),
+      abil: this.stableAbil(),
       skillMax: this.sim.skillMax(slot),
       skillLeft: this.sim.skillLeft[slot] ?? 0,
       ghost,
@@ -853,12 +884,20 @@ export class PulsarEngine {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
+  // Телефон или нет — проверяем не чаще раза в секунду (камера спрашивает каждый кадр, а matchMedia не бесплатен).
+  private mobileAt = -1e9;
+  private mobileVal = false;
   private isMobile() {
-    return window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720;
+    const now = performance.now();
+    if (now - this.mobileAt > 1000) {
+      this.mobileAt = now;
+      this.mobileVal = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720;
+    }
+    return this.mobileVal;
   }
 
   private wireProbe() {
-    if (import.meta.env.DEV) Object.assign(window as object, { __engine: this, __store: useGameStore });
+    if (import.meta.env.DEV || import.meta.env.VITE_PROBE) Object.assign(window as object, { __engine: this, __store: useGameStore });
     window.__controlsTest = {
       getYaw: () => this.sim.player.facing,
       getSpeed: () => Math.hypot(this.sim.player.vx, this.sim.player.vy),

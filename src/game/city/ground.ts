@@ -453,30 +453,53 @@ function drawChunks(g: Ctx, s: number, x0: number, y0: number, x1: number, y1: n
   }
 }
 
-// Земля экрана — отдельная картинка размером с экран. Камера сдвинулась — старую картинку
-// сдвигаем целиком (простое копирование без пересчёта пикселей), а из кусков дорисовываем
-// только открывшиеся полоски у края. Раньше вся земля каждый кадр масштабировалась заново.
+// Земля экрана — отдельная картинка размером с экран, «кольцом»: точка мира с экранным
+// пикселем X лежит в столбце X mod W (так же по высоте). Камера сдвинулась — старое не копируем,
+// а дорисовываем из кусков только открывшиеся полоски; на экран кольцо выводится 1–4 частями
+// без масштабирования. Новый кусок города перерисовывает только своё место, а не весь экран.
 let scrA: HTMLCanvasElement | null = null;
-let scrB: HTMLCanvasElement | null = null;
 let scrOk = false;
 let scrX = 0;
 let scrY = 0;
 let scrZ = 0;
 
 function screenBuf(w: number, h: number) {
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    return c;
-  };
-  if (!scrA || !scrB || scrA.width !== w || scrA.height !== h) {
-    scrA = make();
-    scrB = make();
+  if (!scrA || scrA.width !== w || scrA.height !== h) {
+    scrA = document.createElement("canvas");
+    scrA.width = w;
+    scrA.height = h;
     scrOk = false;
   }
-  return [scrA, scrB] as const;
+  return scrA;
 }
+
+const mod = (v: number, m: number) => ((v % m) + m) % m;
+
+/** Перерисовать в кольце прямоугольник [X0, X1) × [Y0, Y1) в экранных пикселях мира (целые). */
+function ringPaint(g: Ctx, W: number, H: number, z: number, s: number, X0: number, Y0: number, X1: number, Y1: number) {
+  if (X1 <= X0 || Y1 <= Y0) return;
+  for (let kx = Math.floor(X0 / W); kx * W < X1; kx++) {
+    const px0 = Math.max(X0, kx * W);
+    const px1 = Math.min(X1, (kx + 1) * W);
+    if (px1 <= px0) continue;
+    for (let ky = Math.floor(Y0 / H); ky * H < Y1; ky++) {
+      const py0 = Math.max(Y0, ky * H);
+      const py1 = Math.min(Y1, (ky + 1) * H);
+      if (py1 <= py0) continue;
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.beginPath();
+      g.rect(px0 - kx * W, py0 - ky * H, px1 - px0, py1 - py0);
+      g.clip();
+      g.setTransform(z, 0, 0, z, -kx * W, -ky * H);
+      drawChunks(g, s, px0 / z, py0 / z, px1 / z, py1 / z);
+      g.restore();
+    }
+  }
+}
+
+/** Куски, построенные в этом кадре: их место в кольце надо перерисовать. */
+const fresh: [number, number][] = [];
 
 /** Дороги и участки под ногами. Куски строятся один раз и дальше просто копируются. */
 export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1: number, y1: number, alpha: number, pxPerWorld: number, budget = 2) {
@@ -494,15 +517,15 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
   // Недостающие куски: на первом кадре почти все сразу, дальше по одному за кадр.
   const limit = chunks.size === 0 ? 9 : Math.min(1, budget);
   let built = 0;
+  fresh.length = 0;
   for (let cy = cy0; cy <= cy1; cy++) {
     for (let cx = cx0; cx <= cx1; cx++) {
       if (built >= limit || chunkAt(city, cx, cy, s, false)) continue;
       chunkAt(city, cx, cy, s, true);
+      fresh.push([cx, cy]);
       built++;
     }
   }
-  // Новый кусок на экране — картинку земли экрана собираем заново.
-  if (built > 0) scrOk = false;
 
   const m = ctx.getTransform();
   const cv = ctx.canvas as HTMLCanvasElement;
@@ -518,49 +541,47 @@ export function paintCityGround(ctx: Ctx, city: City, x0: number, y0: number, x1
   } else {
     const W = cv.width;
     const H = cv.height;
-    let [a, b] = screenBuf(W, H);
-    // Пиксель (i, j) картинки экрана — точка мира ((i + ox) / z, (j + oy) / z); ox, oy — целые.
+    const a = screenBuf(W, H);
+    // Пиксель (i, j) экрана — точка мира ((i + ox) / z, (j + oy) / z); ox, oy — целые.
     const ox = -m.e;
     const oy = -m.f;
-    const ga = a.getContext("2d")!;
+    const g = a.getContext("2d")!;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "low";
     const dx = ox - scrX;
     const dy = oy - scrY;
     if (!scrOk || z !== scrZ || Math.abs(dx) >= W || Math.abs(dy) >= H) {
-      ga.setTransform(z, 0, 0, z, -ox, -oy);
-      ga.imageSmoothingEnabled = true;
-      ga.imageSmoothingQuality = "low";
-      drawChunks(ga, s, ox / z, oy / z, (ox + W) / z, (oy + H) / z);
-    } else if (dx !== 0 || dy !== 0) {
-      const gb = b.getContext("2d")!;
-      gb.setTransform(1, 0, 0, 1, 0, 0);
-      gb.drawImage(a, -dx, -dy);
-      gb.imageSmoothingEnabled = true;
-      gb.imageSmoothingQuality = "low";
+      ringPaint(g, W, H, z, s, ox, oy, ox + W, oy + H);
+    } else {
       // Открывшиеся полоски: по ширине (слева/справа) и по высоте (сверху/снизу).
-      const strip = (sx: number, sy: number, sw: number, sh: number) => {
-        if (sw <= 0 || sh <= 0) return;
-        gb.save();
-        gb.beginPath();
-        gb.rect(sx, sy, sw, sh);
-        gb.clip();
-        gb.setTransform(z, 0, 0, z, -ox, -oy);
-        drawChunks(gb, s, (ox + sx) / z, (oy + sy) / z, (ox + sx + sw) / z, (oy + sy + sh) / z);
-        gb.restore();
-      };
-      if (dx > 0) strip(W - dx, 0, dx, H);
-      else if (dx < 0) strip(0, 0, -dx, H);
-      if (dy > 0) strip(0, H - dy, W, dy);
-      else if (dy < 0) strip(0, 0, W, -dy);
-      scrA = b;
-      scrB = a;
-      [a, b] = [b, a];
+      if (dx > 0) ringPaint(g, W, H, z, s, scrX + W, oy, ox + W, oy + H);
+      else if (dx < 0) ringPaint(g, W, H, z, s, ox, oy, scrX, oy + H);
+      if (dy > 0) ringPaint(g, W, H, z, s, ox, scrY + H, ox + W, oy + H);
+      else if (dy < 0) ringPaint(g, W, H, z, s, ox, oy, ox + W, scrY);
+      // Новые куски на экране — перерисовываем только их место.
+      for (const [cx, cy] of fresh) {
+        const X0 = Math.max(ox, Math.floor((cx * CH - 2) * z));
+        const Y0 = Math.max(oy, Math.floor((cy * CH - 2) * z));
+        const X1 = Math.min(ox + W, Math.ceil(((cx + 1) * CH + 2) * z));
+        const Y1 = Math.min(oy + H, Math.ceil(((cy + 1) * CH + 2) * z));
+        ringPaint(g, W, H, z, s, X0, Y0, X1, Y1);
+      }
     }
     scrOk = true;
     scrX = ox;
     scrY = oy;
     scrZ = z;
+    // На экран: кольцо разрезано на 1–4 части в точке (sx, sy).
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(a, 0, 0);
+    const sx = mod(ox, W);
+    const sy = mod(oy, H);
+    const blit = (bx: number, by: number, bw: number, bh: number, tx: number, ty: number) => {
+      if (bw > 0 && bh > 0) ctx.drawImage(a, bx, by, bw, bh, tx, ty, bw, bh);
+    };
+    blit(sx, sy, W - sx, H - sy, 0, 0);
+    blit(0, sy, sx, H - sy, W - sx, 0);
+    blit(sx, 0, W - sx, sy, 0, H - sy);
+    blit(0, 0, sx, sy, W - sx, H - sy);
     ctx.restore();
   }
   // Кадр без новых кусков: заранее готовим один соседний, чтобы на ходу не было рывка.
@@ -590,7 +611,7 @@ export function cityOutside(g: Ctx): CanvasPattern | string {
 export function dropCityGround(): void {
   chunks.clear();
   chunkGen = -1;
-  scrA = scrB = null;
+  scrA = null;
   scrOk = false;
 }
 
