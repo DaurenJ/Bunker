@@ -391,14 +391,26 @@ function drawSplit(
   // Ремень на постоянной высоте для направления + плавное покачивание на шаге:
   // если брать высоту каждого кадра, туловище прыгает вверх-вниз рывками.
   const beltX = p.x;
-  const bob = moving ? Math.abs(Math.sin((p.animT / 4.4) * (Math.PI / 2))) * 1.6 : 0;
+  // Фаза цикла бега: 0..1 за 8 кадров ног (два шага).
+  const cyc = (p.animT / 4.4 / nRun) % 1;
+  const bob = moving ? Math.abs(Math.sin(cyc * Math.PI * 2)) * 2.6 : 0;
   const beltY = groundY - legHeight(ld) * s - bob;
+  // Живое туловище: на бегу качается в такт шагам и наклоняется по ходу; стоя — дышит;
+  // при выстреле откидывается назад от цели.
+  const speed = Math.hypot(p.vx, p.vy);
+  const sway = moving ? Math.sin(cyc * Math.PI * 2) : 0;
+  const lean = moving ? Math.max(-1, Math.min(1, p.vx / Math.max(60, speed))) * Math.min(1, speed / 160) * 0.07 : 0;
+  const tilt = lean + sway * 0.03 - Math.cos(aim) * kick * 0.07;
+  const breathe = moving ? 1 : 1 + Math.sin(t * 2.4) * 0.014;
   // Отдача: туловище чуть назад от цели.
   const rk = kick * 2.2;
-  const tbx = beltX - Math.cos(aim) * rk;
+  const tbx = beltX - Math.cos(aim) * rk + sway * 0.9;
   const tby = beltY - Math.sin(aim) * rk * 0.6;
-  const muzX = tbx + T[6]! * s;
-  const muzY = tby + T[7]! * s;
+  // Дуло поворачивается вместе с туловищем.
+  const ox = T[6]! * s;
+  const oy = T[7]! * s * breathe;
+  const muzX = tbx + ox * Math.cos(tilt) - oy * Math.sin(tilt);
+  const muzY = tby + ox * Math.sin(tilt) + oy * Math.cos(tilt);
   if (muzzleOut) {
     muzzleOut.x = muzX - p.x;
     muzzleOut.y = muzY - p.y;
@@ -413,7 +425,8 @@ function drawSplit(
   ctx.restore();
   ctx.save();
   ctx.translate(tbx, tby);
-  ctx.scale(s, s);
+  if (tilt) ctx.rotate(tilt);
+  ctx.scale(s, s * breathe);
   ctx.drawImage(img, T[0]!, T[1]!, T[2]!, T[3]!, -T[4]!, -T[5]!, T[2]!, T[3]!);
   ctx.restore();
   if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
