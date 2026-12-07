@@ -13,6 +13,8 @@ export const wavesMethods = {
     if (n !== this.gStage) {
       this.finishGrade();
       if (!this.attract) this.beginGrade(n);
+      // Новая стадия — новое место: опыт и сердечки, оставшиеся лежать на прошлой, туда не переезжают.
+      for (const g of this.gems) g.alive = false;
     }
     this.stageN = n;
     this.wave = n;
