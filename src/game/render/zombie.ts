@@ -2476,6 +2476,9 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
       continue;
     }
     if (e.kind === "block") {
+      const gap = Math.hypot(px - e.x, py - e.y) - Math.max(26, e.r) - PLAYER_R;
+      const near = Math.max(0, Math.min(1, 1 - gap / 30));
+      if (zombieArtFor("block") && drawZombie1(ctx, "block", { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: Math.max(26, e.r), speed: e.speed, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn, heading: e.heading }, t, px, py, near)) continue;
       drawBlock(ctx, e, t, sim.player.x, sim.player.y);
       continue;
     }
