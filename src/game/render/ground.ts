@@ -6,6 +6,55 @@ import { paintBush, paintFlowers, paintTree, paintTuft } from "../flora";
 import { shadow } from "./common";
 import { nearView } from "./light";
 import { drawBlaze } from "./fire";
+import { asset, keepDecoded, type Pic } from "../asset";
+
+// Нарисованные озёра: [картинка, центр воды X/Y и полуоси воды — доли размера картинки].
+const POND_ART = [
+  { src: "sprites/pond-1.webp", cx: 0.492, cy: 0.507, hw: 0.397, hh: 0.363, ar: 506 / 768 },
+  { src: "sprites/pond-2.webp", cx: 0.496, cy: 0.502, hw: 0.42, hh: 0.378, ar: 469 / 768 },
+] as const;
+const pondPics: (Pic | null)[] = [null, null];
+let pondStarted = false;
+function loadPondArt() {
+  if (pondStarted || typeof Image === "undefined") return;
+  pondStarted = true;
+  POND_ART.forEach((a, i) => {
+    const im = new Image();
+    im.onload = () => keepDecoded(im, (src) => (pondPics[i] = src));
+    im.src = asset(a.src);
+  });
+}
+
+/** Озеро картинкой: вода ложится на эллипс пруда, сверху бегут блики. */
+function drawPondArt(ctx: CanvasRenderingContext2D, p: Sim["ponds"][number], which: number, now: number): boolean {
+  const pic = pondPics[which];
+  if (!pic) return false;
+  const a = POND_ART[which]!;
+  const w = p.rx / a.hw;
+  const h = w * a.ar;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rot);
+  ctx.drawImage(pic, -a.cx * w, -a.cy * h, w, h);
+  // Блики на воде: медленно плывут и мерцают.
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  for (let i = 0; i < 7; i++) {
+    const ph = now * 0.35 + i * 1.7;
+    const k = (ph % 1 + 1) % 1;
+    const gx = Math.sin(i * 2.3 + 0.7) * p.rx * 0.55 + Math.sin(now * 0.3 + i) * 8;
+    const gy = Math.cos(i * 1.9) * p.ry * 0.5 + (k - 0.5) * 6;
+    const al = Math.sin(k * Math.PI) * 0.22;
+    ctx.strokeStyle = `rgba(200, 245, 255, ${al.toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx - 7 - k * 4, gy);
+    ctx.lineTo(gx + 7 + k * 4, gy);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return true;
+}
 
 // Земля, пруды, декорации, кинотеатр, край арены
 const bakedGround = new Map<string, HTMLCanvasElement>();
@@ -57,8 +106,10 @@ function groundTile(kind: Sim["ground"]) {
 
 export function drawPonds(ctx: CanvasRenderingContext2D, sim: Sim) {
   const now = performance.now() / 1000;
+  loadPondArt();
   for (const p of sim.ponds) {
     if (!nearView(sim, p.x, p.y)) continue;
+    if (drawPondArt(ctx, p, sim.stageN % 2, now)) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);

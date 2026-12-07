@@ -204,7 +204,8 @@ export const sceneryMethods = {
     const have = this.ponds[0];
     if (this.ponds.length === 1 && have && have.rx > 140) return;
     this.ponds.length = 0;
-    this.ponds.push({ x: 540, y: -280, rx: 176, ry: 118, rot: -0.4 });
+    // Без поворота: нарисованное озеро ровное, края столкновения совпадают с картинкой.
+    this.ponds.push({ x: 540, y: -280, rx: 176, ry: 118, rot: 0 });
   },
 
 
