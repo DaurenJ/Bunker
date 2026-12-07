@@ -14,6 +14,36 @@ function hash(i: number) {
   return n - Math.floor(n);
 }
 
+// ───────── Нарисованные кадры «фильма» (public/sprites/cinema-1..4.webp) ─────────
+
+const frames: (HTMLImageElement | null)[] = [null, null, null, null];
+let framesTried = false;
+function movieFrames(): HTMLImageElement[] | null {
+  if (typeof Image === "undefined") return null;
+  if (!framesTried) {
+    framesTried = true;
+    frames.forEach((_, i) => {
+      const im = new Image();
+      im.onload = () => {
+        void im.decode().catch(() => {}).finally(() => (frames[i] = im));
+      };
+      im.src = asset(`sprites/cinema-${i + 1}.webp`);
+    });
+  }
+  return frames.every(Boolean) ? (frames as HTMLImageElement[]) : null;
+}
+
+/** Кадр с медленным наездом камеры: каждый следующий плывёт в свою сторону. */
+function drawMovieFrame(ctx: Ctx, im: HTMLImageElement, i: number, w: number, h: number, local: number) {
+  const k0 = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+  const z = 1.04 + 0.1 * (local / SCENE_LEN);
+  const iw = im.naturalWidth * k0 * z;
+  const ih = im.naturalHeight * k0 * z;
+  const dir = i % 2 ? 1 : -1;
+  const px = (w - iw) / 2 + dir * (iw - w) * 0.3 * (local / SCENE_LEN - 0.5);
+  ctx.drawImage(im, px, (h - ih) / 2, iw, ih);
+}
+
 // ───────── Своя картинка ─────────
 
 let custom: HTMLImageElement | null = null;
@@ -344,6 +374,19 @@ export function paintCinemaPicture(ctx: Ctx, x: number, y: number, w: number, h:
       ctx.beginPath();
       ctx.ellipse(hash(i + 60) * w, hash(i + 70) * h, 16 + hash(i + 80) * 38, 10 + hash(i + 90) * 26, hash(i) * 3, 0, Math.PI * 2);
       ctx.fill();
+    }
+  } else if (movieFrames()) {
+    const list = movieFrames()!;
+    const phase = (now / SCENE_LEN) % list.length;
+    const idx = Math.floor(phase);
+    const local = (phase - idx) * SCENE_LEN;
+    drawMovieFrame(ctx, list[idx]!, idx, w, h, local);
+    if (local > SCENE_LEN - FADE) {
+      ctx.save();
+      ctx.globalAlpha = (local - (SCENE_LEN - FADE)) / FADE;
+      const nx = (idx + 1) % list.length;
+      drawMovieFrame(ctx, list[nx]!, nx, w, h, 0);
+      ctx.restore();
     }
   } else {
     const phase = (now / SCENE_LEN) % SCENES.length;

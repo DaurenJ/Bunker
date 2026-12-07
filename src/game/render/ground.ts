@@ -271,7 +271,75 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
 }
 
 
+// Нарисованный экран кинотеатра и лавки. Белое поле экрана — доли размера картинки.
+const CIN_W = 688;
+const CIN_WHITE = [0.1219, 0.2148, 0.8781, 0.7681] as const;
+const cinPics: { screen: Pic | null; bench: Pic | null } = { screen: null, bench: null };
+let cinStarted = false;
+function loadCinemaArt() {
+  if (cinStarted || typeof Image === "undefined") return;
+  cinStarted = true;
+  for (const [key, src] of [["screen", "sprites/cinema-screen.webp"], ["bench", "sprites/bench-1.webp"]] as const) {
+    const im = new Image();
+    im.onload = () => keepDecoded(im, (pic) => (cinPics[key] = pic));
+    im.src = asset(src);
+  }
+}
+
+function drawCinemaArt(ctx: CanvasRenderingContext2D, x: number, y: number, burning: boolean, now: number): boolean {
+  const scr = cinPics.screen;
+  const bench = cinPics.bench;
+  if (!scr || !bench) return false;
+  shadow(ctx, x, y + 20, 330, 90);
+  ctx.fillStyle = "rgba(92, 78, 48, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 20, 350, 200, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const h = CIN_W * (scr.height / scr.width);
+  const left = x - CIN_W / 2;
+  const top = y + 14 - h;
+  if (burning) ctx.filter = "brightness(0.45) sepia(0.7)";
+  ctx.drawImage(scr, left, top, CIN_W, h);
+  ctx.filter = "none";
+  const px = left + CIN_WHITE[0] * CIN_W;
+  const py = top + CIN_WHITE[1] * h;
+  const pw = (CIN_WHITE[2] - CIN_WHITE[0]) * CIN_W;
+  const ph = (CIN_WHITE[3] - CIN_WHITE[1]) * h;
+  paintCinemaPicture(ctx, px - 1, py - 1, pw + 2, ph + 2, now, burning);
+  if (burning) {
+    for (let i = 0; i < 6; i++) drawFire(ctx, px + 40 + i * (pw - 80) / 5, py + ph - 10 - (i % 2) * 14, 1.6, Math.sin(now * 14 + i));
+  } else {
+    // Свет экрана ложится на землю перед зрителями.
+    const gl = ctx.createLinearGradient(0, y - 10, 0, y + 170);
+    gl.addColorStop(0, "rgba(255, 236, 170, 0.16)");
+    gl.addColorStop(1, "rgba(255, 236, 170, 0)");
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.moveTo(px, y - 10);
+    ctx.lineTo(px + pw, y - 10);
+    ctx.lineTo(px + pw + 70, y + 170);
+    ctx.lineTo(px - 70, y + 170);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Лавки рядами, проход посередине.
+  const bw = 112;
+  const bh = bw * (bench.height / bench.width);
+  if (burning) ctx.filter = "brightness(0.5) sepia(0.6)";
+  for (let row = 0; row < 4; row++) {
+    const by = y + 34 + row * 42;
+    for (const cx of [x - 74, x + 74]) {
+      shadow(ctx, cx, by + bh * 0.42, bw * 0.46, 6);
+      ctx.drawImage(bench, cx - bw / 2, by - bh / 2, bw, bh);
+    }
+  }
+  ctx.filter = "none";
+  return true;
+}
+
 export function drawCinema(ctx: CanvasRenderingContext2D, x: number, y: number, burning: boolean, now: number) {
+  loadCinemaArt();
+  if (drawCinemaArt(ctx, x, y, burning, now)) return;
   // Площадка: тень и утоптанная земля вокруг экрана и мест.
   shadow(ctx, x, y + 20, 330, 90);
   ctx.fillStyle = "rgba(92, 78, 48, 0.3)";
