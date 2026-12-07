@@ -323,6 +323,7 @@ export const lifecycleMethods = {
     this.clearCorpses();
     for (const f of this.floaters) f.alive = false;
     this.bolts = [];
+    this.quakes = [];
     this.covers = [];
     if (opts.attract) {
       this.plantScenery();

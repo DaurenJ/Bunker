@@ -242,9 +242,39 @@ export const heroMethods = {
       const r = rad * (0.3 + this.rng() * 0.7);
       this.burst(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 2, 150, 120, 90, 0.7, 70);
     }
-    this.addGlow(p.x, p.y, rad, 0.35);
+    this.addGlow(p.x, p.y, rad, 0.6);
+    // Трещины: 11 ломаных лучей от места удара, у части — ответвление.
+    const cracks: number[][] = [];
+    const n = 11;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2 + (this.rng() - 0.5) * 0.4;
+      const len = rad * (0.6 + this.rng() * 0.45);
+      const pts = [p.x, p.y];
+      let a = a0;
+      for (let s = 1; s <= 5; s++) {
+        a += (this.rng() - 0.5) * 0.5;
+        const r = (len * s) / 5;
+        pts.push(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.8);
+      }
+      cracks.push(pts);
+      if (this.rng() < 0.5) {
+        const bx = pts[4]!;
+        const by = pts[5]!;
+        const ba = a0 + (this.rng() < 0.5 ? -0.7 : 0.7);
+        const bl = len * 0.3;
+        cracks.push([bx, by, bx + Math.cos(ba) * bl * 0.5, by + Math.sin(ba) * bl * 0.4, bx + Math.cos(ba + 0.2) * bl, by + Math.sin(ba + 0.2) * bl * 0.8]);
+      }
+    }
+    if (this.quakes.length > 3) this.quakes.shift();
+    this.quakes.push({ x: p.x, y: p.y, age: 0, rad, cracks });
+    // Камни и пыль разлетаются.
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      this.burst(p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 24, 2, 120 + this.rng() * 40, 100, 80, 0.8, 260);
+    }
+    this.flash = Math.min(0.5, this.flash + 0.3);
     events.push({ type: "sfx", name: "slam" });
-    this.kick(3, 6);
+    this.kick(3.5, 7);
   },
 
 

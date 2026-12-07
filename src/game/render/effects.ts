@@ -1,5 +1,5 @@
 import { liveText } from "../copy";
-import { Sim } from "../world";
+import { Sim, SLAM_AIR, QUAKE_LIFE } from "../world";
 import { paintTurret } from "../bunker";
 import { nearView } from "./light";
 
@@ -327,6 +327,118 @@ export function drawBolts(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.restore();
 }
 
+
+// Ульта «Удар». Под зомби: круг, куда приземлится герой, и трещины в земле (сначала светятся
+// раскалённым, потом темнеют и гаснут).
+function strokePts(ctx: CanvasRenderingContext2D, pts: number[], upto: number) {
+  const segs = (pts.length - 2) / 2;
+  const last = Math.max(0, Math.min(segs, upto * segs));
+  ctx.beginPath();
+  ctx.moveTo(pts[0]!, pts[1]!);
+  const whole = Math.floor(last);
+  for (let i = 1; i <= whole; i++) ctx.lineTo(pts[i * 2]!, pts[i * 2 + 1]!);
+  if (whole < segs) {
+    const f = last - whole;
+    const x0 = pts[whole * 2]!;
+    const y0 = pts[whole * 2 + 1]!;
+    ctx.lineTo(x0 + (pts[whole * 2 + 2]! - x0) * f, y0 + (pts[whole * 2 + 3]! - y0) * f);
+  }
+  ctx.stroke();
+}
+export function drawQuakeGround(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  if (sim.slamT > 0 && !sim.coop) {
+    const k = 1 - sim.slamT / SLAM_AIR;
+    const p = sim.player;
+    const rad = 200;
+    ctx.save();
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+    g.addColorStop(0, `rgba(255,140,40,${0.05 + k * 0.2})`);
+    g.addColorStop(0.85, `rgba(255,110,30,${0.08 + k * 0.22})`);
+    g.addColorStop(1, "rgba(255,110,30,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, rad, rad * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,190,90,${0.45 + k * 0.5})`;
+    ctx.lineWidth = 3 + k * 2;
+    ctx.setLineDash([18, 12]);
+    ctx.lineDashOffset = -t * 60;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, rad * (1.08 - k * 0.08), rad * 0.8 * (1.08 - k * 0.08), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (!sim.quakes.length) return;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const q of sim.quakes) {
+    if (!nearView(sim, q.x, q.y)) continue;
+    const grow = Math.min(1, q.age / 0.14);
+    const fade = q.age < QUAKE_LIFE - 0.5 ? 1 : Math.max(0, (QUAKE_LIFE - q.age) / 0.5);
+    const hot = Math.max(0, 1 - q.age / 0.7);
+    // Вмятина в центре.
+    const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 60);
+    g.addColorStop(0, `rgba(25,15,8,${0.55 * fade})`);
+    g.addColorStop(1, "rgba(25,15,8,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(q.x - 60, q.y - 60, 120, 120);
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = "rgba(22,14,8,0.7)";
+    ctx.lineWidth = 3.5;
+    for (const c of q.cracks) strokePts(ctx, c, grow);
+    if (hot > 0) {
+      ctx.strokeStyle = `rgba(255,${150 + hot * 80},${60 + hot * 60},${hot})`;
+      ctx.lineWidth = 2.2;
+      for (const c of q.cracks) strokePts(ctx, c, grow);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+// Над всеми: две ударные волны расходятся кольцами, вспышка в центре и кольцо пыли.
+export function drawQuakeWave(ctx: CanvasRenderingContext2D, sim: Sim) {
+  if (!sim.quakes.length) return;
+  ctx.save();
+  for (const q of sim.quakes) {
+    if (q.age > 0.8 || !nearView(sim, q.x, q.y)) continue;
+    if (q.age < 0.22) {
+      const a = 1 - q.age / 0.22;
+      const r = 70 + q.age * 300;
+      const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+      g.addColorStop(0, `rgba(255,245,215,${0.9 * a})`);
+      g.addColorStop(0.5, `rgba(255,170,70,${0.5 * a})`);
+      g.addColorStop(1, "rgba(255,120,40,0)");
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = g;
+      ctx.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    for (const [delay, col, wid] of [[0, "255,240,200", 16], [0.12, "255,150,60", 10]] as const) {
+      const age = q.age - delay;
+      if (age <= 0 || age > 0.55) continue;
+      const k = age / 0.55;
+      const r = q.rad * 1.3 * (1 - (1 - k) ** 3);
+      ctx.strokeStyle = `rgba(${col},${(1 - k) * 0.95})`;
+      ctx.lineWidth = wid * (1 - k) + 2;
+      ctx.beginPath();
+      ctx.ellipse(q.x, q.y, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Пыль кольцом.
+    const k = Math.min(1, q.age / 0.8);
+    const r = q.rad * (0.5 + k * 0.7);
+    ctx.fillStyle = `rgba(150,125,95,${0.32 * (1 - k)})`;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + i;
+      ctx.beginPath();
+      ctx.arc(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r * 0.8 - 8, 16 + k * 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 
 export function drawParticles(ctx: CanvasRenderingContext2D, sim: Sim) {
   for (const q of sim.particles) {

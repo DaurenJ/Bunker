@@ -105,6 +105,9 @@ export class Sim {
   /** Молнии шокера: цепочка точек (x,y парами) и сколько ещё живёт; рисуются в render/effects.ts. */
   bolts: { pts: number[]; life: number; max: number }[] = [];
 
+  /** Следы ульты «Удар»: трещины в земле и ударная волна (age — сколько прошло, с). */
+  quakes: { x: number; y: number; age: number; rad: number; cracks: number[][] }[] = [];
+
   orbit = { count: 0, radius: 58, dmg: 0, ang: 0, size: 8, level: 0 };
 
   bayonetAng: number[] = [];

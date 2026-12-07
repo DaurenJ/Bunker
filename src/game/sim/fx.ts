@@ -2,6 +2,8 @@
 import type { Sim } from "./core";
 
 // Частицы и всплывающие числа
+import { QUAKE_LIFE } from "./shared";
+
 export const fxMethods = {
 
   kick(this: Sim, add: number, cap: number): void {
@@ -147,6 +149,10 @@ export const fxMethods = {
     if (this.bolts.length) {
       for (const b of this.bolts) b.life -= dt;
       this.bolts = this.bolts.filter((b) => b.life > 0);
+    }
+    if (this.quakes.length) {
+      for (const q of this.quakes) q.age += dt;
+      this.quakes = this.quakes.filter((q) => q.age < QUAKE_LIFE);
     }
     for (const f of this.floaters) {
       if (!f.alive) continue;

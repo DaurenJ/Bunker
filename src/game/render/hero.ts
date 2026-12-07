@@ -423,12 +423,15 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   if (sim.heroHidden) return;
   if (!sim.coop) {
     // Ульта: герой подпрыгивает и с силой опускается.
-    const lift = sim.slamT > 0 ? Math.sin((1 - sim.slamT / SLAM_AIR) * Math.PI) * 46 : 0;
+    // Вверх плавно, вниз — резко (как будто герой с силой врезается в землю).
+    const k = sim.slamT > 0 ? 1 - sim.slamT / SLAM_AIR : 0;
+    const lift = sim.slamT > 0 ? (k < 0.6 ? Math.sin((k / 0.6) * Math.PI * 0.5) : 1 - ((k - 0.6) / 0.4) ** 2) * 90 : 0;
     if (lift > 0) {
       ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      const sh = 1 - lift / 140;
+      ctx.fillStyle = `rgba(0,0,0,${0.3 * sh})`;
       ctx.beginPath();
-      ctx.ellipse(sim.player.x, sim.player.y + 2, 16, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(sim.player.x, sim.player.y + 2, 18 * sh, 7 * sh, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.translate(0, -lift);
     }

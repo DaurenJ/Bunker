@@ -406,7 +406,9 @@ export const GUN_LEVEL = 3;
 /** Способности: импульс, огненное кольцо, ульта (удар о землю). Перезарядка, сек. */
 export const ABILITY_CD = [6, 12, 35] as const;
 /** Сколько герой в прыжке перед ударом о землю (сек). */
-export const SLAM_AIR = 0.42;
+export const SLAM_AIR = 0.55;
+/** Сколько держатся трещины после «Удара», с. */
+export const QUAKE_LIFE = 1.6;
 
 export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
