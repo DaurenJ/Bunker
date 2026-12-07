@@ -1935,7 +1935,7 @@ function drawRemains(ctx: Ctx, sim: Sim, t: number, lod: number) {
     ctx.translate(r.x, r.y);
     const born = 0.4 + 0.6 * clamp01(r.age / 0.9);
     ctx.scale(squash * born, born / squash);
-    const n = lod ? 2 : Math.min(7, 2 + Math.floor(Math.sqrt(r.mass) * 1.3));
+    const n = lod ? 2 : Math.min(11, 2 + Math.floor(Math.sqrt(r.mass) * 1.6));
     for (let i = 0; i < n; i++) {
       const a = zr(r.seed, i) * TAU;
       const d = i === 0 ? 0 : R * 0.5 * zr(r.seed, i + 9);
@@ -1960,6 +1960,16 @@ function drawRemains(ctx: Ctx, sim: Sim, t: number, lod: number) {
       const bx = Math.cos(back) * reach * 0.65;
       const by = Math.sin(back) * reach * 0.65;
       seg(ctx, 0, 0, bx, by, Math.max(1.6, R * 0.16), mix(pal.skin, "#6a1c28", 0.45));
+    }
+    // Чем больше ком, тем больше из него торчит рук: видно, сколько уже слиплось.
+    const extra = lod ? 0 : Math.min(4, Math.floor(Math.sqrt(r.mass) / 1.3));
+    for (let k = 0; k < extra; k++) {
+      const ea = ha + Math.PI * (0.55 + k * 0.42) * (k % 2 ? 1 : -1) + Math.sin(t * 3 + k + r.seed) * 0.25;
+      const er = R * (0.95 + 0.15 * Math.sin(t * 5 + k * 2 + r.seed));
+      const ex = Math.cos(ea) * er;
+      const ey = Math.sin(ea) * er * 0.85;
+      seg(ctx, Math.cos(ea) * R * 0.4, Math.sin(ea) * R * 0.34, ex, ey, Math.max(1.6, R * 0.13), mix(koloPal(r.skin + k * 3).skin, "#6a1c28", 0.35));
+      dot(ctx, ex, ey, Math.max(1.4, R * 0.09), mix(koloPal(r.skin + k * 3).skin, "#6a1c28", 0.2));
     }
     ctx.strokeStyle = BONE;
     ctx.lineWidth = Math.max(1, R * 0.07);

@@ -127,7 +127,8 @@ export const wavesMethods = {
     boss.cd = 1.2;
     if (kit.kind === "blob") {
       // размер и крепость зависят от того, сколько зомби слилось; все останки летят в босса
-      const mass = this.remainMass();
+      // Кусков стало больше (каждый зомби даёт ~2.5 массы) — делим, чтобы босс не стал толще прежнего.
+      const mass = this.remainMass() / 2.5;
       boss.r = kit.r + Math.min(30, mass * 0.32);
       boss.hp *= 0.88 + Math.min(0.3, mass * 0.004);
       boss.maxHp = boss.hp;

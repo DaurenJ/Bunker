@@ -9,7 +9,7 @@ export const REMAIN_MAX = 140;
 
 /** Радиус сгустка по массе: 1 зомби ≈ 9, 16 зомби ≈ 22, 50 зомби ≈ 35. */
 export function remainR(mass: number) {
-  return 5 + Math.sqrt(mass) * 4.2;
+  return 6 + Math.sqrt(mass) * 5.2;
 }
 
 const live: Remain[] = [];
@@ -40,7 +40,28 @@ export const remainsMethods = {
   /** Убитый зомби оставляет ком плоти. Вызывается из hurtEnemy. */
   leaveRemains(this: Sim, e: Enemy): void {
     if (e.boss || e.prize || e.kind === "ape" || e.kind === "block" || !this.blobFight()) return;
-    const mass = e.kind === "elite" ? 4 : e.kind === "brute" ? 2.5 : e.kind === "swarm" ? 0.5 : 1;
+    const mass = (e.kind === "elite" ? 4 : e.kind === "brute" ? 2.5 : e.kind === "swarm" ? 0.5 : 1) * 1.3;
+    // Отлетают ещё куски поменьше — потом сползаются обратно в общий ком.
+    const bits = e.kind === "swarm" ? 0 : e.kind === "elite" || e.kind === "brute" ? 3 : 2;
+    for (let i = 0; i < bits; i++) {
+      const bit = this.remains.find((r) => !r.alive);
+      if (!bit) break;
+      const a = this.rng() * Math.PI * 2;
+      const v = 110 + this.rng() * 90;
+      bit.alive = true;
+      bit.x = e.x + Math.cos(a) * 10;
+      bit.y = e.y + Math.sin(a) * 10;
+      bit.vx = Math.cos(a) * v;
+      bit.vy = Math.sin(a) * v;
+      bit.mass = 0.6;
+      bit.skin = (e.skin + i * 3) % 10;
+      bit.age = 0;
+      bit.pop = 0;
+      bit.re = 0.4 + this.rng() * 0.3;
+      bit.tref = null;
+      bit.rush = false;
+      bit.seed = e.gid * 7 + i + 1;
+    }
     const slot = this.remains.find((r) => !r.alive);
     if (!slot) {
       // место закончилось: кормим ближайший сгусток
@@ -196,7 +217,7 @@ export const remainsMethods = {
         if (r.tref) {
           tx = r.tref.x;
           ty = r.tref.y;
-          spd = 30 + Math.min(34, r.mass * 1.4);
+          spd = 50 + Math.min(40, r.mass * 1.6);
         }
       }
       const dx = tx - r.x;
