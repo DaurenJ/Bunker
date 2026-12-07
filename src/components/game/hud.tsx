@@ -54,13 +54,17 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
       {/* Верхняя полоса */}
       <div className="flex items-start justify-between gap-2">
         {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками */}
-        <div className="hud-chip flex min-w-0 items-center gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
-          <LevelBadge level={hud.level} xp={Math.round(xp * 100) / 100} />
-          <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <div className="hud-chip flex min-w-0 items-center gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
+            <LevelBadge level={hud.level} xp={Math.round(xp * 100) / 100} />
+            <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
+          </div>
+          {/* Оружие в руках — под жизнями */}
+          {!hud.ghost ? <ArmsChips weapons={hud.weapons} lang={lang} /> : null}
         </div>
 
         {/* Уровень: на узком экране — второй строкой по центру */}
-        <div className="absolute left-1/2 top-[calc(max(10px,env(safe-area-inset-top))+66px)] -translate-x-1/2 sm:static sm:flex sm:min-w-0 sm:flex-1 sm:translate-x-0 sm:justify-center">
+        <div className="absolute left-1/2 top-[calc(max(10px,env(safe-area-inset-top))+112px)] -translate-x-1/2 sm:static sm:flex sm:min-w-0 sm:flex-1 sm:translate-x-0 sm:justify-center">
           <StageBlock lang={lang} />
         </div>
 
@@ -98,10 +102,9 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
         </p>
       ) : null}
 
-      {/* Справа внизу: оружие в руках и три способности; левый нижний угол свободен для пальца. */}
+      {/* Справа внизу: две способности; левый нижний угол свободен для пальца. */}
       {!hud.ghost ? (
         <div className="absolute bottom-[max(12px,env(safe-area-inset-bottom))] right-[max(10px,env(safe-area-inset-right))] flex flex-col items-end gap-2 sm:right-4">
-          <ArmsChips weapons={hud.weapons} lang={lang} />
           <AbilityPad abil={hud.abil} coarse={!!coarse} lang={lang} onAbility={onAbility} />
         </div>
       ) : null}
@@ -219,7 +222,7 @@ const BossBar = memo(function BossBar({ lang }: { lang: Lang }) {
   if (!(hud.bossMax > 0 && hud.bossHp > 0)) return null;
   const k = Math.max(0, Math.min(1, hud.bossHp / hud.bossMax));
   return (
-    <div className="fade-in absolute inset-x-0 top-[calc(max(10px,env(safe-area-inset-top))+150px)] flex justify-center px-6 sm:top-[118px]">
+    <div className="fade-in absolute inset-x-0 top-[calc(max(10px,env(safe-area-inset-top))+196px)] flex justify-center px-6 sm:top-[118px]">
       <div className="w-full max-w-lg">
         <div className="mb-1 flex items-end justify-between">
           <span className="flex items-center gap-1.5 font-display text-sm uppercase tracking-wider text-danger text-stroke sm:text-base">
@@ -353,12 +356,6 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLo
   const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
   return (
     <div className="flex items-center gap-1.5">
-      {cards.map((w) => (
-        <div key={w.id} className="hud-chip relative grid size-9 place-items-center rounded-xl" title={WEAPON_COPY[w.id]?.name[lang]}>
-          <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />
-          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.id === "nova" ? (w.ammo ?? 0) : w.level}</span>
-        </div>
-      ))}
       <div className="hud-chip flex h-9 items-center gap-1.5 rounded-xl px-2" title={WEAPON_COPY[gun?.id ?? "pulse"]?.name[lang]}>
         <UpgradeGlyph id={gun?.id ?? "pulse"} size={22} className="text-accent-2" />
         {gun && gun.ammo != null && gun.mag ? (
@@ -372,6 +369,12 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLo
           <span className="font-display text-sm text-muted">∞</span>
         )}
       </div>
+      {cards.map((w) => (
+        <div key={w.id} className="hud-chip relative grid size-9 place-items-center rounded-xl" title={WEAPON_COPY[w.id]?.name[lang]}>
+          <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />
+          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent font-mono text-[9px] font-bold leading-none text-accent-fg">{w.id === "nova" ? (w.ammo ?? 0) : w.level}</span>
+        </div>
+      ))}
     </div>
   );
 });
