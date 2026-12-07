@@ -5,7 +5,7 @@ import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
 import { drawShip, drawTunnel } from "./scene";
 import { nearView } from "./light";
-import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawRim } from "./ground";
+import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawRim, fillOutsideZone } from "./ground";
 
 // Основной слой поля
 export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: number, h: number, zoom: number, dpr = 1) {
@@ -99,7 +99,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const car = sim.tunnelCar;
   const warm = ride && car && ride.where === "field" && ride.stage === "drive" ? Math.max(0, car.y - 230) : -1;
   sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm);
-  paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked);
+  paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
     const own = sim.weapons.find((wp) => wp.id === "turret");
@@ -117,13 +117,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   drawRim(ctx, sim, ARENA * sim.zoneR, nowS);
   if (sim.zoneR < 0.995) {
     const r = ARENA * sim.zoneR;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-4200, -4200, 8400, 8400);
-    traceEdge(ctx, r);
-    ctx.fillStyle = "rgba(168, 32, 22, 0.34)";
-    ctx.fill("evenodd");
-    ctx.restore();
+    fillOutsideZone(ctx, r, "rgba(168, 32, 22, 0.34)");
   }
 }
 

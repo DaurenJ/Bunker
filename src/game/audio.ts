@@ -412,24 +412,49 @@ export class AudioSys {
 
   private gunVariant(kind: BakedSnd, seed: number): AudioBuffer | null {
     if (!this.ctx) return null;
-    const ctx = this.ctx;
-    const [l, r] = bake(kind, ctx.sampleRate, seed);
-    const b = ctx.createBuffer(2, l.length, ctx.sampleRate);
-    b.getChannelData(0).set(l);
-    b.getChannelData(1).set(r);
+    const [l, r] = bake(kind, this.ctx.sampleRate, seed);
+    return this.addGunBuf(kind, l, r);
+  }
+
+  private addGunBuf(kind: BakedSnd, l: Float32Array, r: Float32Array): AudioBuffer | null {
+    if (!this.ctx) return null;
     let list = this.gunBufs.get(kind);
     if (!list) this.gunBufs.set(kind, (list = []));
+    if (list.length >= 4) return null;
+    const b = this.ctx.createBuffer(2, l.length, this.ctx.sampleRate);
+    b.getChannelData(0).set(l);
+    b.getChannelData(1).set(r);
     list.push(b);
     return b;
   }
 
   /**
-   * Просчитать звуки выстрелов заранее: по одному варианту в свободное время,
-   * чтобы ни один кадр не замер (на телефоне один вариант — около десятой доли секунды).
+   * Просчитать звуки выстрелов заранее — в фоновом потоке, кадры игры не замирают.
+   * Нет потоков — по одному варианту в свободное время.
    */
   private warmGuns() {
+    if (!this.ctx) return;
     const jobs: [BakedSnd, number][] = [];
     for (let seed = 1; seed <= 4; seed++) for (const k of ["rifle", "auto", "boom", "launch", "toss", "shotgun", "thud", "pistol"] as BakedSnd[]) jobs.push([k, seed]);
+    try {
+      const w = new Worker(new URL("./gunWorker.ts", import.meta.url), { type: "module" });
+      let left = jobs.length;
+      w.onmessage = (e: MessageEvent<{ key: BakedSnd; l: Float32Array; r: Float32Array }>) => {
+        this.addGunBuf(e.data.key, e.data.l, e.data.r);
+        if (--left <= 0) w.terminate();
+      };
+      w.onerror = () => {
+        w.terminate();
+        this.warmGunsIdle(jobs);
+      };
+      for (const [key, seed] of jobs) w.postMessage({ key, sr: this.ctx.sampleRate, seed });
+      return;
+    } catch {
+      this.warmGunsIdle(jobs);
+    }
+  }
+
+  private warmGunsIdle(jobs: [BakedSnd, number][]) {
     const idle = (fn: () => void) =>
       typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60);
     const next = () => {

@@ -472,52 +472,88 @@ function hash1(i: number) {
 }
 
 
+// Край арены не меняется, пока не сжимается зона: контур и точки декораций считаем один раз на радиус.
+type RimCache = { r: number; edge: Path2D; outside: Path2D; tufts: Float32Array; items: Float32Array };
+let rimCache: RimCache | null = null;
+function rimFor(r: number): RimCache {
+  const key = Math.round(r);
+  if (rimCache && rimCache.r === key) return rimCache;
+  const edge = new Path2D();
+  const n = 260;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = edgeRad(r, a);
+    if (i === 0) edge.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else edge.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  edge.closePath();
+  const outside = new Path2D();
+  outside.rect(-4200, -4200, 8400, 8400);
+  outside.addPath(edge);
+  const tufts = new Float32Array(170 * 2);
+  for (let i = 0; i < 170; i++) {
+    const a = hash1(i) * Math.PI * 2;
+    const rr = edgeRad(r, a) - 4 - hash1(i + 400) * 46;
+    tufts[i * 2] = Math.cos(a) * rr;
+    tufts[i * 2 + 1] = Math.sin(a) * rr;
+  }
+  const items = new Float32Array(150 * 3);
+  for (let i = 0; i < 150; i++) {
+    const a = ((i + hash1(i) * 0.8) / 150) * Math.PI * 2;
+    const kind = hash1(i + 50);
+    const out = kind < 0.58 ? hash1(i + 70) * 12 - 4 : kind < 0.9 ? 14 + hash1(i + 70) * 26 : 26 + hash1(i + 70) * 40;
+    const rr = edgeRad(r, a) + out;
+    items[i * 3] = Math.cos(a) * rr;
+    items[i * 3 + 1] = Math.sin(a) * rr;
+    items[i * 3 + 2] = a;
+  }
+  rimCache = { r: key, edge, outside, tufts, items };
+  return rimCache;
+}
+
+/** Красная заливка за сжатой зоной (готовый контур из кэша). */
+export function fillOutsideZone(ctx: CanvasRenderingContext2D, r: number, color: string) {
+  const rim = rimFor(r);
+  ctx.fillStyle = color;
+  ctx.fill(rim.outside, "evenodd");
+}
+
 export function drawRim(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
+  const rim = rimFor(r);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(-4200, -4200, 8400, 8400);
-  traceEdge(ctx, r);
   ctx.fillStyle = "rgba(22, 28, 14, 0.55)";
-  ctx.fill("evenodd");
+  ctx.fill(rim.outside, "evenodd");
   ctx.lineJoin = "round";
   for (const [w, al] of [
     [64, 0.06],
     [38, 0.08],
     [20, 0.1],
   ] as const) {
-    ctx.beginPath();
-    traceEdge(ctx, r);
     ctx.strokeStyle = `rgba(30, 40, 16, ${al})`;
     ctx.lineWidth = w;
-    ctx.stroke();
+    ctx.stroke(rim.edge);
   }
-  ctx.beginPath();
-  traceEdge(ctx, r);
   ctx.strokeStyle = "rgba(58, 44, 26, 0.9)";
   ctx.lineWidth = 12;
-  ctx.stroke();
+  ctx.stroke(rim.edge);
   ctx.strokeStyle = "rgba(150, 122, 74, 0.8)";
   ctx.lineWidth = 3;
-  ctx.stroke();
+  ctx.stroke(rim.edge);
 
   for (let i = 0; i < 170; i++) {
-    const a = hash1(i) * Math.PI * 2;
-    const rr = edgeRad(r, a) - 4 - hash1(i + 400) * 46;
-    const x = Math.cos(a) * rr;
-    const y = Math.sin(a) * rr;
+    const x = rim.tufts[i * 2]!;
+    const y = rim.tufts[i * 2 + 1]!;
     if (!nearView(sim, x, y)) continue;
     paintTuft(ctx, x, y + 3, i * 1.7, t, sim.ground);
   }
 
   const n = 150;
   for (let i = 0; i < n; i++) {
-    const a = ((i + hash1(i) * 0.8) / n) * Math.PI * 2;
-    const kind = hash1(i + 50);
-    const out = kind < 0.58 ? hash1(i + 70) * 12 - 4 : kind < 0.9 ? 14 + hash1(i + 70) * 26 : 26 + hash1(i + 70) * 40;
-    const rr = edgeRad(r, a) + out;
-    const x = Math.cos(a) * rr;
-    const y = Math.sin(a) * rr;
+    const x = rim.items[i * 3]!;
+    const y = rim.items[i * 3 + 1]!;
     if (!nearView(sim, x, y)) continue;
+    const a = rim.items[i * 3 + 2]!;
+    const kind = hash1(i + 50);
     const sz = 0.7 + hash1(i + 90) * 0.9;
     if (kind < 0.58 && drawFieldObj(ctx, "rocks", x, y + 6 * sz, 30 * sz, 0, false, i % 2 === 1)) {
       // нарисованные камни

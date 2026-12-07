@@ -570,6 +570,8 @@ const GRASS: Record<FloraKind, GrassSet> = {
 
 // Пучки живой травы реже: под ними уже нарисованная трава, а каждый пучок стоит кадра.
 const CELL = 40;
+let liveKey = "";
+const liveOk = new Map<number, boolean>();
 
 /**
  * Живая трава: сплошной газон без пустых проплешин. Пучки стоят на смещённой
@@ -585,8 +587,14 @@ export function paintLiveGrass(
   right: number,
   bottom: number,
   blocked: (x: number, y: number) => boolean,
+  cacheKey = "",
 ) {
   const set = GRASS[kind];
+  // Растёт ли трава в клетке — неподвижно: шум земли и границы считаем один раз на клетку.
+  if (cacheKey !== liveKey) {
+    liveKey = cacheKey;
+    liveOk.clear();
+  }
   const c0 = Math.floor(left / CELL) - 1;
   const c1 = Math.ceil(right / CELL);
   const r0 = Math.floor(top / CELL);
@@ -603,10 +611,20 @@ export function paintLiveGrass(
       const bx = (cx + stagger + 0.2 + hash(id + 1) * 0.6) * CELL;
       const by = (cy + 0.25 + hash(id + 2) * 0.6) * CELL;
       if (bx < left || bx > right || by < top || by > bottom) continue;
-      if (blocked(bx, by)) continue;
-      const cover = groundCover(bx, by, kind);
-      if (cover < DIRT_EDGE - 0.02) continue;
-      if (cover < DIRT_EDGE + 0.12 && hash(id + 20) > (cover - DIRT_EDGE) / 0.14 + 0.15) continue;
+      let ok = cacheKey ? liveOk.get(id) : undefined;
+      if (ok === undefined) {
+        ok = !blocked(bx, by);
+        if (ok) {
+          const cover = groundCover(bx, by, kind);
+          if (cover < DIRT_EDGE - 0.02) ok = false;
+          else if (cover < DIRT_EDGE + 0.12 && hash(id + 20) > (cover - DIRT_EDGE) / 0.14 + 0.15) ok = false;
+        }
+        if (cacheKey) {
+          if (liveOk.size > 60000) liveOk.clear();
+          liveOk.set(id, ok);
+        }
+      }
+      if (!ok) continue;
 
       const w = wind(bx, by, t);
       const push = bend(bx, by, 22);
