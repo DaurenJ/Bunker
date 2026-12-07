@@ -431,7 +431,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       const sh = 1 - lift / 140;
       ctx.fillStyle = `rgba(0,0,0,${0.3 * sh})`;
       ctx.beginPath();
-      ctx.ellipse(sim.player.x, sim.player.y + 2, 18 * sh, 7 * sh, 0, 0, Math.PI * 2);
+      ctx.ellipse(sim.player.x, sim.player.y - 6, 18 * sh, 7 * sh, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.translate(0, -lift);
     }
@@ -1970,7 +1970,8 @@ function paintRobot(
   const sx = 12 + rig.spd * 0.018 + (1 - rig.mb) * 2;
   const sy = 4.4 + (1 - rig.mb) * 0.6;
   const k = 1 - air * 0.45;
-  shadow(ctx, p.x + 1.2 + rig.vsx * 0.012, p.y + 5 + rig.vsy * 0.004, sx * k, sy * k);
+  // Тень прямо под ступнями (ноги нарисованного героя кончаются выше точки p.y), иначе он будто висит в воздухе.
+  shadow(ctx, p.x + 1.2 + rig.vsx * 0.012, p.y - 6 + rig.vsy * 0.004, sx * k, sy * k);
   // Пока идёт — ноги смотрят по ходу, а оружие остаётся на цели
   const walkAng = moving ? Math.atan2(p.vy, p.vx) : ang;
   const sl = slot < 0 ? 0 : slot;
