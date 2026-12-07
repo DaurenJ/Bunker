@@ -94,8 +94,6 @@ export const loopMethods = {
       this.skillCd[i] = Math.max(0, (this.skillCd[i] ?? 0) - dt);
       this.skillLeft[i] = Math.max(0, (this.skillLeft[i] ?? 0) - dt);
     }
-    // F — то же, что первая способность (импульс).
-    if (actions.skill && !this.heli) this.castAbility(0, events);
     for (let i = 0; i < 3; i++) this.abilCd[i] = Math.max(0, (this.abilCd[i] ?? 0) - dt);
     if ((actions.ability ?? -1) >= 0 && !this.heli) this.castAbility(actions.ability!, events);
     this.stepSlam(dt, events);

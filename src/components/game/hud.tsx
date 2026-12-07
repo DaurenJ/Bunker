@@ -376,13 +376,16 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLo
   );
 });
 
+/** Где кнопка огненного кольца вокруг ульты: 180° — слева, 90° — сверху. */
+const RING_DEG = 140;
+
 const ABILITIES = [
   { ru: "Импульс", en: "Pulse", key: "Q" },
   { ru: "Кольцо", en: "Ring", key: "E" },
   { ru: "Удар", en: "Slam", key: "R" },
 ];
 
-/** Три способности как в MOBA: большая ульта в углу, две обычные дугой вокруг неё. */
+/** Две способности как в MOBA: большая ульта в углу, огненное кольцо слева-сверху от неё. */
 const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const big = coarse ? 82 : 72;
   const small = coarse ? 58 : 52;
@@ -395,9 +398,8 @@ const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: {
     return { right: cx - Math.cos(a) * r - small / 2, bottom: cy + Math.sin(a) * r - small / 2 };
   };
   return (
-    <div className="relative" style={{ width: Math.ceil(cx + r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((118 * Math.PI) / 180) * r + small / 2 + 14)) }}>
-      <AbilityButton i={0} cd={abil[0]?.cd ?? 0} max={abil[0]?.max ?? 1} size={small} pos={at(180)} coarse={coarse} lang={lang} onAbility={onAbility} />
-      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} size={small} pos={at(118)} coarse={coarse} lang={lang} onAbility={onAbility} />
+    <div className="relative" style={{ width: Math.ceil(cx - Math.cos((RING_DEG * Math.PI) / 180) * r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((RING_DEG * Math.PI) / 180) * r + small / 2 + 14)) }}>
+      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} size={small} pos={at(RING_DEG)} coarse={coarse} lang={lang} onAbility={onAbility} />
       <AbilityButton i={2} cd={abil[2]?.cd ?? 0} max={abil[2]?.max ?? 1} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
     </div>
   );

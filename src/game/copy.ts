@@ -35,8 +35,8 @@ export const STR = {
   motion: { ru: "Меньше движения", en: "Reduce motion" },
   lang: { ru: "Язык", en: "Language" },
   hint: {
-    ru: "WASD — ход · Q E R — способности · стреляет сам",
-    en: "WASD to move · Q E R abilities · auto fire",
+    ru: "WASD — ход · E R — способности · стреляет сам",
+    en: "WASD to move · E R abilities · auto fire",
   },
   hintTouch: {
     ru: "Стик — ход · кнопки справа — способности · стреляет сам",

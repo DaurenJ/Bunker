@@ -1,6 +1,7 @@
 import type { Actions } from "./types";
 
-const ABILITY_KEYS = ["KeyQ", "KeyE", "KeyR"];
+// Способности: E — огненное кольцо, R — удар о землю (первой способности, импульса, больше нет).
+const ABILITY_KEYS = ["", "KeyE", "KeyR"];
 const GAME_CODES = new Set([
   "KeyW",
   "KeyA",
@@ -156,7 +157,7 @@ export class Input {
     // Способности: кнопки на экране или Q / E / R.
     let held = -1;
     ABILITY_KEYS.forEach((k, i) => {
-      if (keys.has(k)) held = i;
+      if (k && keys.has(k)) held = i;
     });
     let ability = this.abilityQueued;
     if (ability < 0 && held >= 0 && held !== this.abilityHeld) ability = held;
@@ -173,7 +174,7 @@ export class Input {
     if (e.code === "Escape" || e.code === "KeyP") this.pauseQueued = true;
     if (e.code === "KeyF") this.skillQueued = true;
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") this.pickQueued = Number(e.code.slice(5)) - 1;
-    const ab = ABILITY_KEYS.indexOf(e.code);
+    const ab = e.code ? ABILITY_KEYS.indexOf(e.code) : -1;
     if (ab >= 0) this.abilityQueued = ab;
     if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") this.dodgeQueued = true;
     if (GAME_CODES.has(e.code)) e.preventDefault();

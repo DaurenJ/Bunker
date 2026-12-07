@@ -152,6 +152,8 @@ export const heroMethods = {
 
   /** Способности: 0 — импульс вперёд, 1 — огненное кольцо, 2 — ульта: прыжок и удар о землю. */
   castAbility(this: Sim, i: number, events: SimEvent[]): void {
+    // Импульса (способность 0) больше нет: остались огненное кольцо и удар о землю.
+    if (i === 0) return;
     if (this.attract || this.heroHidden || (this.abilCd[i] ?? 1) > 0 || this.slamT > 0) return;
     const p = this.player;
     if (!this.slot0in || !p.alive || p.dying || p.away) return;
