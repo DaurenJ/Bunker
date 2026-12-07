@@ -23,7 +23,7 @@ export const objectiveMethods = {
     // Только открытые уровни; сюжетные сцены (улица, туннель, бункер) не трогаем.
     if (this.stageN < 7 || this.attract) return;
     const rule = stageDef(this.stageN).rule;
-    if (stageDef(this.stageN).boss === "blob") {
+    if (this.stageN === 7) {
       this.objKind = "remains";
       this.objName = "Останки";
       this.objGoal = 8;

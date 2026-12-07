@@ -1,4 +1,4 @@
-import { stageDef, STAGE_COUNT } from "../stages";
+import { remainsStage, REMAINS_FROM, stageDef, STAGE_COUNT } from "../stages";
 import { waveBudget } from "../upgrades";
 import { rollMod } from "../runmods";
 import { PLAYER_R, type Ally, type SimEvent } from "./shared";
@@ -33,7 +33,8 @@ export const wavesMethods = {
       this.bannerT = 2.8;
     }
     this.restT = 0;
-    this.clearRemains();
+    // Останки переходят с уровня на уровень (7 → 11), растут и в конце встают боссом.
+    if (!remainsStage(n) || n === REMAINS_FROM) this.clearRemains();
     if (n <= 2) this.enterStreet(n === 1);
     else if (n === 3) this.enterTunnel();
     else if (n === 4) this.enterFieldDrive();
@@ -128,9 +129,10 @@ export const wavesMethods = {
     if (kit.kind === "blob") {
       // размер и крепость зависят от того, сколько зомби слилось; все останки летят в босса
       // Кусков стало больше (каждый зомби даёт ~2.5 массы) — делим, чтобы босс не стал толще прежнего.
-      const mass = this.remainMass() / 2.5;
-      boss.r = kit.r + Math.min(30, mass * 0.32);
-      boss.hp *= 0.88 + Math.min(0.3, mass * 0.004);
+      // Копилось 5 уровней — делим сильнее, но последний босс крепче.
+      const mass = this.remainMass() / 5;
+      boss.r = kit.r + Math.min(34, mass * 0.3);
+      boss.hp *= 2.1 * (0.88 + Math.min(0.3, mass * 0.004));
       boss.maxHp = boss.hp;
       boss.phase = 0;
       boss.atk = 0;

@@ -1,4 +1,4 @@
-import { stageDef } from "../stages";
+import { remainsStage, stageDef } from "../stages";
 import { clampDisk, type Enemy, type Remain, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
@@ -9,7 +9,7 @@ export const REMAIN_MAX = 140;
 
 /** Радиус сгустка по массе: 1 зомби ≈ 9, 16 зомби ≈ 22, 50 зомби ≈ 35. */
 export function remainR(mass: number) {
-  return 6 + Math.sqrt(mass) * 5.2;
+  return Math.min(78, 6 + Math.sqrt(mass) * 5.2);
 }
 
 const live: Remain[] = [];
@@ -23,8 +23,9 @@ export const remainsMethods = {
 
   /** Идёт ли сейчас бой, в котором останки что-то значат. */
   blobFight(this: Sim): boolean {
-    if (this.attract || stageDef(this.stageN).boss !== "blob") return false;
-    return this.phase === "wave" || (this.phase === "boss" && this.bossAlive);
+    if (this.attract || !remainsStage(this.stageN)) return false;
+    if (this.phase === "wave") return true;
+    return this.phase === "boss" && this.bossAlive && stageDef(this.stageN).boss === "blob";
   },
 
 
