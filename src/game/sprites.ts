@@ -8,6 +8,7 @@ import { loadFacadeArt, loadRoofArt } from "./city/facadeArt";
 import { loadGroundArt } from "./city/ground";
 import { loadSmallArt } from "./city/smallArt";
 import { loadGirlArt } from "./render/girlArt";
+import { loadGunnerArt } from "./render/gunnerArt";
 import { loadFieldArt } from "./render/fieldArt";
 import { loadZombieArt } from "./render/zombieArt";
 import { loadHeli, loadHeroCar, loadTunnelPile, loadWrecks } from "./render/heroCar";
@@ -64,6 +65,7 @@ export function loadArt() {
   loadGroundArt();
   loadSmallArt();
   loadGirlArt();
+  loadGunnerArt();
   loadFieldArt();
   loadZombieArt();
   pending = (async () => {

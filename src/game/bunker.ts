@@ -5,7 +5,7 @@
 import { cot } from "./bunkerInterior";
 import { fieldObj } from "./render/fieldArt";
 import { BUNKER_MOUNT_Y } from "./sim/shared";
-import { drawGirl } from "./render/girlArt";
+import { drawGunner } from "./render/gunnerArt";
 
 export { drawBunkerInside } from "./bunkerInterior";
 
@@ -600,16 +600,11 @@ export function paintTurret(
 
   if (behind) barrels();
 
-  // Механик сидит за турелью: ноги прячет купол, при выстреле её трясёт отдачей.
-  if (gunner) {
-    ctx.save();
-    const k = 0.74 * s;
-    const jolt = kick * 1.6;
-    ctx.translate(hx - fx * (2 + jolt), hy - 3 * s - Math.abs(fy) * jolt * 0.5);
-    ctx.scale(k, k);
-    drawGirl(ctx, "weld", kick > 0.5 ? 1 : 0, 0, 0, fx < 0, 0, false);
-    ctx.restore();
-  }
+  // Механик за турелью: турель смотрит вниз — сидит за куполом лицом к нам (ноги прячет купол),
+  // смотрит вверх — сидит перед куполом спиной к нам. При выстреле — кадры отдачи.
+  const seat = gunner ? (kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : t % 7 < 1.1 ? 6 + Math.floor((t % 7) / 0.55) : Math.floor(t * 2) % 2) : 0;
+  const up = fy < 0;
+  if (gunner && !up) drawGunner(ctx, "front", seat, hx - fx * 3 * s, hy - 5 * s, 0.78 * s);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
@@ -642,6 +637,7 @@ export function paintTurret(
   ctx.fill();
 
   if (!behind) barrels();
+  if (gunner && up) drawGunner(ctx, "back", seat, hx - fx * 4 * s, hy + 15 * s, 0.78 * s);
 
   // Удар по турели: белая вспышка.
   if (hurt > 0) {
