@@ -99,16 +99,10 @@ function tintCache(color: string, mask: HTMLCanvasElement) {
 export function drawScreenFx(ctx: CanvasRenderingContext2D, sim: Sim, w: number, h: number, t: number, reduced: boolean) {
   if (sim.attract) return;
   const p = sim.player;
-  const ratio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
   // Ранение: красная рамка вспыхивает и гаснет.
   const hurt = Math.min(1, p.hurtT / 0.42);
   if (hurt > 0) tintEdges(ctx, w, h, "#d0202a", hurt * 0.55);
-  // Мало жизни: рамка бьётся как сердце.
-  if (p.alive && !p.dying && ratio < 0.34) {
-    const beat = reduced ? 0.5 : Math.pow(Math.max(0, Math.sin(t * (ratio < 0.18 ? 9 : 6.5))), 6);
-    const danger = (0.34 - ratio) / 0.34;
-    tintEdges(ctx, w, h, "#a3101c", 0.22 + danger * 0.35 + beat * 0.3 * (0.5 + danger));
-  }
+  // Мало жизни: экран не краснеет — хватает сердечек в углу.
   // «Раж» после призового зомби: золотая рамка.
   if (sim.rush > 0) {
     const k = Math.min(1, sim.rush / 1.2);

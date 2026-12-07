@@ -23,6 +23,8 @@ type Spec = {
   tailLp: number;
   slap: number;
   drive: number;
+  /** Передёргивание помпы после выстрела («чик-чак»), громкость; 0 — нет. */
+  pump?: number;
 };
 
 const SPECS: Record<GunKind, Spec> = {
@@ -31,7 +33,8 @@ const SPECS: Record<GunKind, Spec> = {
   // Очередь: короче и суше, чтобы частые выстрелы не сливались в кашу.
   auto: { len: 0.6, crack: 2.2, crackHp: 1900, crackTau: 0.007, body: 0.75, bodyLp: 1100, bodyTau: 0.03, thump: 0.42, thumpF: 200, thumpTau: 0.035, mech: 0.12, mechAt: 0.035, tail: 0.13, tailTau: 0.16, tailLp: 1500, slap: 0.18, drive: 1.6 },
   pistol: { len: 0.7, crack: 2.4, crackHp: 2200, crackTau: 0.008, body: 0.6, bodyLp: 1300, bodyTau: 0.028, thump: 0.35, thumpF: 220, thumpTau: 0.045, mech: 0.2, mechAt: 0.04, tail: 0.14, tailTau: 0.2, tailLp: 1700, slap: 0.22, drive: 1.5 },
-  shotgun: { len: 1.2, crack: 2.0, crackHp: 1200, crackTau: 0.014, body: 1.1, bodyLp: 700, bodyTau: 0.075, thump: 0.7, thumpF: 160, thumpTau: 0.07, mech: 0.0, mechAt: 0, tail: 0.26, tailTau: 0.36, tailLp: 1100, slap: 0.32, drive: 1.9 },
+  // Дробовик: тяжёлый широкий «бабах» с ударом в грудь, длинное эхо и помпа «чик-чак».
+  shotgun: { len: 1.3, crack: 2.7, crackHp: 1500, crackTau: 0.013, body: 1.5, bodyLp: 1500, bodyTau: 0.095, thump: 1.15, thumpF: 135, thumpTau: 0.12, mech: 0.0, mechAt: 0, tail: 0.3, tailTau: 0.45, tailLp: 1300, slap: 0.38, drive: 2.0, pump: 0.22 },
   thud: { len: 0.6, crack: 0.25, crackHp: 900, crackTau: 0.01, body: 0.9, bodyLp: 500, bodyTau: 0.05, thump: 1.1, thumpF: 110, thumpTau: 0.09, mech: 0.1, mechAt: 0.06, tail: 0.08, tailTau: 0.18, tailLp: 800, slap: 0.1, drive: 1.4 },
 };
 
@@ -149,6 +152,31 @@ export function renderGun(kind: GunKind, sr: number, seed: number): [Float32Arra
       emn *= dmn;
     }
     dry[i] = s;
+  }
+
+  // Помпа: затвор назад («чик») и вперёд («чак») — сухой шум, звон металла и глухой стук цевья.
+  if (sp.pump) {
+    for (const [at, amp] of [[0.36, 0.8], [0.49, 1]] as const) {
+      const i0 = Math.floor(v(at) * sr);
+      const len = Math.floor(0.06 * sr);
+      const nb = biquad("bp", v(2600), 1.2, sr);
+      const tones = [v(1900), v(3300), v(5200)].map((f) => (2 * Math.PI * f) / sr);
+      const dn = Math.exp(-1 / (0.007 * sr));
+      const dr = Math.exp(-1 / (0.022 * sr));
+      const dk = Math.exp(-1 / (0.014 * sr));
+      let en = 1;
+      let er = 1;
+      let ek = 1;
+      for (let k = 0; k < len && i0 + k < n; k++) {
+        let m = nb(r()) * 2.2 * en;
+        for (let j = 0; j < tones.length; j++) m += Math.sin(tones[j]! * k) * (0.35 / (j + 1)) * er;
+        m += Math.sin(((2 * Math.PI * 240) / sr) * k) * 0.6 * ek;
+        dry[i0 + k]! += m * amp * sp.pump;
+        en *= dn;
+        er *= dr;
+        ek *= dk;
+      }
+    }
   }
 
   // Эхо улицы: два отражения от стен и мягкий хвост — у каждого канала свой.
