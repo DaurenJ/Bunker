@@ -148,7 +148,13 @@ export const wavesMethods = {
     this.banner = name;
     this.bannerT = 2.4;
     this.stageT = 0;
-    if (this.stageN === 8) {
+    if (this.stageN === 7) {
+      // Вожак на 7-м: меньше и слабее, чем был в финале.
+      boss.hp *= 0.5;
+      boss.maxHp = boss.hp;
+      boss.r *= 0.8;
+      boss.dmg = Math.round(boss.dmg * 0.75);
+    } else if (this.stageN === 8) {
       boss.speed *= 1.5;
       boss.r *= 0.88;
       this.ringBossAdds(boss, "dart", 4, 70);

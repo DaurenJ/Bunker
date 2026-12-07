@@ -27,7 +27,7 @@ export const STAGE_LOOP: StageDef[] = [
   { biome: "day", name: { ru: "Поле", en: "The Field" }, wave: 18, boss: "titan", bossTitle: { ru: "Пахарь", en: "The Plowman" }, rule: "slow" },
   { biome: "day", name: { ru: "Врата бункера", en: "Bunker Gate" }, wave: 28, boss: "core", bossTitle: { ru: "Реактор", en: "The Reactor" }, rule: "hop" },
   { biome: "day", name: { ru: "Глубины бункера", en: "Bunker Depths" }, wave: 44, boss: "howler", bossTitle: { ru: "Ревун", en: "The Howler" }, rule: "fat" },
-  { biome: "day", name: { ru: "Трясина", en: "The Mire" }, wave: 30, boss: "titan", bossTitle: { ru: "Болотник", en: "The Bogman" }, rule: "slow" },
+  { biome: "day", name: { ru: "Трясина", en: "The Mire" }, wave: 30, boss: "elite", bossTitle: { ru: "Вожак", en: "The Alpha" }, rule: "slow" },
   { biome: "dusk", name: { ru: "Сумеречный рывок", en: "Dusk Rush" }, wave: 40, boss: "hydra", bossTitle: { ru: "Рывок", en: "The Rush" }, rule: "fast" },
   { biome: "dusk", name: { ru: "Кислотный дождь", en: "Acid Rain" }, wave: 36, boss: "core", bossTitle: { ru: "Матка роя", en: "Swarm Mother" }, rule: "spit" },
   { biome: "night", name: { ru: "Ночь гигантов", en: "Night of Giants" }, wave: 32, boss: "howler", bossTitle: { ru: "Тень", en: "The Shade" }, rule: "fat" },
