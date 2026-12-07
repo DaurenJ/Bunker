@@ -259,10 +259,11 @@ export const lootMethods = {
             hero.facing = Math.atan2(g.y - hero.y, g.x - hero.x);
             if (hero.eat <= 0) {
               g.alive = false;
-              const gain = Math.min(g.val, Math.max(0, hero.maxHp - hero.hp));
+              // Аптечка — ровно одно целое сердечко (треть запаса здоровья).
+              const gain = Math.min(hero.maxHp / 3, Math.max(0, hero.maxHp - hero.hp));
               if (gain > 0) {
-                hero.hp += gain;
-                this.float(`+${Math.round(gain)}`, hero.x, hero.y - 18, 90, 210, 110);
+                hero.hp = Math.min(hero.maxHp, hero.hp + gain);
+                this.floatBig("+1 ♥", hero.x, hero.y - 40, 255, 90, 110);
               }
               hero.eat = 0;
               hero.meal = 0;
@@ -274,8 +275,8 @@ export const lootMethods = {
           }
         } else if (d < 26 && p.alive && !p.dying) {
           g.alive = false;
-          const gain = Math.min(g.val, Math.max(0, p.maxHp - p.hp));
-          if (gain > 0) p.hp += gain;
+          const gain = Math.min(p.maxHp / 3, Math.max(0, p.maxHp - p.hp));
+          if (gain > 0) p.hp = Math.min(p.maxHp, p.hp + gain);
           events.push({ type: "sfx", name: "pickup" });
         }
         const heart = this.offScreen(g.x, g.y);
