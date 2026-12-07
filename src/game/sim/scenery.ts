@@ -537,8 +537,12 @@ export const sceneryMethods = {
 
   hitCover(this: Sim, x: number, y: number, rad: number, dmg: number): boolean {
     for (const c of coversNear(this.covers, x, y, rad, nearHit)) {
-      if (c.wall) continue;
+      if (c.wall && !(c.solid && !c.grate)) continue;
       if (Math.hypot(x - c.x, y - c.y) > c.r + rad) continue;
+      if (c.wall) {
+        this.burst(x, y, 3, 255, 220, 150, 0.18, 70);
+        return true;
+      }
       if (c.ghost) return true;
       c.hp -= dmg;
       c.hit = 0.28;

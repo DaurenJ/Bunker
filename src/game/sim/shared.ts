@@ -239,7 +239,7 @@ export type Ally = {
   rt: number;
 };
 
-export type Cover = { alive: boolean; x: number; y: number; r: number; hp: number; max: number; hit: number; burn: number; tree: boolean; wall?: boolean; prop?: number; ghost?: boolean; /** Метка выборки из сетки (служебное). */ q?: number };
+export type Cover = { alive: boolean; x: number; y: number; r: number; hp: number; max: number; hit: number; burn: number; tree: boolean; wall?: boolean; /** Сплошная стена (бункер): пули, молния и огонь сквозь неё не проходят. */ solid?: boolean; /** Решётка: стена для ходьбы, но стрелять сквозь неё можно. */ grate?: boolean; prop?: number; ghost?: boolean; /** Метка выборки из сетки (служебное). */ q?: number };
 
 // Сетка укрытий: в городе их сотни, а зомби, герой и пули проверяют только ближайшие клетки.
 const COVER_CELL = 128;

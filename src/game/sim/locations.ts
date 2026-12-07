@@ -351,26 +351,26 @@ export const locationsMethods = {
   },
 
 
-  wallAt(this: Sim, x: number, y: number): void {
-    this.covers.push({ alive: true, x, y, r: WALL_R, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true });
+  wallAt(this: Sim, x: number, y: number, solid = false): void {
+    this.covers.push({ alive: true, x, y, r: WALL_R, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid });
   },
 
 
-  wallLine(this: Sim, x0: number, y0: number, x1: number, y1: number, gapX = 0, gapY = 0, gap = 0): void {
+  wallLine(this: Sim, x0: number, y0: number, x1: number, y1: number, gapX = 0, gapY = 0, gap = 0, solid = false): void {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const n = Math.max(1, Math.round(d / WALL_STEP));
     for (let i = 0; i <= n; i++) {
       const x = x0 + ((x1 - x0) * i) / n;
       const y = y0 + ((y1 - y0) * i) / n;
       if (gap > 0 && Math.hypot(x - gapX, y - gapY) < gap) continue;
-      this.wallAt(x, y);
+      this.wallAt(x, y, solid);
     }
   },
 
 
   buildBunkerWalls(this: Sim): void {
     this.covers = [];
-    for (const [x0, y0, x1, y1, gx, gy, gap] of BUNKER_WALL_LINES) this.wallLine(x0, y0, x1, y1, gx, gy, gap);
+    for (const [x0, y0, x1, y1, gx, gy, gap] of BUNKER_WALL_LINES) this.wallLine(x0, y0, x1, y1, gx, gy, gap, true);
   },
 
 

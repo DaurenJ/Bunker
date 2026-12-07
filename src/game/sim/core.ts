@@ -64,6 +64,11 @@ export class Sim {
 
   frozen = false;
 
+  /** Внутри бункера: стены сплошные, стрелять сквозь них нельзя (кроме решёток). */
+  get solidWalls(): boolean {
+    return this.indoors && !this.street && !this.tunnel;
+  }
+
   player: PlayerState = makePlayer();
 
   weapons: WeaponState[] = [];

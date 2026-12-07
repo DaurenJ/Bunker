@@ -212,7 +212,10 @@ export const progressMethods = {
     const ux = dx / len;
     const uy = dy / len;
     for (const c of this.covers) {
-      if (!c.alive || c.wall) continue;
+      if (!c.alive) continue;
+      // Стены бункера сплошные (кроме решёток); прочие стены — только для ходьбы.
+      const block = c.wall ? c.solid && !c.grate : true;
+      if (!block) continue;
       const cx = c.x - x;
       const cy = c.y - y;
       const t = cx * ux + cy * uy;
@@ -220,7 +223,7 @@ export const progressMethods = {
       const tc = Math.min(t, reach);
       const px = cx - ux * tc;
       const py = cy - uy * tc;
-      if (px * px + py * py < c.r * c.r * 0.7) {
+      if (px * px + py * py < c.r * c.r * (c.wall ? 1 : 0.7)) {
         // сам стрелок или зомби внутри препятствия — это не преграда
         if (cx * cx + cy * cy < c.r * c.r) continue;
         const ex = c.x - e.x;

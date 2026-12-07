@@ -165,6 +165,7 @@ export const projectilesMethods = {
     const sinA = Math.sin(ang);
     this.forNear(p.x, p.y, reach, (e) => {
       if (e.kind === "ape") return;
+      if (this.solidWalls && !this.shotClear(p.x, p.y, e)) return;
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const dist2 = dx * dx + dy * dy;
@@ -335,7 +336,7 @@ export const projectilesMethods = {
         const dx = e.x - cx;
         const dy = e.y - cy;
         const d2 = dx * dx + dy * dy;
-        if (d2 < bestD) {
+        if (d2 < bestD && (!this.solidWalls || this.shotClear(cx, cy, e))) {
           bestD = d2;
           best = e;
         }
@@ -371,6 +372,10 @@ export const projectilesMethods = {
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      if (this.solidWalls && this.hitCover(b.x - b.vx * dt * 0.5, b.y - b.vy * dt * 0.5, b.r, 0)) {
+        b.alive = false;
+        continue;
+      }
       if (this.hitCover(b.x, b.y, b.r, 8 + b.dmg * 0.15)) {
         b.alive = false;
         continue;
