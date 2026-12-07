@@ -2265,12 +2265,25 @@ function easeOut(u: number) {
 
 /** Одно тело. Всё считается по возрасту: падение, подскок, судороги, отлетевшая голова, таяние. */
 function drawCorpse(ctx: Ctx, c: CorpseView, t: number, lod: number) {
-  if ((!c.boss || BOSS_ART.has(c.kind)) && !c.prize && !c.melt && zombieArtFor(c.kind)) {
-    // лужа под телом — как у остальных
+  if ((!c.boss || BOSS_ART.has(c.kind)) && zombieArtFor(c.kind)) {
+    // лужа под телом — как у остальных; у тающих (уровни с останками) розовая, у золотого золотая
     const pu = easeOut(clamp01(c.age / 1.0));
     const pa = clamp01((c.life - c.age) / 1.0);
-    ell(ctx, c.x, c.y + c.r * 0.6, c.r * (0.25 + 1.1 * pu), c.r * (0.1 + 0.4 * pu), `rgba(74, 12, 20, ${0.45 * pa})`);
-    if (drawZombie1Corpse(ctx, c)) return;
+    const pk = c.melt ? "150, 30, 52" : c.prize ? "230, 170, 40" : "74, 12, 20";
+    ell(ctx, c.x, c.y + c.r * 0.6, c.r * (0.25 + 1.1 * pu), c.r * (0.1 + 0.4 * pu), `rgba(${pk}, ${0.45 * pa})`);
+    // Тающее тело оседает в лужу плоти.
+    const melt = c.melt ? clamp01((c.age - 0.45) / 0.6) : 0;
+    if (drawZombie1Corpse(ctx, c, melt)) {
+      if (c.prize) {
+        const ba = clamp01((c.life - c.age) / 0.7);
+        for (let i = 0; i < 5; i++) {
+          const sa = c.age * 4 + i * 1.3;
+          const sr = c.r * (0.5 + c.age * 0.7);
+          dot(ctx, c.x + Math.cos(sa) * sr, c.y - c.r * 0.2 + Math.sin(sa) * sr * 0.6 - c.age * c.r * 0.5, 2.2, `rgba(255, 238, 150, ${0.9 * ba})`);
+        }
+      }
+      return;
+    }
   }
   const R = c.r;
   const a = c.age;

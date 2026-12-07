@@ -149,7 +149,7 @@ export function drawZombie1(ctx: CanvasRenderingContext2D, kind: string, e: Z, t
 }
 
 /** Труп обычного зомби: падает (кадры смерти), лежит, тает. */
-export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { kind: string; x: number; y: number; r: number; age: number; life: number; dir: number; seed: number }): boolean {
+export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { kind: string; x: number; y: number; r: number; age: number; life: number; dir: number; seed: number }, melt = 0): boolean {
   if (!atlases[c.kind]) return false;
   const fallT = 0.55;
   const k = Math.min(1, c.age / fallT);
@@ -158,6 +158,17 @@ export function drawZombie1Corpse(ctx: CanvasRenderingContext2D, c: { kind: stri
   // Падает от героя: удар справа — падает влево.
   const left = Math.cos(c.dir) < 0 || (Math.abs(Math.cos(c.dir)) < 0.25 && c.seed % 2 < 1);
   const alpha = Math.max(0, Math.min(1, (c.life - c.age) / 0.7));
+  if (melt > 0) {
+    // оседает: сплющивается к земле и расплывается вширь
+    const gy = c.y + c.r * 0.25;
+    ctx.save();
+    ctx.translate(c.x, gy);
+    ctx.scale(1 + melt * 0.25, 1 - melt * 0.7);
+    ctx.translate(-c.x, -gy);
+    drawZombieFrame(ctx, c.kind, "death", i, c.x, gy, c.r, left, alpha);
+    ctx.restore();
+    return true;
+  }
   drawZombieFrame(ctx, c.kind, "death", i, c.x, c.y + c.r * 0.25, c.r, left, alpha);
   return true;
 }
