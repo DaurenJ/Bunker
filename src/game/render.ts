@@ -23,6 +23,9 @@ export { drawHero } from "./render/hero";
 export { drawOrbit } from "./render/effects";
 
 
+let arriveFade = 0;
+let fadeAt = 0;
+
 export function renderWorld(
   ctx: CanvasRenderingContext2D,
   sim: Sim,
@@ -111,5 +114,15 @@ export function renderWorld(
   else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced);
   drawGrade(ctx, sim, cam, w, h, t, reduced);
   drawScreenFx(ctx, sim, w, h, t, reduced);
+  // Приезд на поле: пока земля готовится — чёрный экран, потом мягко проявляется.
+  const now = performance.now();
+  const fdt = Math.min(0.1, (now - fadeAt) / 1000);
+  fadeAt = now;
+  if (sim.arrival?.where === "field" && sim.arrival.stage === "drive" && sim.groundWait > 0) arriveFade = 1;
+  else arriveFade = Math.max(0, arriveFade - fdt / 0.4);
+  if (arriveFade > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${arriveFade.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
   drawPointers(ctx, sim, cam, w, h, t);
 }

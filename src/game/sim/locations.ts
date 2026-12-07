@@ -308,6 +308,7 @@ export const locationsMethods = {
   enterFieldDrive(this: Sim): void {
     this.showOutdoor();
     this.arrival = { stage: "drive", t: 0, v: 120, where: "field" };
+    this.groundWait = 1;
     this.tunnelCar = { x: BUNKER_X, y: 860, ang: -Math.PI / 2 };
     this.heroHidden = true;
     this.player.x = BUNKER_X;
@@ -821,6 +822,12 @@ export const locationsMethods = {
     // В туннеле машина подъезжает к самому завалу: дальше дороги нет.
     const stopY = ride.where === "field" ? 230 : TUNNEL_PILE + 82;
     if (ride.stage === "drive") {
+      // Земля поля ещё рисуется — стоим под затемнением (не дольше 2 с), чтобы потом ехать без рывков.
+      if (ride.where === "field" && ride.v < 121 && this.groundWait > 0 && ride.t < 2) {
+        p.x = car.x;
+        p.y = car.y;
+        return;
+      }
       ride.v = Math.min(340, ride.v + 260 * dt);
       car.y = Math.max(stopY, car.y - ride.v * dt);
       p.x = car.x;

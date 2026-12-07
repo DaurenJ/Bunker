@@ -150,6 +150,8 @@ export class Sim {
   heroHidden = false;
 
   /** Въезд в туннель и выезд на той же машине. */
+  /** Сколько кусков земли поля ещё не нарисовано (пишет отрисовка): машина ждёт под затемнением. */
+  groundWait = 0;
   arrival: { stage: "drive" | "stop" | "out" | "door" | "inside" | "approach" | "sit" | "depart"; t: number; v: number; where: "tunnel" | "field" } | null = null;
 
   tunnelCar: { x: number; y: number; ang: number; door?: boolean } | null = null;

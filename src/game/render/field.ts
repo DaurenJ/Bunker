@@ -94,7 +94,11 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     cityCached = false;
   }
   // Грязь и рельеф неподвижны: рисуем кусками один раз и дальше копируем (раньше — каждый кадр).
-  paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr);
+  // Приезд из туннеля: заранее готовим землю на всём пути машины до бункера.
+  const ride = sim.arrival;
+  const car = sim.tunnelCar;
+  const warm = ride && car && ride.where === "field" && ride.stage === "drive" ? Math.max(0, car.y - 230) : -1;
+  sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm);
   paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
@@ -156,7 +160,8 @@ function dropFieldGround() {
 let groundKey = "";
 let groundS = 0;
 
-function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number) {
+/** warm ≥ 0: камера ещё поднимется на warm — строим и этот путь (по 12 мс за кадр). Возвращает, сколько кусков не готово. */
+function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number, warm = -1): number {
   // Масштаб кусков с запасом: «удар» зумом при взрыве не должен перестраивать всю землю.
   const raw = Math.max(0.75, Math.min(1, pxPerWorld));
   if (!groundS || Math.abs(raw - groundS) > 0.2) groundS = Math.round(raw * 4) / 4;
@@ -208,7 +213,8 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
   const t0 = performance.now();
   const first = groundChunks.size === 0;
   let built = 0;
-  const canBuild = () => first ? built < 40 : built === 0 || performance.now() - t0 < 4;
+  const canBuild = () => warm >= 0 ? performance.now() - t0 < 12 : first ? built < 40 : built === 0 || performance.now() - t0 < 4;
+  let missing = 0;
   const gl = Math.floor(l / GCH);
   const gt = Math.floor(t / GCH);
   const gr = Math.floor(r / GCH);
@@ -222,7 +228,7 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
         groundChunks.delete(k);
         groundChunks.set(k, cv);
       } else {
-        if (!canBuild()) continue;
+        if (!canBuild()) { missing++; continue; }
         built++;
         cv = build(cx, cy);
       }
@@ -230,8 +236,19 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
       ctx.drawImage(cv, GPAD * s, GPAD * s, GCH * s, GCH * s, cx * GCH, cy * GCH, GCH, GCH);
     }
   }
+  if (warm >= 0) {
+    const wt = Math.floor((t - warm) / GCH);
+    for (let cy = wt; cy < gt; cy++) {
+      for (let cx = gl; cx <= gr; cx++) {
+        if (groundChunks.has(`${cx},${cy}`)) continue;
+        if (!canBuild()) { missing++; continue; }
+        build(cx, cy);
+      }
+    }
+    return missing;
+  }
   // Запас вокруг экрана: строим заранее, пока есть время в кадре, — при движении кусок уже готов.
-  if (first) return;
+  if (first) return missing;
   {
     const ring = 1;
     for (let cy = gt - ring; cy <= gb + ring; cy++) {
@@ -239,10 +256,11 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
         if (cx >= gl && cx <= gr && cy >= gt && cy <= gb) continue;
         if (groundChunks.has(`${cx},${cy}`)) continue;
         // Один кусок запаса за кадр и только если кадр ещё лёгкий.
-        if (performance.now() - t0 > 3) return;
+        if (performance.now() - t0 > 3) return missing;
         build(cx, cy);
-        return;
+        return missing;
       }
     }
   }
+  return missing;
 }
