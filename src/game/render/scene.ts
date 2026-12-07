@@ -242,16 +242,16 @@ export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
 
 
 export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number) {
-  const lift = alt * 34;
+  const lift = alt * 120;
   ctx.save();
-  ctx.translate(x, y + 8);
-  ctx.fillStyle = `rgba(12, 14, 10, ${0.28 + (1 - alt) * 0.2})`;
+  ctx.translate(x, y + 18);
+  ctx.fillStyle = `rgba(12, 14, 10, ${0.18 + (1 - alt) * 0.22})`;
   ctx.beginPath();
-  ctx.ellipse(0, lift * 0.15, 46 + alt * 12, 22 + alt * 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 105 - alt * 20, 24 - alt * 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  if (drawHeliArt(ctx, x, y - lift, alt, rotor)) return;
+  if (drawHeliArt(ctx, x, y, alt, rotor, lift)) return;
   ctx.save();
   ctx.translate(x, y - lift);
   ctx.rotate(-Math.PI / 2);

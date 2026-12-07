@@ -157,7 +157,7 @@ export function loadHeli(): void {
         heliBody = b;
       });
   };
-  b.src = asset("sprites/heli.webp");
+  b.src = asset("sprites/heli34.webp");
   const r = new Image();
   r.onload = () => {
     // Распаковываем заранее: иначе первый показ картинки даёт рывок.
@@ -171,24 +171,37 @@ export function loadHeli(): void {
   r.src = asset("sprites/rotor.webp");
 }
 
-/** Длина вертолёта в игровых единицах; втулка винта — на трети длины от носа. */
-const HELI_LEN = 150;
-const HUB_X = 0.496;
-const HUB_Y = 0.328;
+/** Вертолёт вполоборота (нос вправо). Длина в игровых единицах и точки картинки (доли её размера). */
+const HELI_LEN = 250;
+const HUB_X = 0.638;
+const HUB_Y = 0.235;
+/** Опорная точка — земля под открытой дверью (между полозьями). */
+const DOOR_X = 0.587;
+const SKID_Y = 0.97;
+let heliFaceLeft = false;
+let heliLastX = 0;
 
-/** Корпус и винт над тенью. alt — высота (0 — на земле), rotor — угол лопастей. false — картинки не готовы. */
-export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number): boolean {
+/** Корпус и винт. (x, y) — земля у двери, lift — высота над землёй, rotor — угол лопастей. false — картинки не готовы. */
+export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, lift = 0): boolean {
   if (!heliBody || !heliRotor) return false;
-  const h = HELI_LEN * (1 + alt * 0.12);
-  const w = (heliBody.width / heliBody.height) * h;
-  const left = x - w * HUB_X;
-  const top = y - h * HUB_Y;
-  ctx.drawImage(heliBody, left, top, w, h);
-  const d = h * 0.95;
-  const blur = 0.35 + alt * 0.45;
+  // Нос туда, куда летит (по горизонтали).
+  const dx = x - heliLastX;
+  if (Math.abs(dx) > 0.4 && Math.abs(dx) < 60) heliFaceLeft = dx < 0;
+  heliLastX = x;
+  const w = HELI_LEN;
+  const h = (heliBody.height / heliBody.width) * w;
+  const sx = heliFaceLeft ? -1 : 1;
   ctx.save();
-  ctx.translate(x, y);
-  // два полупрозрачных положения лопастей — винт крутится смазанно
+  ctx.translate(x, y + 26 - lift);
+  ctx.scale(sx, 1);
+  ctx.drawImage(heliBody, -w * DOOR_X, -h * SKID_Y, w, h);
+  // Винт: диск в перспективе (сплющен по высоте), два смазанных положения лопастей.
+  const hx = -w * DOOR_X + w * HUB_X;
+  const hy = -h * SKID_Y + h * HUB_Y;
+  const d = w * 0.98;
+  const blur = 0.35 + alt * 0.45;
+  ctx.translate(hx, hy);
+  ctx.scale(1, 0.4);
   for (const [da, a] of [
     [0, 0.55 + blur * 0.4],
     [0.22, blur * 0.45],
