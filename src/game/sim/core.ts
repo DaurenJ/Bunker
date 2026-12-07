@@ -166,7 +166,7 @@ export class Sim {
   shipHold = 0;
 
   /** Финал поля: вертолёт увозит на корабль, это ещё не конец. */
-  heli: { stage: "in" | "land" | "walk" | "board" | "up" | "away" | "drop" | "off"; t: number; x: number; y: number; alt: number; lx: number; ly: number; rotor: number } | null = null;
+  heli: { stage: "in" | "land" | "walk" | "board" | "up" | "away" | "drop" | "off"; t: number; x: number; y: number; alt: number; lx: number; ly: number; rotor: number; /** Механик: 0 — на месте, 1 — бежит к вертолёту, 2 — внутри. */ gs: number; gx: number; gy: number; gvx: number } | null = null;
 
   /** Та самая машина из города: на ней въезжают в туннель и на поле. */
   ride: CityProp | null = null;

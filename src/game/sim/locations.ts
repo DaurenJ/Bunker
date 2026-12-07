@@ -118,7 +118,27 @@ export const locationsMethods = {
       lx: p.x + 46,
       ly: p.y + 6,
       rotor: 0,
+      gs: 0,
+      gx: 0,
+      gy: 0,
+      gvx: 0,
     };
+    // Механик бежит к вертолёту от турели (или от двери бункера). Если далеко — появляется у края экрана.
+    if (!this.indoors && !this.street && !this.tunnel && !this.ship) {
+      const tu = this.turrets.find((t) => t.alive);
+      let gx = tu ? tu.x + 24 : BUNKER_X;
+      let gy = tu ? tu.y + 12 : BUNKER_Y + 70;
+      const dx = gx - (p.x + 46);
+      const dy = gy - (p.y + 6);
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > 420) {
+        gx = p.x + 46 + (dx / d) * 420;
+        gy = p.y + 6 + (dy / d) * 420;
+      }
+      this.heli.gs = 1;
+      this.heli.gx = gx;
+      this.heli.gy = gy;
+    }
   },
 
 
@@ -129,6 +149,17 @@ export const locationsMethods = {
     const spinning = h.stage !== "walk" && h.stage !== "board" && h.stage !== "off";
     h.rotor += dt * (spinning ? 34 : 10);
     const p = this.player;
+    // Механик ждёт посадки и бежит к двери вертолёта.
+    if (h.gs === 1 && (h.stage === "walk" || h.stage === "board")) {
+      const dx = h.x - h.gx;
+      const dy = h.y - h.gy;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = Math.min(d, 230 * dt);
+      h.gx += (dx / d) * step;
+      h.gy += (dy / d) * step;
+      h.gvx = dx / d;
+      if (d < 14) h.gs = 2;
+    }
     if (h.stage === "in") {
       const dx = h.lx - h.x;
       const dy = h.ly - h.y;
@@ -175,7 +206,9 @@ export const locationsMethods = {
       p.x = h.x;
       p.y = h.y;
       if (h.t > 0.12) this.heroHidden = true;
-      if (h.t > 0.55) {
+      // Взлетаем, когда механик тоже внутри (не ждём дольше 6 с).
+      if (h.t > 0.55 && (h.gs !== 1 || h.t > 6)) {
+        h.gs = h.gs === 1 ? 2 : h.gs;
         h.stage = "up";
         h.t = 0;
       }

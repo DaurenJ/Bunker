@@ -6,6 +6,7 @@ import { type Cam } from "./render/common";
 import { drawIndoorMood, drawTunnelCar, drawHeli } from "./render/scene";
 import { drawGrade, drawPointers, drawScreenFx, drawVignette } from "./render/light";
 import { drawField } from "./render/field";
+import { drawGirl } from "./render/girlArt";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
@@ -82,6 +83,12 @@ export function renderWorld(
     for (const e of sim.enemies) if (e.alive) bodies.push({ x: e.x, y: e.y });
     drawBunkerWallsFront(ctx, bodies);
     drawDoorFront(ctx, sim.fixT, performance.now() / 1000);
+  }
+  // Механик бежит к вертолёту (под винтом, поэтому до него).
+  if (sim.heli && sim.heli.gs === 1) {
+    const hl = sim.heli;
+    const moving = hl.stage === "walk" || hl.stage === "board";
+    drawGirl(ctx, moving ? "run" : "wave", Math.floor(t * (moving ? 12 : 6)), hl.gx, hl.gy, moving && hl.gvx < 0);
   }
   if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor);
   drawFlameJet(ctx, sim);
