@@ -420,10 +420,11 @@ const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coars
     <div className="absolute flex flex-col items-center" style={{ right: pos.right, bottom: pos.bottom - 16, width: size }}>
       <button
         type="button"
-        onClick={() => onAbility?.(i)}
+        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onAbility?.(i); }}
+        onClick={(e) => { if (e.detail === 0) onAbility?.(i); }}
         aria-label={`ability-${i}`}
         title={info[lang === "ru" ? "ru" : "en"]}
-        className={cn("pointer-events-auto relative grid place-items-center rounded-full transition-transform active:scale-90", ready && ult ? "glow-ready" : "")}
+        className={cn("pointer-events-auto relative grid touch-none select-none place-items-center rounded-full transition-transform active:scale-90", ready && ult ? "glow-ready" : "")}
         style={{ width: size, height: size, background: ready ? face : "radial-gradient(circle at 40% 30%, #2a2630, #121016)", boxShadow: ready ? "0 0 0 2px rgba(255,255,255,0.18) inset" : undefined }}
       >
         <svg viewBox="0 0 76 76" className="absolute inset-0 size-full -rotate-90" aria-hidden>

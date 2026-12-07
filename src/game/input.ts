@@ -197,6 +197,8 @@ export class Input {
   private onPointerDown = (e: PointerEvent) => {
     const canvas = this.canvas;
     if (!canvas) return;
+    // Второй палец не должен перехватывать джойстик, пока первый ведёт героя.
+    if (this.stickPointer !== null && this.stickPointer !== e.pointerId) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
