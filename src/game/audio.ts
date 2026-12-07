@@ -480,7 +480,7 @@ export class AudioSys {
   /** Выстрел гранатомёта. */
   launch() {
     this.unlock();
-    this.playGun("launch", 0.34);
+    this.playGun("launch", 0.42);
   }
 
   /** Бросок гранаты. */

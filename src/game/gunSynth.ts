@@ -355,36 +355,48 @@ export function renderBoom(sr: number, seed: number, big = false): [Float32Array
   return finish(dry, sr, seed, { slap: 0.32, tail: big ? 0.26 : 0.2, tailTau: big ? 0.7 : 0.5, tailLp: 700, drive: 1.5, peak: 0.95 });
 }
 
-/** Выстрел гранатомёта: глухое «тумп» из трубы и шелест улетающей гранаты. */
+/**
+ * Выстрел гранатомёта: тяжёлый глухой «ТУМП» из широкой трубы — удар в грудь, гулкий призвук ствола,
+ * короткий выхлоп газа, лязг металла и вой гранаты, улетающей прочь (тон уходит вниз).
+ */
 export function renderLaunch(sr: number, seed: number): [Float32Array, Float32Array] {
-  const n = Math.floor(0.75 * sr);
+  const n = Math.floor(0.9 * sr);
   const r = rng(seed * 6007 + 13);
-  const v = (a: number) => a * (1 + r() * 0.08);
+  const v = (a: number) => a * (1 + r() * 0.06);
   const dry = new Float32Array(n);
-  const pop = biquad("bp", v(520), 1.2, sr);
-  const body = biquad("lp", v(700), 0.9, sr);
-  const air = sweep("bp", 1.6, sr, (t) => 900 + 1800 * Math.min(1, t / 0.3));
-  const click = biquad("hp", 2500, 0.7, sr);
-  const f0 = v(230);
+  // Гулкая труба: узкие полосы шума звучат как «унк» пустого ствола.
+  const tube = biquad("bp", v(330), 4, sr);
+  const tube2 = biquad("bp", v(880), 3, sr);
+  const gas = biquad("lp", v(1600), 0.8, sr);
+  const gas2 = biquad("lp", v(1600), 0.8, sr);
+  const click = biquad("hp", 2600, 0.7, sr);
+  const fly = sweep("bp", 2.2, sr, (t) => 1700 * Math.exp(-t / 0.5) + 450);
+  const ring = [v(2300), v(3650), v(5100)];
+  const f0 = v(150);
   let ph = 0;
   for (let i = 0; i < n; i++) {
     const t = i / sr;
     const nz = r();
     let s = 0;
-    const att = t < 0.002 ? t / 0.002 : 1;
-    // Труба: тон быстро уходит вниз — «тумп».
-    ph += (2 * Math.PI * (75 + (f0 - 75) * Math.exp(-t / 0.035))) / sr;
-    s += Math.sin(ph) * Math.exp(-t / 0.07) * 1.1 * att;
-    s += pop(nz) * Math.exp(-t / 0.03) * 5 * att;
-    s += body(nz) * Math.exp(-t / 0.05) * 2.6 * att;
-    // Щелчок спуска.
-    if (t < 0.004) s += click(nz) * (1 - t / 0.004) * 0.6;
-    // Граната улетает: шелест нарастает и стихает.
-    const w = t > 0.04 ? Math.sin(Math.min(1, (t - 0.04) / 0.5) * Math.PI) : 0;
-    s += air(nz, t) * w * 0.35;
+    const att = t < 0.0015 ? t / 0.0015 : 1;
+    // Удар: низкий тон быстро падает 150 → 50 Гц.
+    ph += (2 * Math.PI * (50 + (f0 - 50) * Math.exp(-t / 0.045))) / sr;
+    s += Math.sin(ph) * Math.exp(-t / 0.11) * 1.6 * att;
+    // Выхлоп газа — плотный короткий шум.
+    s += gas2(gas(nz)) * Math.exp(-t / 0.028) * 4.2 * att;
+    // Гул трубы.
+    s += tube(nz) * Math.exp(-t / 0.075) * 7 * att;
+    s += tube2(nz) * Math.exp(-t / 0.035) * 3.2 * att;
+    // Лязг: щелчок и звон металла.
+    if (t < 0.003) s += click(nz) * (1 - t / 0.003) * 0.9;
+    const er = Math.exp(-t / 0.03);
+    for (let k = 0; k < ring.length; k++) s += Math.sin(2 * Math.PI * ring[k]! * t) * er * (0.16 / (k + 1));
+    // Граната улетает: вой нарастает и уходит вниз, стихая.
+    const w = t > 0.05 ? Math.sin(Math.min(1, (t - 0.05) / 0.75) * Math.PI) ** 1.5 : 0;
+    s += fly(nz, t) * w * 0.55;
     dry[i] = s;
   }
-  return finish(dry, sr, seed, { slap: 0.2, tail: 0.06, tailTau: 0.18, tailLp: 900, drive: 1.4, peak: 0.9 });
+  return finish(dry, sr, seed, { slap: 0.3, tail: 0.16, tailTau: 0.4, tailLp: 900, drive: 1.8, peak: 0.92 });
 }
 
 /** Бросок гранаты: щелчок чеки, звяк скобы и свист броска. */
