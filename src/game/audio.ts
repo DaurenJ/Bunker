@@ -979,6 +979,132 @@ export class AudioSys {
     this.noiseBurst(0.2, 0.06, 3200, 900, 1.2);
   }
 
+  // ───────── Вертолёт и машина: постоянные звуки, громкость и обороты задаёт игра каждый кадр ─────────
+  private heli: { g: GainNode; rate: AudioParam; whine: AudioParam; lp: AudioParam } | null = null;
+  private car: { g: GainNode; f1: AudioParam; f2: AudioParam; lp: AudioParam } | null = null;
+
+  /** level 0..1 — громкость, spin 0..1 — обороты винта. */
+  setHeli(level: number, spin: number) {
+    if (!this.ctx || !this.sfx) return;
+    const want = this.held || this.muted ? 0 : Math.max(0, Math.min(1, level));
+    if (!this.heli) {
+      if (want <= 0) return;
+      const ctx = this.ctx;
+      // «Чоп-чоп»: шум сквозь низкий фильтр, громкость бьёт пилой с частотой лопастей (резкий удар, спад).
+      const src = this.noiseSrc();
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 420;
+      lp.Q.value = 1.4;
+      const chop = ctx.createGain();
+      chop.gain.value = 0.5;
+      const lfo = ctx.createOscillator();
+      lfo.type = "sawtooth";
+      lfo.frequency.value = 11;
+      const depth = ctx.createGain();
+      depth.gain.value = -0.5;
+      lfo.connect(depth);
+      depth.connect(chop.gain);
+      src.connect(lp);
+      lp.connect(chop);
+      // Низкий удар каждой лопасти и вой турбины.
+      const thump = ctx.createOscillator();
+      thump.type = "sine";
+      thump.frequency.value = 62;
+      const thumpG = ctx.createGain();
+      thumpG.gain.value = 0.55;
+      thump.connect(thumpG);
+      thumpG.connect(chop);
+      const whine = ctx.createOscillator();
+      whine.type = "sawtooth";
+      whine.frequency.value = 900;
+      const wbp = ctx.createBiquadFilter();
+      wbp.type = "bandpass";
+      wbp.frequency.value = 1800;
+      wbp.Q.value = 6;
+      const wg = ctx.createGain();
+      wg.gain.value = 0.05;
+      whine.connect(wbp);
+      wbp.connect(wg);
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      chop.connect(g);
+      wg.connect(g);
+      g.connect(this.sfx);
+      src.start();
+      lfo.start();
+      thump.start();
+      whine.start();
+      this.heli = { g, rate: lfo.frequency, whine: whine.frequency, lp: lp.frequency };
+    }
+    const t = this.ctx.currentTime;
+    const sp = Math.max(0, Math.min(1, spin));
+    this.heli.g.gain.setTargetAtTime(want * 0.42, t, 0.15);
+    this.heli.rate.setTargetAtTime(4 + sp * 8, t, 0.4);
+    this.heli.whine.setTargetAtTime(500 + sp * 500, t, 0.5);
+    this.heli.lp.setTargetAtTime(260 + sp * 260, t, 0.4);
+  }
+
+  /** level 0..1 — громкость, rpm 0..1 — обороты мотора (0 — холостой ход). */
+  setCar(level: number, rpm: number) {
+    if (!this.ctx || !this.sfx) return;
+    const want = this.held || this.muted ? 0 : Math.max(0, Math.min(1, level));
+    if (!this.car) {
+      if (want <= 0) return;
+      const ctx = this.ctx;
+      // Мотор: две пилы (основной тон и октава) сквозь низкий фильтр, тарахтение — дрожанием громкости.
+      const o1 = ctx.createOscillator();
+      o1.type = "sawtooth";
+      o1.frequency.value = 38;
+      const o2 = ctx.createOscillator();
+      o2.type = "square";
+      o2.frequency.value = 76;
+      const o2g = ctx.createGain();
+      o2g.gain.value = 0.35;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 260;
+      lp.Q.value = 2;
+      const rumble = ctx.createGain();
+      rumble.gain.value = 0.7;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 17;
+      const lfoG = ctx.createGain();
+      lfoG.gain.value = 0.25;
+      lfo.connect(lfoG);
+      lfoG.connect(rumble.gain);
+      o1.connect(lp);
+      o2.connect(o2g);
+      o2g.connect(lp);
+      lp.connect(rumble);
+      // Шорох шин и выхлопа.
+      const src = this.noiseSrc();
+      const nlp = ctx.createBiquadFilter();
+      nlp.type = "lowpass";
+      nlp.frequency.value = 700;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.12;
+      src.connect(nlp);
+      nlp.connect(ng);
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      rumble.connect(g);
+      ng.connect(g);
+      g.connect(this.sfx);
+      o1.start();
+      o2.start();
+      lfo.start();
+      src.start();
+      this.car = { g, f1: o1.frequency, f2: o2.frequency, lp: lp.frequency };
+    }
+    const t = this.ctx.currentTime;
+    const r = Math.max(0, Math.min(1, rpm));
+    this.car.g.gain.setTargetAtTime(want * 0.36, t, 0.12);
+    this.car.f1.setTargetAtTime(34 + r * 56, t, 0.25);
+    this.car.f2.setTargetAtTime(68 + r * 112, t, 0.25);
+    this.car.lp.setTargetAtTime(220 + r * 520, t, 0.25);
+  }
+
   private flameG: GainNode | null = null;
   private flameLevel = 0;
 

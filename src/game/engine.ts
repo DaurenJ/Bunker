@@ -492,10 +492,32 @@ export class PulsarEngine {
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
   }
 
+  /** Вертолёт и машина: громкость по расстоянию до героя, обороты — по стадии сцены. */
+  private vehicleSound(on: boolean) {
+    const sim = this.sim;
+    const p = sim.player;
+    const h = sim.heli;
+    if (on && h) {
+      const d = Math.hypot(h.x - p.x, h.y - p.y);
+      const near = Math.max(0, 1 - d / 1300);
+      const spin = h.stage === "walk" || h.stage === "board" || h.stage === "off" ? 0.35 : 1;
+      this.audio.setHeli(Math.max(near, h.stage === "away" || h.stage === "up" || h.stage === "board" || h.stage === "walk" ? 0.5 : 0) * (h.stage === "away" ? Math.max(0, 1 - h.t / 1.7) : 1), spin);
+    } else this.audio.setHeli(0, 0);
+    const ride = sim.arrival;
+    const car = sim.tunnelCar;
+    if (on && ride && car) {
+      const moving = ride.stage === "drive" || ride.stage === "depart";
+      const idle = ride.stage === "sit" || ride.stage === "stop" || ride.stage === "approach";
+      const lvl = moving ? 0.55 + Math.min(0.45, ride.v / 600) : idle ? 0.3 : 0;
+      this.audio.setCar(lvl, moving ? Math.min(1, ride.v / 340) : 0);
+    } else this.audio.setCar(0, 0);
+  }
+
   private tick(dt: number) {
     const store = useGameStore.getState();
     // Огнемёт ревёт, пока горит струя (на паузе и в меню — тишина).
     this.audio.setFlame(store.screen === "playing" && this.sim.flameT > 0 ? 1 : 0);
+    this.vehicleSound(store.screen === "playing");
     const actions = this.input.poll();
     if (this.mode === "play" && store.screen === "playing" && actions.pause) {
       this.pauseToggle();
