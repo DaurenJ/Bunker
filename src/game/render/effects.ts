@@ -44,9 +44,11 @@ export function drawLamp(ctx: CanvasRenderingContext2D, sim: Sim) {
 
 export function drawTurrets(ctx: CanvasRenderingContext2D, sim: Sim) {
   const now = performance.now() / 1000;
+  // После бункера (в поле) за турелью сидит механик.
+  const gunner = !sim.indoors && !sim.street && !sim.tunnel;
   for (const tr of sim.turrets) {
     if (!tr.alive || !nearView(sim, tr.x, tr.y)) continue;
-    paintTurret(ctx, tr.x, tr.y, tr.r, tr.ang, tr.level, 1 + Math.floor(tr.level / 2), tr.rise, tr.kick, tr.hurt, tr.hp / Math.max(1, tr.maxHp), now);
+    paintTurret(ctx, tr.x, tr.y, tr.r, tr.ang, tr.level, 1 + Math.floor(tr.level / 2), tr.rise, tr.kick, tr.hurt, tr.hp / Math.max(1, tr.maxHp), now, gunner);
   }
 }
 

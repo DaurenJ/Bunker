@@ -5,6 +5,7 @@
 import { cot } from "./bunkerInterior";
 import { fieldObj } from "./render/fieldArt";
 import { BUNKER_MOUNT_Y } from "./sim/shared";
+import { drawGirl } from "./render/girlArt";
 
 export { drawBunkerInside } from "./bunkerInterior";
 
@@ -496,6 +497,7 @@ export function paintTurret(
   hurt: number,
   hpFrac: number,
   t: number,
+  gunner = false,
 ) {
   const s = 0.8 + Math.min(1, r / 21) * 0.5;
   const out = rise < 1;
@@ -597,6 +599,17 @@ export function paintTurret(
   };
 
   if (behind) barrels();
+
+  // Механик сидит за турелью: ноги прячет купол, при выстреле её трясёт отдачей.
+  if (gunner) {
+    ctx.save();
+    const k = 0.74 * s;
+    const jolt = kick * 1.6;
+    ctx.translate(hx - fx * (2 + jolt), hy - 3 * s - Math.abs(fy) * jolt * 0.5);
+    ctx.scale(k, k);
+    drawGirl(ctx, "weld", kick > 0.5 ? 1 : 0, 0, 0, fx < 0, 0, false);
+    ctx.restore();
+  }
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;

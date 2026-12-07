@@ -28,17 +28,19 @@ export function girlReady(): boolean {
 }
 
 /** Рисует кадр i анимации a ногами в (x, y). flip — отразить (бег влево). */
-export function drawGirl(ctx: CanvasRenderingContext2D, a: GirlAnim, i: number, x: number, y: number, flip = false, lift = 0): boolean {
+export function drawGirl(ctx: CanvasRenderingContext2D, a: GirlAnim, i: number, x: number, y: number, flip = false, lift = 0, shadow = true): boolean {
   if (!atlas) return false;
   const list = GIRL[a];
   const f = list[((i % list.length) + list.length) % list.length]!;
   const [fx, fy, fw, fh, ax, ay] = f;
   const s = 1 / PX;
   ctx.save();
-  ctx.fillStyle = "rgba(14, 12, 8, 0.32)";
-  ctx.beginPath();
-  ctx.ellipse(x, y + 1, 13, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (shadow) {
+    ctx.fillStyle = "rgba(14, 12, 8, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.translate(x, y - lift);
   ctx.scale(flip ? -s : s, s);
   ctx.drawImage(atlas, fx, fy, fw, fh, -ax, -ay, fw, fh);
