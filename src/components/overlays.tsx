@@ -439,6 +439,7 @@ export function SettingsOverlay({ onBack }: { onBack: () => void }) {
         <Slider label={t("sfx", lang)} value={settings.sfx} onChange={(v) => patch({ sfx: v })} />
         <Slider label={t("shake", lang)} value={settings.shake} onChange={(v) => patch({ shake: v })} />
         <Toggle label={t("motion", lang)} on={settings.reducedMotion} onChange={(v) => patch({ reducedMotion: v })} />
+        <Toggle label={t("fps", lang)} on={!!settings.fps} onChange={(v) => patch({ fps: v })} />
         <div className="flex items-center justify-between">
           <span className="font-cond text-sm uppercase tracking-wider text-fg">{t("lang", lang)}</span>
           <div className="flex rounded-xl bg-black/40 p-1">

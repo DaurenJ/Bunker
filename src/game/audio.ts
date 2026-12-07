@@ -705,8 +705,103 @@ export class AudioSys {
   }
 
   /** Протяжный стон. Несколько разных глоток, крупные — ниже. */
+  // ───────── Голоса зомби: заранее записаны (OfflineAudioContext считает их в звуковом потоке, не в кадре) ─────────
+  private voiceBank = new Map<string, AudioBuffer[]>();
+  private voiceWarm = false;
+
+  /** Записать по 4 варианта каждого голоса. Пока не готово — голос собирается вживую, как раньше. */
+  private warmVoices() {
+    if (this.voiceWarm || !this.ctx || typeof OfflineAudioContext === "undefined") return;
+    this.voiceWarm = true;
+    const jobs: [string, () => void][] = [];
+    for (let i = 0; i < 4; i++) {
+      jobs.push(["groan", () => this.zGroanRaw(1, false)]);
+      jobs.push(["hurt", () => this.zHurtRaw(1)]);
+      jobs.push(["die", () => this.zDieRaw(1, false)]);
+      jobs.push(["bite", () => this.zBiteRaw(1)]);
+      if (i < 2) {
+        jobs.push(["groanBig", () => this.zGroanRaw(1, true)]);
+        jobs.push(["dieBig", () => this.zDieRaw(1, true)]);
+      }
+    }
+    const sr = this.ctx.sampleRate;
+    const next = () => {
+      const job = jobs.shift();
+      if (!job || !this.ctx) return;
+      const [key, play] = job;
+      const off = new OfflineAudioContext(2, Math.round(sr * 1.9), sr);
+      const realCtx = this.ctx;
+      const realSfx = this.sfx;
+      const out = off.createGain();
+      out.connect(off.destination);
+      // Строим граф голоса в «записывающем» контексте и сразу возвращаем настоящий.
+      this.ctx = off as unknown as AudioContext;
+      this.sfx = out;
+      try {
+        play();
+      } finally {
+        this.ctx = realCtx;
+        this.sfx = realSfx;
+      }
+      void off
+        .startRendering()
+        .then((buf) => {
+          let list = this.voiceBank.get(key);
+          if (!list) this.voiceBank.set(key, (list = []));
+          list.push(buf);
+        })
+        .catch(() => {})
+        .finally(() => setTimeout(next, 30));
+    };
+    setTimeout(next, 400);
+  }
+
+  private playVoice(key: string, vol: number): boolean {
+    const list = this.voiceBank.get(key);
+    if (!list?.length || !this.ctx || !this.sfx) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[Math.floor(Math.random() * list.length)]!;
+    src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.sfx);
+    src.start();
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
+    return true;
+  }
+
   zGroan(vol = 0.6, big = false) {
     if (!this.zGate("groan", 2.4)) return;
+    this.warmVoices();
+    if (!this.playVoice(big ? "groanBig" : "groan", vol)) this.zGroanRaw(vol, big);
+  }
+
+  /** Короткий всхлип, когда зомби получает пулю. */
+  zHurt(vol = 0.6) {
+    if (!this.zGate("hurt", 0.7)) return;
+    this.warmVoices();
+    if (!this.playVoice("hurt", vol)) this.zHurtRaw(vol);
+  }
+
+  /** Падающий стон и глухой удар тела. */
+  zDie(vol = 0.6, big = false) {
+    if (!this.zGate("die", 0.55)) return;
+    this.warmVoices();
+    if (!this.playVoice(big ? "dieBig" : "die", vol)) this.zDieRaw(vol, big);
+  }
+
+  /** Рык и щелчок зубов при укусе. */
+  zBite(vol = 0.6) {
+    if (!this.zGate("bite", 0.7)) return;
+    this.warmVoices();
+    if (!this.playVoice("bite", vol)) this.zBiteRaw(vol);
+  }
+
+  private zGroanRaw(vol: number, big: boolean) {
     const k = 0.82 + Math.random() * 0.36;
     const v = Math.random();
     if (big) {
@@ -725,15 +820,13 @@ export class AudioSys {
   }
 
   /** Короткий всхлип, когда зомби получает пулю. */
-  zHurt(vol = 0.6) {
-    if (!this.zGate("hurt", 0.7)) return;
+  private zHurtRaw(vol: number) {
     const k = 0.86 + Math.random() * 0.3;
     this.voice({ f0: 168 * k, f1: 90 * k, dur: 0.16, gain: 0.13 * vol, form: [620, 980, 400, 640], rasp: 0.11, wob: 0.03 });
   }
 
   /** Падающий стон и глухой удар тела. */
-  zDie(vol = 0.6, big = false) {
-    if (!this.zGate("die", 0.55)) return;
+  private zDieRaw(vol: number, big: boolean) {
     const k = 0.84 + Math.random() * 0.3;
     this.voice({
       f0: (big ? 78 : 128) * k,
@@ -749,8 +842,7 @@ export class AudioSys {
   }
 
   /** Рык и щелчок зубов при укусе. */
-  zBite(vol = 0.6) {
-    if (!this.zGate("bite", 0.7)) return;
+  private zBiteRaw(vol: number) {
     const k = 0.88 + Math.random() * 0.28;
     this.voice({ f0: 96 * k, f1: 62 * k, dur: 0.22, gain: 0.17 * vol, form: [460, 820, 340, 560], rasp: 0.14, wob: 0.08 });
     this.noiseBurst(0.05, 0.08 * vol, 1800, 700, 1.4);

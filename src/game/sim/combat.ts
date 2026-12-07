@@ -88,11 +88,14 @@ export const combatMethods = {
 
   hitCircle(this: Sim, x: number, y: number, r: number, dmg: number, events: SimEvent[], knock: number, fromChain = false): boolean {
     let hit = false;
+    const walls = this.solidWalls;
     const apply = (e: Enemy) => {
       const dx = e.x - x;
       const dy = e.y - y;
       const reach = e.r + r;
       if (dx * dx + dy * dy > reach * reach) return;
+      // В бункере взрыв и удар не проходят сквозь стену.
+      if (walls && !this.shotClear(x, y, e, true)) return;
       this.hurtEnemy(e, dmg, x, y, events, true, fromChain);
       if (knock > 0) {
         const d = Math.hypot(dx, dy) || 1;

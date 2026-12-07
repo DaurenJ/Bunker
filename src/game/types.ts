@@ -122,6 +122,8 @@ export type Settings = {
   sfx: number;
   shake: number;
   reducedMotion: boolean;
+  /** Счётчик кадров в углу экрана. */
+  fps?: boolean;
   lang: "ru" | "en";
 };
 

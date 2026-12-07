@@ -33,6 +33,7 @@ export const STR = {
   sfx: { ru: "Эффекты", en: "Effects" },
   shake: { ru: "Тряска камеры", en: "Screen shake" },
   motion: { ru: "Меньше движения", en: "Reduce motion" },
+  fps: { ru: "Счётчик кадров", en: "FPS counter" },
   lang: { ru: "Язык", en: "Language" },
   hint: {
     ru: "WASD — ход · E R — способности · стреляет сам",

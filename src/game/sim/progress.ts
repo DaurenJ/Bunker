@@ -202,11 +202,12 @@ export const progressMethods = {
 
 
   /** Свободна ли линия выстрела до зомби (те же препятствия, что останавливают пули). */
-  shotClear(this: Sim, x: number, y: number, e: Enemy): boolean {
+  /** wallsOnly — проверяем только сплошные стены (для взрывов: укрытия ударную волну не держат). */
+  shotClear(this: Sim, x: number, y: number, e: Enemy, wallsOnly = false): boolean {
     const dx = e.x - x;
     const dy = e.y - y;
     const len = Math.hypot(dx, dy);
-    if (len < 40) return true;
+    if (len < (wallsOnly ? 14 : 40)) return true;
     // конец отрезка чуть короче: зомби вплотную к препятствию остаётся досягаемым
     const reach = Math.max(0, len - e.r * 0.7);
     const ux = dx / len;
@@ -214,7 +215,7 @@ export const progressMethods = {
     for (const c of this.covers) {
       if (!c.alive) continue;
       // Стены бункера сплошные (кроме решёток); прочие стены — только для ходьбы.
-      const block = c.wall ? c.solid && !c.grate : true;
+      const block = c.wall ? c.solid && !c.grate : !wallsOnly;
       if (!block) continue;
       const cx = c.x - x;
       const cy = c.y - y;

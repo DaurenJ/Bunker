@@ -18,6 +18,7 @@ import { PulsarEngine } from "@/game/engine";
 import { hydrateStore, useGameStore } from "@/game/store";
 import { bootSave, clearRun, flushCloud, loadRun } from "@/game/save";
 import { t } from "@/game/copy";
+import { FpsMeter } from "@/components/game/fps-meter";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
 
 export function GameApp() {
@@ -223,6 +224,7 @@ export function GameApp() {
   };
 
   const inRun = screen === "playing" || screen === "paused" || screen === "levelup";
+  const showFps = useGameStore((s) => !!s.meta.settings.fps);
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-bg touch-none" onContextMenu={(e) => e.preventDefault()}>
@@ -231,6 +233,7 @@ export function GameApp() {
         className="absolute inset-0 z-0 h-full w-full touch-none"
         style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
       />
+      {showFps ? <FpsMeter /> : null}
       {!mounted || !ready ? (
         <Loader lang={lang} load={load} />
       ) : (

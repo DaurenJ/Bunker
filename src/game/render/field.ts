@@ -97,7 +97,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   // Приезд из туннеля: заранее готовим землю на всём пути машины до бункера.
   const ride = sim.arrival;
   const car = sim.tunnelCar;
-  const warm = ride && car && ride.where === "field" && ride.stage === "drive" ? Math.max(0, car.y - 230) : -1;
+  const warm = ride && car && ride.where === "field" ? (ride.stage === "drive" ? Math.max(0, car.y - 230) : 0) : -1;
   sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm);
   paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
@@ -141,7 +141,7 @@ function friendDanger(sim: Sim): number {
 const GCH = 256;
 const GPAD = 30;
 /** Сколько кусков держим: экран + запас по краю. */
-const GCAP = 80;
+const GCAP = 96;
 let cityCached = true;
 const groundChunks = new Map<string, HTMLCanvasElement>();
 
@@ -231,9 +231,10 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
     }
   }
   if (warm >= 0) {
-    const wt = Math.floor((t - warm) / GCH);
-    for (let cy = wt; cy < gt; cy++) {
-      for (let cx = gl; cx <= gr; cx++) {
+    // Путь машины и ещё по куску запаса со всех сторон: герой выходит, камера чуть сдвигается.
+    const wt = Math.floor((t - warm) / GCH) - 1;
+    for (let cy = wt; cy <= gb + 1; cy++) {
+      for (let cx = gl - 1; cx <= gr + 1; cx++) {
         if (groundChunks.has(`${cx},${cy}`)) continue;
         if (!canBuild()) { missing++; continue; }
         build(cx, cy);
