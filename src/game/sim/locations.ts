@@ -151,14 +151,15 @@ export const locationsMethods = {
     const p = this.player;
     // Механик ждёт посадки и бежит к двери вертолёта.
     if (h.gs === 1 && (h.stage === "walk" || h.stage === "board")) {
-      const dx = h.x - h.gx;
-      const dy = h.y - h.gy;
+      const [tx, ty] = heliPath(h.x, h.y, h.gx, h.gy);
+      const dx = tx - h.gx;
+      const dy = ty - h.gy;
       const d = Math.hypot(dx, dy) || 1;
       const step = Math.min(d, 230 * dt);
       h.gx += (dx / d) * step;
       h.gy += (dy / d) * step;
       h.gvx = dx / d;
-      if (d < 14) h.gs = 2;
+      if (Math.hypot(h.x - h.gx, h.y - h.gy) < 14) h.gs = 2;
     }
     if (h.stage === "in") {
       const dx = h.lx - h.x;
@@ -185,18 +186,20 @@ export const locationsMethods = {
     } else if (h.stage === "walk") {
       const d = Math.hypot(h.x - p.x, h.y - p.y) || 1;
       if (d > 12) {
-        const step = Math.min(d, 240 * dt);
+        const [tx, ty] = heliPath(h.x, h.y, p.x, p.y);
+        const td = Math.hypot(tx - p.x, ty - p.y) || 1;
+        const step = Math.min(td, 240 * dt);
         const ox0 = p.x;
         const oy0 = p.y;
-        p.x += ((h.x - p.x) / d) * step;
-        p.y += ((h.y - p.y) / d) * step;
+        p.x += ((tx - p.x) / td) * step;
+        p.y += ((ty - p.y) / td) * step;
         // Скорость для рисования: иначе герой скользит стоя, без шагов.
         p.vx = (p.x - ox0) / Math.max(dt, 1e-4);
         p.vy = (p.y - oy0) / Math.max(dt, 1e-4);
-        p.facing = Math.atan2(h.y - p.y, h.x - p.x);
+        p.facing = Math.atan2(p.vy, p.vx);
         p.animT += dt * 16;
       }
-      if (d < 16 || h.t > 5.5) {
+      if (d < 16 || h.t > 8) {
         h.stage = "board";
         h.t = 0;
         p.vx = 0;
@@ -1047,3 +1050,19 @@ export const locationsMethods = {
 };
 
 export type LocationsApi = typeof locationsMethods;
+
+/** Куда идти к двери вертолёта: обходим корпус и хвост, подходим спереди (снизу экрана). */
+function heliPath(hx: number, hy: number, x: number, y: number): [number, number] {
+  const dx = x - hx;
+  const s = dx < 0 ? -1 : 1;
+  // Уже стоим перед дверью — заходим.
+  if (Math.abs(dx) <= 16 && y >= hy - 4) return [hx, hy];
+  if (y < hy + 30) {
+    // За вертолётом или на линии полозьев: сперва в сторону, потом вперёд.
+    if (Math.abs(dx) < 185) return [hx + s * 195, y];
+    return [hx + s * 195, hy + 55];
+  }
+  // Спереди: выходим к точке перед дверью, затем прямо к двери.
+  if (Math.abs(dx) > 14) return [hx, hy + 42];
+  return [hx, hy];
+}
