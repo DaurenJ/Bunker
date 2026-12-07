@@ -75,6 +75,23 @@ export const fxMethods = {
 
 
   /** Крупная надпись за стиль: держится дольше обычной цифры. */
+  /** Крупная надпись над героем (прокачка): держится дольше обычной цифры. */
+  floatBig(this: Sim, text: string, x: number, y: number, r: number, g: number, b: number): void {
+    const f = this.floaters.find((s) => !s.alive);
+    if (!f) return;
+    f.alive = true;
+    f.x = x;
+    f.y = y;
+    f.vy = -20;
+    f.life = 1.1;
+    f.text = text;
+    f.r = r;
+    f.g = g;
+    f.b = b;
+    f.big = true;
+  },
+
+
   floatStyle(this: Sim, text: string, x: number, y: number): void {
     const f = this.floaters.find((s) => !s.alive);
     if (!f) return;

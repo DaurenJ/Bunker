@@ -19,13 +19,7 @@ export const heroMethods = {
     const slots: number[] = [];
     if (this.slot0in && this.player.alive && !this.player.away && !this.player.dying) slots.push(0);
     for (const a of this.allies) if (a.connected && a.alive && !a.away && !a.dying) slots.push(a.slot);
-    for (const slot of slots) {
-      const cards = slot === 0 ? this.draft() : this.draftFor(this.allies.find((a) => a.slot === slot));
-      if (!cards.length) continue;
-      this.offers.set(slot, cards);
-      if (slot === 0) this.pendingCards = cards;
-      events.push({ type: "levelup", slot, cards });
-    }
+    for (const slot of slots) this.openSlotOffer(slot, events);
   },
 
 

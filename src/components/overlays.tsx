@@ -369,13 +369,12 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
         { k: "WASD", ru: "Движение (или стрелки, или геймпад).", en: "Move (or arrows, or a gamepad)." },
         { k: "Space", ru: "Рывок-уворот сквозь толпу.", en: "Dash through the crowd." },
         { k: "Q E R", ru: "Способности: импульс, огненное кольцо, удар о землю.", en: "Abilities: pulse, fire ring, ground slam." },
-        { k: "1 2 3", ru: "Выбор карты улучшения.", en: "Pick an upgrade card." },
         { k: "Esc", ru: "Пауза.", en: "Pause." },
       ];
   const tips = ru
     ? [
         "Стрельба автоматическая — думайте о том, где стоять, а не куда целиться.",
-        "Собирайте кристаллы: каждый уровень героя — выбор нового оружия или усиления.",
+        "Собирайте кристаллы: на каждом уровне герой сам прокачивается — гранаты или турель.",
         "Серия убийств увеличивает очки, а каждая 8-я — притягивает добычу.",
         "Призовой зомби светится золотом: убейте его, чтобы войти в раж.",
         "Погибли — не беда: забег продолжится с начала уровня, оружие сохранится.",
@@ -386,7 +385,7 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
       ]
     : [
         "Shooting is automatic — focus on where to stand, not where to aim.",
-        "Collect crystals: each hero level lets you pick a new weapon or upgrade.",
+        "Collect crystals: each hero level upgrades you automatically — grenades or the turret.",
         "Kill streaks boost your score, and every 8th pulls in the loot.",
         "The golden prize zombie sends you into a frenzy when killed.",
         "Died? The run resumes from the stage start with your weapons intact.",

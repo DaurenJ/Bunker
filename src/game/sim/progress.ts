@@ -68,9 +68,17 @@ export const progressMethods = {
   openSlotOffer(this: Sim, slot: number, events: SimEvent[]): void {
     const cards = slot === 0 ? this.draft() : this.draftFor(this.allies.find((a) => a.slot === slot));
     if (!cards.length) return;
-    this.offers.set(slot, cards);
-    if (slot === 0) this.pendingCards = cards;
-    events.push({ type: "levelup", slot, cards });
+    // Выбора больше нет: улучшение берётся само, игра не встаёт на паузу.
+    // Над героем всплывает, что прокачалось, — видно и без лишних нажатий.
+    const card = cards[Math.floor(this.rng() * cards.length)]!;
+    this.applyCard(card, slot);
+    const body = slot === 0 ? this.player : (this.allies.find((a) => a.slot === slot) ?? this.player);
+    const own = slot === 0 ? this.weapons : (this.allies.find((a) => a.slot === slot)?.weapons ?? this.weapons);
+    const lv = own.find((w) => w.id === card.weaponId)?.level ?? card.level;
+    const text =
+      card.weaponId === "nova" ? `ГРАНАТЫ ×2 · УР. ${lv}` : card.weaponId === "turret" ? `ТУРЕЛЬ УР. ${lv}` : "ПРОКАЧКА!";
+    this.floatBig(text, body.x, body.y - 64, 255, 206, 70);
+    events.push({ type: "sfx", name: "levelup" });
   },
 
 
