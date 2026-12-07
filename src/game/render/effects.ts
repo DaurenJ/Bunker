@@ -251,6 +251,83 @@ export function drawOrbit(ctx: CanvasRenderingContext2D, sim: Sim, t: number, la
 }
 
 
+// Молния шокера: ломаная заново каждый кадр — дрожит и трещит. Три прохода «lighter»:
+// широкое голубое свечение, яркий канал и белая сердцевина; на каждом задетом зомби — искрящий венчик.
+const boltPath: number[] = [];
+function jag(x0: number, y0: number, x1: number, y1: number, amp: number) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const steps = Math.max(3, Math.min(12, Math.round(len / 18)));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const off = i === steps ? 0 : (Math.random() - 0.5) * amp * Math.sin(t * Math.PI) * 2;
+    boltPath.push(x0 + dx * t + nx * off, y0 + dy * t + ny * off);
+  }
+}
+function strokeBolt(ctx: CanvasRenderingContext2D) {
+  ctx.beginPath();
+  ctx.moveTo(boltPath[0]!, boltPath[1]!);
+  for (let i = 2; i < boltPath.length; i += 2) ctx.lineTo(boltPath[i]!, boltPath[i + 1]!);
+  ctx.stroke();
+}
+export function drawBolts(ctx: CanvasRenderingContext2D, sim: Sim) {
+  if (!sim.bolts.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const b of sim.bolts) {
+    const a = Math.max(0, b.life / b.max);
+    // Первые мгновения — во всю силу, потом мерцает и гаснет.
+    const flick = a > 0.6 ? 1 : 0.35 + Math.random() * 0.65 * a;
+    const pts = b.pts;
+    for (let pass = 0; pass < 2; pass++) {
+      boltPath.length = 0;
+      boltPath.push(pts[0]!, pts[1]!);
+      for (let i = 2; i < pts.length; i += 2) jag(pts[i - 2]!, pts[i - 1]!, pts[i]!, pts[i + 1]!, pass ? 9 : 14);
+      ctx.globalAlpha = flick * (pass ? 0.55 : 1);
+      ctx.strokeStyle = "rgba(70,140,255,0.35)";
+      ctx.lineWidth = 11;
+      strokeBolt(ctx);
+      ctx.strokeStyle = "rgba(140,205,255,0.85)";
+      ctx.lineWidth = 4;
+      strokeBolt(ctx);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      strokeBolt(ctx);
+    }
+    // Искры-венчики на задетых зомби и вспышка у ствола.
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i]!;
+      const y = pts[i + 1]!;
+      const r = i === 0 ? 10 : 22;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6);
+      g.addColorStop(0, `rgba(220,240,255,${0.9 * flick})`);
+      g.addColorStop(0.35, `rgba(110,180,255,${0.5 * flick})`);
+      g.addColorStop(1, "rgba(60,120,255,0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+      if (i === 0) continue;
+      ctx.strokeStyle = "rgba(190,230,255,0.9)";
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = flick;
+      for (let k = 0; k < 3; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        boltPath.length = 0;
+        boltPath.push(x + Math.cos(ang) * 4, y + Math.sin(ang) * 6);
+        jag(boltPath[0]!, boltPath[1]!, x + Math.cos(ang) * r, y + Math.sin(ang) * r * 1.3, 6);
+        strokeBolt(ctx);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+
 export function drawParticles(ctx: CanvasRenderingContext2D, sim: Sim) {
   for (const q of sim.particles) {
     if (!q.alive || !nearView(sim, q.x, q.y)) continue;

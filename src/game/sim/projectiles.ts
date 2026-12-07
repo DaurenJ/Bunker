@@ -326,6 +326,7 @@ export const projectilesMethods = {
     const m = this.muzzleOff[this.shotOwner];
     let cx = p.x + (m?.x ?? 0);
     let cy = p.y + (m?.y ?? 0);
+    const pts = [cx, cy];
     for (let n = 0; n < jumps; n++) {
       let best: Enemy | null = null;
       let bestD = 220 * 220;
@@ -342,18 +343,15 @@ export const projectilesMethods = {
       if (!best) break;
       hit.push(best);
       this.hurtEnemy(best, dmg, best.x, best.y, events, true);
-      this.sparkLine(cx, cy, best.x, best.y);
+      best.flash = Math.max(best.flash, 0.12);
+      pts.push(best.x, best.y - 14);
+      this.burst(best.x, best.y - 14, 5, 170, 220, 255, 0.3, 110);
       cx = best.x;
       cy = best.y;
     }
-    if (hit.length) events.push({ type: "sfx", name: "zap" });
-  },
-
-
-  sparkLine(this: Sim, x0: number, y0: number, x1: number, y1: number): void {
-    for (let i = 0; i < 5; i++) {
-      const t = i / 4;
-      this.burst(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1, 210, 230, 255, 0.18, 30);
+    if (hit.length) {
+      if (this.bolts.length < 8) this.bolts.push({ pts, life: 0.3, max: 0.3 });
+      events.push({ type: "sfx", name: "zap" });
     }
   },
 

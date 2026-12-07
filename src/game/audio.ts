@@ -844,39 +844,81 @@ export class AudioSys {
     };
   }
 
-  /** Шокер: электрический треск — дрожащая «пила» и сухие искры. */
+  /** Шокер: резкий щелчок разряда, гудящее «бззз» с дрожью и россыпь сухих искр-тресков. */
   zap() {
     this.unlock();
     if (!this.ctx || !this.sfx || !this.zGate("zap", 0.09)) return;
-    const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const lfo = this.ctx.createOscillator();
-    const depth = this.ctx.createGain();
-    const g = this.ctx.createGain();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(900 + Math.random() * 300, t);
-    o.frequency.exponentialRampToValueAtTime(220, t + 0.16);
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const dur = 0.32;
+    // Гул: две «пилы» рядом по частоте бьются друг о друга, громкость рубит квадратная дрожь.
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    o1.type = o2.type = "sawtooth";
+    o1.frequency.setValueAtTime(118, t);
+    o2.frequency.setValueAtTime(236 + Math.random() * 14, t);
+    o1.frequency.linearRampToValueAtTime(96, t + dur);
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 380;
+    const chop = ctx.createGain();
+    chop.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
     lfo.type = "square";
-    lfo.frequency.value = 60 + Math.random() * 30;
-    depth.gain.value = 380;
-    lfo.connect(depth);
-    depth.connect(o.frequency);
+    lfo.frequency.value = 34 + Math.random() * 16;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0.5;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(chop.gain);
+    const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.07, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-    o.connect(g);
+    g.gain.exponentialRampToValueAtTime(0.11, t + 0.008);
+    g.gain.setValueAtTime(0.09, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o1.connect(hp);
+    o2.connect(hp);
+    hp.connect(chop);
+    chop.connect(g);
     g.connect(this.sfx);
-    o.start(t);
-    lfo.start(t);
-    o.stop(t + 0.19);
-    lfo.stop(t + 0.19);
-    o.onended = () => {
-      o.disconnect();
-      lfo.disconnect();
-      depth.disconnect();
+    for (const o of [o1, o2, lfo]) {
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    }
+    o1.onended = () => {
+      for (const n of [o1, o2, lfo, lfoDepth, hp, chop, g]) n.disconnect();
+    };
+    // Щелчок разряда и треск искр.
+    this.noiseBurst(0.07, 0.2, 7000, 2600, 0.9);
+    for (let i = 0; i < 7; i++) this.crackle(t + 0.02 + Math.random() * (dur - 0.05), 0.08 + Math.random() * 0.08);
+  }
+
+  /** Одна сухая искра: короткий щелчок высокочастотного шума в момент at. */
+  private crackle(at: number, gain: number) {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    if (!this.crackBuf) {
+      const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.03), ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      this.crackBuf = b;
+    }
+    const n = ctx.createBufferSource();
+    n.buffer = this.crackBuf;
+    n.playbackRate.value = 0.7 + Math.random() * 0.8;
+    const f = ctx.createBiquadFilter();
+    f.type = "highpass";
+    f.frequency.value = 2500 + Math.random() * 3000;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    n.connect(f);
+    f.connect(g);
+    g.connect(this.sfx);
+    n.start(at);
+    n.onended = () => {
+      n.disconnect();
+      f.disconnect();
       g.disconnect();
     };
-    this.noiseBurst(0.09, 0.09, 5200, 2400, 1.4);
   }
 
   /** Плевок зомби: мокрый «пфу» — глухой шум и тон вниз. */
@@ -1192,6 +1234,8 @@ export class AudioSys {
       g.disconnect();
     };
   }
+
+  private crackBuf: AudioBuffer | null = null;
 
   private noiseBurst(dur: number, gain: number, startF: number, endF: number, q: number) {
     if (!this.ctx || !this.sfx) return;

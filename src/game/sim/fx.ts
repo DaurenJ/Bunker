@@ -144,6 +144,10 @@ export const fxMethods = {
 
 
   stepFloaters(this: Sim, dt: number): void {
+    if (this.bolts.length) {
+      for (const b of this.bolts) b.life -= dt;
+      this.bolts = this.bolts.filter((b) => b.life > 0);
+    }
     for (const f of this.floaters) {
       if (!f.alive) continue;
       f.life -= dt;
