@@ -1,4 +1,4 @@
-import { type Enemy, type SimEvent } from "./shared";
+import { RMARK_BONUS, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Сетка поиска, урон врагам
@@ -115,6 +115,8 @@ export const combatMethods = {
 
   hurtEnemy(this: Sim, e: Enemy, dmg: number, hx: number, hy: number, events: SimEvent[], juice: boolean, fromChain = false): void {
     if (!e.alive || dmg <= 0 || e.hide >= 2) return;
+    // Заряды подавления от ракет усиливают обычные выстрелы героя.
+    if (this.basicHit && e.rmark) dmg *= 1 + RMARK_BONUS * e.rmark;
     if (e.kind === "block" && !e.boss) {
       const dx = hx - e.x;
       const dy = hy - e.y;

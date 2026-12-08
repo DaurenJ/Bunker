@@ -126,6 +126,10 @@ export type Enemy = {
   xp: number;
   flash: number;
   burn: number;
+  /** Заряды «Механического подавления» от ракет (до 10): обычные выстрелы героя по этому зомби сильнее. */
+  rmark?: number;
+  /** Сколько секунд заряды ещё держатся (каждое попадание ракеты обновляет). */
+  rmarkT?: number;
   kx: number;
   ky: number;
   boss: boolean;
@@ -439,6 +443,10 @@ export const SALVO_TIME = 5;
 export const SALVO_N = 12;
 export const SALVO_GAP = 0.36;
 export const SALVO_R = 430;
+/** Пассивка: максимум зарядов, прибавка к урону выстрелов за заряд и сколько заряды держатся. */
+export const RMARK_MAX = 10;
+export const RMARK_BONUS = 0.06;
+export const RMARK_TIME = 6;
 /** Сколько герой в прыжке перед ударом о землю (сек). */
 export const SLAM_AIR = 0.55;
 /** Сколько держатся трещины после «Удара», с. */

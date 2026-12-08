@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, ABILITY_CD, SLAM_AIR, SALVO_TIME, SALVO_N, SALVO_GAP, SALVO_R, type SimEvent } from "./shared";
+import { inCinemaZone, ABILITY_CD, SLAM_AIR, SALVO_TIME, SALVO_N, SALVO_GAP, SALVO_R, RMARK_MAX, RMARK_TIME, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -215,6 +215,14 @@ export const heroMethods = {
 
   /** Пока навык активен — по одной ракете из ранца в случайного зомби вокруг. */
   stepSalvo(this: Sim, dt: number, events: SimEvent[]): void {
+    for (const e of this.enemies) {
+      if (!e.rmarkT) continue;
+      e.rmarkT -= dt;
+      if (e.rmarkT <= 0 || !e.alive) {
+        e.rmarkT = 0;
+        e.rmark = 0;
+      }
+    }
     if (this.salvoT <= 0) return;
     const p = this.player;
     this.salvoT -= dt;
@@ -225,7 +233,7 @@ export const heroMethods = {
     }
     this.salvoCd -= dt;
     if (this.salvoCd > 0) return;
-    const near = this.enemies.filter((e) => e.alive && !e.prize && e.hide < 2 && Math.hypot(e.x - p.x, e.y - p.y) < SALVO_R);
+    const near = this.enemies.filter((e) => e.alive && e.hide < 2 && Math.hypot(e.x - p.x, e.y - p.y) < SALVO_R);
     if (!near.length) {
       // Врагов нет — ракета не вылетает, проверим чуть позже.
       this.salvoCd = 0.1;
@@ -289,7 +297,7 @@ export const heroMethods = {
         let best: typeof t | null = null;
         let bd = 160;
         for (const e of this.enemies) {
-          if (!e.alive || e.prize || e.hide >= 2) continue;
+          if (!e.alive || e.hide >= 2) continue;
           const d = Math.hypot(e.x - m.tx, e.y - m.ty);
           if (d < bd) {
             bd = d;
@@ -330,6 +338,12 @@ export const heroMethods = {
         m.live = false;
         m.fade = 0.55;
         const dmg = 24 * p.damageMul;
+        // Пассивка: каждый задетый зомби получает заряд подавления.
+        for (const e of this.enemies) {
+          if (!e.alive || e.hide >= 2 || Math.hypot(e.x - m.x, e.y - m.y) > 62 + e.r) continue;
+          e.rmark = Math.min(RMARK_MAX, (e.rmark ?? 0) + 1);
+          e.rmarkT = RMARK_TIME;
+        }
         this.hitCircle(m.x, m.y, 62, dmg, events, 170);
         this.ringBurst(m.x, m.y, 48);
         this.scorch(m.x, m.y, 40);

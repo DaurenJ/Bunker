@@ -423,7 +423,10 @@ export const projectilesMethods = {
           }
         } else {
           const shot = this.bulletCrit(b.dmg);
-          if (this.hitCircle(b.x, b.y, b.r, shot, events, 12)) {
+          this.basicHit = true;
+          const hitNow = this.hitCircle(b.x, b.y, b.r, shot, events, 12);
+          this.basicHit = false;
+          if (hitNow) {
             if (b.pierce > 0) b.pierce -= 1;
             else b.alive = false;
           } else if (this.hitRemain(b.x, b.y, b.r + 8, shot, events)) {

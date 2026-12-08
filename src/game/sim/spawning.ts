@@ -386,6 +386,8 @@ export const spawningMethods = {
     slot.xp = spec.xp;
     slot.flash = 0;
     slot.burn = 0;
+    slot.rmark = 0;
+    slot.rmarkT = 0;
     slot.kx = 0;
     slot.ky = 0;
     slot.boss = boss;
@@ -503,6 +505,8 @@ export const spawningMethods = {
     slot.skin = 1;
     slot.bits = 0;
     slot.burn = 0;
+    slot.rmark = 0;
+    slot.rmarkT = 0;
     if (this.phase === "wave" && !this.attract) this.waveSpawned = Math.max(0, this.waveSpawned - 1);
   },
 

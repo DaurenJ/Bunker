@@ -633,3 +633,35 @@ export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number)
   }
   ctx.restore();
 }
+
+/** Заряды подавления под зомби: кольцо из 10 делений, закрашено столько, сколько попало ракет. */
+export function drawRMarks(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const px = sim.player.x;
+  const py = sim.player.y;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const e of sim.enemies) {
+    const n = e.rmark ?? 0;
+    if (!e.alive || n <= 0 || Math.abs(e.x - px) > 640 || Math.abs(e.y - py) > 1540) continue;
+    const rx = Math.max(20, e.r * 1.25);
+    const ry = rx * 0.42;
+    // Перед тем как заряды спадут — мигают.
+    const fade = (e.rmarkT ?? 0) < 1.2 ? 0.45 + 0.55 * Math.abs(Math.sin(t * 9)) : 1;
+    ctx.globalAlpha = fade;
+    for (let k = 0; k < 10; k++) {
+      const a0 = -Math.PI / 2 + (k / 10) * Math.PI * 2 + 0.06;
+      const a1 = a0 + (Math.PI * 2) / 10 - 0.12;
+      ctx.lineWidth = k < n ? 6 : 3.5;
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, rx, ry, 0, a0, a1);
+      ctx.stroke();
+      ctx.lineWidth = k < n ? 3.6 : 1.6;
+      ctx.strokeStyle = k < n ? (n >= 10 ? "#ff3b2f" : "#ffc02a") : "rgba(255,255,255,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, rx, ry, 0, a0, a1);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
