@@ -2,6 +2,7 @@ import { liveText } from "../copy";
 import { Sim, SLAM_AIR, QUAKE_LIFE } from "../world";
 import { paintTurret } from "../bunker";
 import { nearView } from "./light";
+import { asset } from "../asset";
 
 // Огонь, лампа, турели, клинки, частицы, числа
 /** Предупреждения об ударах босса (красные круги и полосы) убраны — ничего не рисуем. */
@@ -555,20 +556,56 @@ export function drawHurtMarks(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.restore();
 }
 
-/** Ракеты залпа: тень на земле, дымный след, корпус с огнём из сопла. Рисуются поверх героя — они в воздухе. */
+// Нарисованные листы ракетного залпа (кадры в ряд): ракета носом вправо (4 кадра пламени),
+// взрыв (8 кадров), клубы дыма (4 варианта), вспышка пуска над ранцем (4 кадра).
+const MS: Record<"rocket" | "boom" | "smoke" | "launch", { src: string; n: number; img: HTMLImageElement | null }> = {
+  rocket: { src: "sprites/fx/missile.webp", n: 4, img: null },
+  boom: { src: "sprites/fx/missile-boom.webp", n: 8, img: null },
+  smoke: { src: "sprites/fx/missile-smoke.webp", n: 4, img: null },
+  launch: { src: "sprites/fx/missile-launch.webp", n: 4, img: null },
+};
+let msStarted = false;
+function loadMissileArt() {
+  if (msStarted || typeof Image === "undefined") return;
+  msStarted = true;
+  for (const k of Object.keys(MS) as (keyof typeof MS)[]) {
+    const im = new Image();
+    im.decoding = "async";
+    im.onload = () => (MS[k].img = im);
+    im.src = asset(MS[k].src);
+  }
+}
+/** Кадр f листа k: центр в (x, y), ширина w (высота — по пропорции кадра). */
+function msFrame(ctx: CanvasRenderingContext2D, k: keyof typeof MS, f: number, x: number, y: number, w: number) {
+  const s = MS[k];
+  if (!s.img) return false;
+  const cw = s.img.width / s.n;
+  const ch = s.img.height;
+  const h = (w * ch) / cw;
+  ctx.drawImage(s.img, Math.max(0, Math.min(s.n - 1, f)) * cw, 0, cw, ch, x - w / 2, y - h / 2, w, h);
+  return true;
+}
+
+/** Ракеты залпа: тень на земле, дымный след, ракета, вспышки пуска и взрывы. Поверх героя — они в воздухе. */
 export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
-  if (!sim.missiles.length) return;
+  if (!sim.missiles.length && !sim.missileBooms.length && !sim.missileLaunch.length) return;
+  loadMissileArt();
   ctx.save();
-  // Дым: серые клубы растут и тают.
+  // Дым: клубы растут, поднимаются и тают.
   for (const m of sim.missiles) {
-    for (const q of m.trail) {
-      const k = q.t / 0.5;
+    const fadeAll = m.live ? 1 : Math.max(0, m.fade / 0.55);
+    for (let qi = 0; qi < m.trail.length; qi++) {
+      const q = m.trail[qi]!;
+      const k = q.t / 0.55;
       if (k >= 1) continue;
-      ctx.globalAlpha = (1 - k) * 0.42 * (m.live ? 1 : Math.max(0, m.fade / 0.55));
-      ctx.fillStyle = k < 0.12 ? "#ffd9a0" : "#d8d4cc";
-      ctx.beginPath();
-      ctx.arc(q.x, q.y - k * 8, 3.5 + k * 10, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = (1 - k) * (1 - k) * 0.75 * fadeAll;
+      const r = 4 + k * 13;
+      if (!msFrame(ctx, "smoke", (qi + Math.floor(m.tx)) % 4, q.x, q.y - k * 10, r * 2)) {
+        ctx.fillStyle = "#d8d4cc";
+        ctx.beginPath();
+        ctx.arc(q.x, q.y - k * 8, r * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
   ctx.globalAlpha = 1;
@@ -578,7 +615,7 @@ export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number)
     const sh = Math.max(0.25, 1 - m.h / 140);
     ctx.fillStyle = `rgba(0,0,0,${0.28 * sh})`;
     ctx.beginPath();
-    ctx.ellipse(m.x, m.y, 11 * sh, 4.5 * sh, 0, 0, Math.PI * 2);
+    ctx.ellipse(m.x, m.y, 12 * sh, 4.5 * sh, 0, 0, Math.PI * 2);
     ctx.fill();
     // Направление на экране: по последней точке следа.
     const last = m.trail[m.trail.length - 2];
@@ -588,50 +625,65 @@ export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number)
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(a);
-    ctx.scale(1.7, 1.7);
-    // Огонь из сопла и отсвет.
-    const fl = 7 + Math.sin(t * 60 + m.tx) * 2.5;
+    // Отсвет пламени.
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "rgba(255, 150, 40, 0.35)";
+    ctx.fillStyle = "rgba(255, 150, 40, 0.3)";
     ctx.beginPath();
-    ctx.arc(-8, 0, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ff8a20";
-    ctx.beginPath();
-    ctx.moveTo(-6, -2.6);
-    ctx.lineTo(-6 - fl, 0);
-    ctx.lineTo(-6, 2.6);
-    ctx.fill();
-    ctx.fillStyle = "#fff1b8";
-    ctx.beginPath();
-    ctx.moveTo(-6, -1.3);
-    ctx.lineTo(-6 - fl * 0.5, 0);
-    ctx.lineTo(-6, 1.3);
+    ctx.arc(-14, 0, 11, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = "source-over";
-    // Корпус: светлая труба, красный нос, тёмные стабилизаторы.
-    ctx.fillStyle = "#2a2622";
-    ctx.beginPath();
-    ctx.moveTo(-6, -2.2);
-    ctx.lineTo(-9, -5);
-    ctx.lineTo(-3, -2.2);
-    ctx.moveTo(-6, 2.2);
-    ctx.lineTo(-9, 5);
-    ctx.lineTo(-3, 2.2);
-    ctx.fill();
-    ctx.fillStyle = "#e9e4da";
-    ctx.fillRect(-6.5, -2.4, 10, 4.8);
-    ctx.fillStyle = "#c8c0b2";
-    ctx.fillRect(-6.5, 0.8, 10, 1.6);
-    ctx.fillStyle = "#d8432c";
-    ctx.beginPath();
-    ctx.moveTo(3.5, -2.4);
-    ctx.quadraticCurveTo(8.5, -1.2, 9, 0);
-    ctx.quadraticCurveTo(8.5, 1.2, 3.5, 2.4);
-    ctx.fill();
+    // Кадр пламени меняется быстро, у каждой ракеты — свой ритм. Центр кадра чуть позади середины корпуса.
+    if (!msFrame(ctx, "rocket", Math.floor(t * 22 + m.tx * 0.37) % 4, -4, 0, 44)) drawMissileCode(ctx, t, m.tx);
     ctx.restore();
   }
+  // Вспышки пуска над ранцем героя.
+  const p = sim.player;
+  for (const l of sim.missileLaunch) {
+    const f = Math.floor((l.t / 0.4) * 4);
+    if (f > 3) continue;
+    ctx.save();
+    ctx.translate(p.x - Math.cos(p.facing) * 6, p.y - 34);
+    ctx.rotate(Math.cos(l.a) * 0.35);
+    // Низ кадра (огонь из трубы) — у ранца, вспышка уходит вверх.
+    msFrame(ctx, "launch", f, 0, -14, 34);
+    ctx.restore();
+  }
+  // Взрывы: 8 кадров за 0.62 с.
+  for (const b of sim.missileBooms) {
+    const f = Math.floor((b.t / 0.62) * 8);
+    if (f > 7) continue;
+    msFrame(ctx, "boom", f, b.x, b.y - 18, 92);
+  }
   ctx.restore();
+}
+
+/** Ракета кодом — пока картинка не загрузилась. */
+function drawMissileCode(ctx: CanvasRenderingContext2D, t: number, seed: number) {
+  ctx.scale(1.7, 1.7);
+  const fl = 7 + Math.sin(t * 60 + seed) * 2.5;
+  ctx.fillStyle = "#ff8a20";
+  ctx.beginPath();
+  ctx.moveTo(-6, -2.6);
+  ctx.lineTo(-6 - fl, 0);
+  ctx.lineTo(-6, 2.6);
+  ctx.fill();
+  ctx.fillStyle = "#2a2622";
+  ctx.beginPath();
+  ctx.moveTo(-6, -2.2);
+  ctx.lineTo(-9, -5);
+  ctx.lineTo(-3, -2.2);
+  ctx.moveTo(-6, 2.2);
+  ctx.lineTo(-9, 5);
+  ctx.lineTo(-3, 2.2);
+  ctx.fill();
+  ctx.fillStyle = "#e9e4da";
+  ctx.fillRect(-6.5, -2.4, 10, 4.8);
+  ctx.fillStyle = "#d8432c";
+  ctx.beginPath();
+  ctx.moveTo(3.5, -2.4);
+  ctx.quadraticCurveTo(8.5, -1.2, 9, 0);
+  ctx.quadraticCurveTo(8.5, 1.2, 3.5, 2.4);
+  ctx.fill();
 }
 
 /** Заряды подавления под зомби: кольцо из 10 делений, закрашено столько, сколько попало ракет. */

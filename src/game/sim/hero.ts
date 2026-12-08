@@ -260,6 +260,8 @@ export const heroMethods = {
       puffT: 0,
       fade: 0,
     });
+    this.missileLaunch.push({ t: 0, a: a });
+    if (this.missileLaunch.length > 4) this.missileLaunch.shift();
     this.salvoLeft -= 1;
     this.salvoCd = SALVO_GAP * (0.8 + this.rng() * 0.4);
     this.kick(0.3, 0.8);
@@ -270,6 +272,10 @@ export const heroMethods = {
 
   /** Полёт ракет залпа: взлёт, разворот на цель, пике и взрыв. */
   stepMissiles(this: Sim, dt: number, events: SimEvent[]): void {
+    for (const b of this.missileBooms) b.t += dt;
+    for (const l of this.missileLaunch) l.t += dt;
+    if (this.missileBooms.length && this.missileBooms[0]!.t > 0.7) this.missileBooms = this.missileBooms.filter((b) => b.t <= 0.7);
+    if (this.missileLaunch.length && this.missileLaunch[0]!.t > 0.4) this.missileLaunch = this.missileLaunch.filter((l) => l.t <= 0.4);
     if (!this.missiles.length) return;
     const p = this.player;
     let booms = 0;
@@ -345,14 +351,10 @@ export const heroMethods = {
           e.rmarkT = RMARK_TIME;
         }
         this.hitCircle(m.x, m.y, 62, dmg, events, 170);
-        this.ringBurst(m.x, m.y, 48);
+        this.missileBooms.push({ x: m.x, y: m.y, t: 0 });
+        if (this.missileBooms.length > 12) this.missileBooms.shift();
         this.scorch(m.x, m.y, 40);
-        this.burst(m.x, m.y - 6, 14, 255, 190, 70, 0.45, 220);
-        this.burst(m.x, m.y - 6, 8, 255, 90, 30, 0.6, 120);
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2 + this.rng();
-          this.fling(m.x, m.y - 6, a, 90 + this.rng() * 90, k % 2 === 0);
-        }
+        this.burst(m.x, m.y - 6, 8, 255, 190, 70, 0.4, 200);
         this.addGlow(m.x, m.y, 120, 0.45);
         if (booms++ % 2 === 0) events.push({ type: "sfx", name: "nade" });
       }
