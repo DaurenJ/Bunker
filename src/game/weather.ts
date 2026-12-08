@@ -6,6 +6,23 @@ type Ctx = CanvasRenderingContext2D;
 
 export type Weather = { rain: number; fog: number; wind: number; storm: number };
 
+import { asset } from "./asset";
+
+/** Вороны: 2 ряда по 4 кадра (взмахи, парение), клюв вправо. */
+let crowImg: HTMLImageElement | null = null;
+let crowStarted = false;
+function loadCrow() {
+  if (crowStarted || typeof Image === "undefined") return;
+  crowStarted = true;
+  const im = new Image();
+  im.onload = () => {
+    void im.decode().catch(() => {}).finally(() => {
+      crowImg = im;
+    });
+  };
+  im.src = asset("sprites/crow.webp");
+}
+
 const SEG = 70; // секунд на один «кусок» погоды
 const BLEND = 0.2; // доля куска, за которую погода плавно меняется
 
@@ -177,18 +194,41 @@ export function drawWeather(
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Птицы днём, пока ясно.
+  // Птицы днём, пока ясно: вороны (картинка), машут крыльями и парят; без картинки — чёрточки.
   const dayK = Math.max(0, 1 - light * 2.4) * Math.max(0, 1 - wx.rain * 2) * Math.max(0, 1 - wx.fog * 1.4);
   if (dayK > 0.05) {
-    ctx.strokeStyle = `rgba(36, 46, 58, ${(0.55 * dayK).toFixed(3)})`;
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    for (let i = 0; i < 4; i++) {
+    loadCrow();
+    const period = w + 360;
+    const periodY = h + 240;
+    const cell = crowImg ? crowImg.width / 4 : 0;
+    const size = Math.max(30, 56 * zoom);
+    for (let i = 0; i < 5; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
       // Птицы летят над миром, а не прилипли к экрану: камера сдвинулась — сдвинулись и они (чуть медленнее земли, они выше).
-      const period = w + 260;
-      const periodY = h + 160;
-      const bx = (((t * (34 + i * 7) + i * period * 0.37 - cx * zoom * 0.85) % period) + period) % period - 130;
-      const by = (((h * (0.1 + (i % 3) * 0.1) + i * periodY * 0.29 - cy * zoom * 0.85) % periodY) + periodY) % periodY - 80 + Math.sin(t * 1.4 + i * 2) * 12;
+      const bx = (((dir * t * (40 + i * 8) + i * period * 0.37 - cx * zoom * 0.85) % period) + period) % period - 180;
+      const by = (((h * (0.1 + (i % 3) * 0.1) + i * periodY * 0.29 - cy * zoom * 0.85) % periodY) + periodY) % periodY - 120 + Math.sin(t * 1.1 + i * 2) * 10;
+      if (crowImg) {
+        // Несколько взмахов, потом парит; у каждой птицы свой ритм.
+        const ph = (t * 0.22 + hash(i + 3)) % 1;
+        const fr = ph < 0.4 ? Math.floor(t * 11 + i) % 4 : 4 + (Math.floor(t * 2.5 + i) % 4);
+        const sx = (fr % 4) * cell;
+        const sy = Math.floor(fr / 4) * cell;
+        // Тень на земле — ниже и правее, бледная.
+        ctx.fillStyle = `rgba(10, 14, 10, ${(0.14 * dayK).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(bx + size * 0.5, by + size * 1.6, size * 0.34, size * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, dayK * 1.4);
+        ctx.translate(bx, by);
+        if (dir < 0) ctx.scale(-1, 1);
+        ctx.drawImage(crowImg, sx, sy, cell, cell, -size / 2, -size / 2, size, size);
+        ctx.restore();
+        continue;
+      }
+      ctx.strokeStyle = `rgba(36, 46, 58, ${(0.55 * dayK).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
       const flap = Math.sin(t * 10 + i * 1.7) * 5;
       ctx.beginPath();
       ctx.moveTo(bx - 10, by - flap);
