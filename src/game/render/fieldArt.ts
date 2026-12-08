@@ -28,7 +28,7 @@ function brighten(im: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
   return c;
 }
 // Объекты поля в 3/4: бункер, деревья, кусты, камни.
-const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks", "ship"] as const;
+const OBJS = ["bunker", "tree", "pine", "dead", "bush", "bush-small", "rocks", "ship", "fence", "fence-broken", "brazier", "firebarrel", "flowers-1", "flowers-2"] as const;
 export type FieldObj = (typeof OBJS)[number];
 const objs: Partial<Record<FieldObj, HTMLImageElement>> = {};
 

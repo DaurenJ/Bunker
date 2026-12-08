@@ -222,6 +222,9 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
     const x = bit.x + jolt + sway * 0.35;
     const y = bit.y;
     const s = bit.s;
+    // какой из двух рисунков и в какую сторону — постоянно для каждого предмета
+    const alt = Math.abs(Math.round(bit.x * 0.37 + bit.y * 0.11)) % 3 === 0;
+    const flipA = Math.abs(Math.round(bit.x * 0.21)) % 2 === 1;
     if (bit.k === 0 || bit.k === 1) {
       paintBush(ctx, bit.x + jolt * 0.4, y, s, now, { burn: bit.burn > 0, hit: bit.hit, seed: bit.x * 0.13 + bit.y * 0.07, blossom: bit.k === 1 });
     } else if ((bit.k === 2 || bit.k === 3) && drawFieldObj(ctx, "rocks", bit.x + jolt, y + 6 * s, (bit.k === 3 ? 30 : 22) * s, 0, false, bit.x % 2 > 1)) {
@@ -236,6 +239,8 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.beginPath();
       ctx.ellipse(x - 3 * s, y - 3 * s, 7 * s, 4 * s, -0.4, 0, Math.PI * 2);
       ctx.fill();
+    } else if (bit.k === 4 && drawFieldObj(ctx, alt ? "flowers-2" : "flowers-1", bit.x, y + 6, 24 * s, sway * 1.6, bit.burn > 0, flipA)) {
+      // нарисованные цветы
     } else if (bit.k === 4) {
       paintFlowers(ctx, bit.x, y, s, now, bit.burn > 0);
     } else if (bit.k === 8) {
@@ -247,6 +252,9 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.fillRect(x + 39, y + 4, 5, 7);
     } else if (bit.k === 7) {
       drawCinema(ctx, x, y, bit.burn > 0, now);
+    } else if (bit.k === 5 && drawFieldObj(ctx, alt ? "firebarrel" : "brazier", x, y + 8, 34, 0, false, flipA)) {
+      // столб с огнём: огонь сверху рисует код
+      drawFire(ctx, x, y + 8 - 34 * 0.82, 1, Math.sin(now * 14 + bit.x));
     } else if (bit.k === 5) {
       const flick = Math.sin(now * 14 + bit.x);
       shadow(ctx, x, y + 8, 10, 4);
@@ -255,6 +263,8 @@ export function drawScenery(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.fillStyle = "#4e4942";
       ctx.fillRect(x - 7, y + 4, 14, 5);
       drawFire(ctx, x, y - 18, 1, flick);
+    } else if (drawFieldObj(ctx, alt ? "fence-broken" : "fence", x, y + 8, 30 * s, 0, bit.burn > 0, flipA)) {
+      // нарисованный заборчик
     } else {
       ctx.save();
       ctx.translate(jolt, 0);
