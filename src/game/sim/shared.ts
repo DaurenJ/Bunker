@@ -434,6 +434,11 @@ export const GUN_AMMO: Record<GunId, number> = { lance: 16, well: 30, mg: 180, a
 export const GUN_LEVEL = 3;
 /** Способности: импульс, огненное кольцо, ульта (удар о землю). Перезарядка, сек. */
 export const ABILITY_CD = [6, 12, 35] as const;
+/** «Умные ракеты»: длительность, сколько ракет, пауза между ними и радиус поиска целей. */
+export const SALVO_TIME = 5;
+export const SALVO_N = 12;
+export const SALVO_GAP = 0.36;
+export const SALVO_R = 430;
 /** Сколько герой в прыжке перед ударом о землю (сек). */
 export const SLAM_AIR = 0.55;
 /** Сколько держатся трещины после «Удара», с. */

@@ -719,7 +719,7 @@ export class PulsarEngine {
   // тогда эти части интерфейса не перерисовываются (на телефоне это заметно).
   private hudWeapons: WeaponLoadout[] = [];
   private hudWeaponsKey = "";
-  private hudAbil: { cd: number; max: number }[] = [];
+  private hudAbil: { cd: number; max: number; n?: number }[] = [];
   private hudAbilKey = "";
 
   private stableWeapons(): WeaponLoadout[] {
@@ -732,10 +732,10 @@ export class PulsarEngine {
     return this.hudWeapons;
   }
 
-  private stableAbil(): { cd: number; max: number }[] {
+  private stableAbil(): { cd: number; max: number; n?: number }[] {
     // Перезарядка с точностью до 0.1 с — кольцу на кнопке этого хватает.
-    const list = [0, 1, 2].map((i) => ({ cd: Math.ceil((this.sim.abilCd[i] ?? 0) * 10) / 10, max: Math.round(this.sim.abilityMax(i) * 10) / 10 }));
-    const key = list.map((a) => `${a.cd}:${a.max}`).join("|");
+    const list = [0, 1, 2].map((i) => ({ cd: Math.ceil((this.sim.abilCd[i] ?? 0) * 10) / 10, max: Math.round(this.sim.abilityMax(i) * 10) / 10, ...(i === 1 && this.sim.salvoT > 0 ? { n: this.sim.salvoLeft } : {}) }));
+    const key = list.map((a) => `${a.cd}:${a.max}:${a.n ?? ""}`).join("|");
     if (key !== this.hudAbilKey) {
       this.hudAbilKey = key;
       this.hudAbil = list;

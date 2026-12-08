@@ -412,7 +412,7 @@ const ABILITIES = [
 ];
 
 /** Две способности как в MOBA: большая ульта в углу, залп ракет слева-сверху от неё. */
-const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
+const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number; n?: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const big = coarse ? 82 : 72;
   const small = coarse ? 58 : 52;
   const r = coarse ? 98 : 88;
@@ -425,13 +425,13 @@ const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: {
   };
   return (
     <div className="relative" style={{ width: Math.ceil(cx - Math.cos((RING_DEG * Math.PI) / 180) * r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((RING_DEG * Math.PI) / 180) * r + small / 2 + 14)) }}>
-      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} size={small} pos={at(RING_DEG)} coarse={coarse} lang={lang} onAbility={onAbility} />
+      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} live={abil[1]?.n} size={small} pos={at(RING_DEG)} coarse={coarse} lang={lang} onAbility={onAbility} />
       <AbilityButton i={2} cd={abil[2]?.cd ?? 0} max={abil[2]?.max ?? 1} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
     </div>
   );
 });
 
-const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coarse, lang, onAbility }: { i: number; cd: number; max: number; size: number; pos: { right: number; bottom: number }; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
+const AbilityButton = memo(function AbilityButton({ i, cd, max, live, size, pos, coarse, lang, onAbility }: { i: number; cd: number; max: number; live?: number; size: number; pos: { right: number; bottom: number }; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const ready = cd <= 0;
   const pct = ready ? 1 : Math.max(0, Math.min(1, 1 - cd / Math.max(0.1, max)));
   const R = 34;
@@ -455,6 +455,10 @@ const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coars
           {!ready ? <circle cx="38" cy="38" r={R} fill="none" stroke="#ffb347" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} /> : null}
         </svg>
         {ready ? <AbilityIcon i={i} size={Math.round(size * 0.46)} /> : <span className="relative font-display text-xl text-fg">{Math.ceil(cd)}</span>}
+        {live != null ? (
+          // Навык идёт: сколько ракет ещё в ранце.
+          <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full border-2 border-black/60 bg-[#ffd27a] px-1 font-display text-sm leading-none text-[#1a0c03]">{live}</span>
+        ) : null}
       </button>
       {coarse ? (
         <span className="mt-0.5 font-cond text-[10px] uppercase leading-none tracking-wider text-muted text-stroke">{info[lang === "ru" ? "ru" : "en"]}</span>
@@ -463,7 +467,7 @@ const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coars
       )}
     </div>
   );
-}, (a, b) => a.i === b.i && a.cd === b.cd && a.max === b.max && a.size === b.size && a.coarse === b.coarse && a.lang === b.lang && a.onAbility === b.onAbility);
+}, (a, b) => a.i === b.i && a.cd === b.cd && a.max === b.max && a.live === b.live && a.size === b.size && a.coarse === b.coarse && a.lang === b.lang && a.onAbility === b.onAbility);
 
 /** Временные значки способностей (потом заменим картинками). */
 const AbilityIcon = memo(function AbilityIcon({ i, size }: { i: number; size: number }) {

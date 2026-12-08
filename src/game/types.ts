@@ -69,7 +69,7 @@ export type HudSnapshot = {
   wavesTotal: number;
   skillCd: number;
   /** Способности: перезарядка и её полная длина (импульс, кольцо, ульта). */
-  abil: { cd: number; max: number }[];
+  abil: { cd: number; max: number; n?: number }[];
   skillMax: number;
   skillLeft: number;
   ghost: boolean;

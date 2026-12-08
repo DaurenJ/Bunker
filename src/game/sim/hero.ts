@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, ABILITY_CD, SLAM_AIR, type SimEvent } from "./shared";
+import { inCinemaZone, ABILITY_CD, SLAM_AIR, SALVO_TIME, SALVO_N, SALVO_GAP, SALVO_R, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -204,45 +204,59 @@ export const heroMethods = {
   },
 
 
-  /** Залп: из ранца веером вылетают мини-ракеты, взмывают и наводятся каждая на своего зомби. */
+  /** «Умные ракеты»: 5 секунд герой сам выпускает до 12 ракет по случайным зомби рядом. Нет зомби — ракеты ждут. */
   rocketSalvo(this: Sim, events: SimEvent[]): void {
-    const p = this.player;
-    const N = 8;
-    const R = 430;
-    // Цели: ближайшие зомби, каждой ракете — свой (если зомби мало — по кругу).
-    const near = this.enemies
-      .filter((e) => e.alive && !e.prize && e.hide < 2 && Math.hypot(e.x - p.x, e.y - p.y) < R)
-      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-    const back = p.facing + Math.PI;
-    for (let k = 0; k < N; k++) {
-      const target = near.length ? near[k % Math.min(near.length, N)]! : null;
-      // Без целей — ракеты ложатся кругом вокруг героя.
-      const ga = (k / N) * Math.PI * 2 + this.rng() * 0.4;
-      const gd = 130 + this.rng() * 110;
-      // Вылет веером назад-вверх из-за спины.
-      const a = back + (k - (N - 1) / 2) * 0.32;
-      const spd = 120 + this.rng() * 50;
-      this.missiles.push({
-        live: true,
-        wait: k * 0.055,
-        x: p.x,
-        y: p.y,
-        h: 34,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd * 0.7,
-        vh: 300 + this.rng() * 90,
-        age: 0,
-        target,
-        tx: target ? target.x : p.x + Math.cos(ga) * gd,
-        ty: target ? target.y : p.y + Math.sin(ga) * gd,
-        trail: [],
-        puffT: 0,
-        fade: 0,
-      });
-    }
-    this.heroDo("throw", 0.4);
-    this.kick(0.6, 1.6);
+    this.salvoT = SALVO_TIME;
+    this.salvoLeft = SALVO_N;
+    this.salvoCd = 0;
     events.push({ type: "sfx", name: "ring" });
+  },
+
+
+  /** Пока навык активен — по одной ракете из ранца в случайного зомби вокруг. */
+  stepSalvo(this: Sim, dt: number, events: SimEvent[]): void {
+    if (this.salvoT <= 0) return;
+    const p = this.player;
+    this.salvoT -= dt;
+    if (this.salvoT <= 0 || this.salvoLeft <= 0 || !p.alive || p.dying || p.away) {
+      this.salvoT = 0;
+      this.salvoLeft = 0;
+      return;
+    }
+    this.salvoCd -= dt;
+    if (this.salvoCd > 0) return;
+    const near = this.enemies.filter((e) => e.alive && !e.prize && e.hide < 2 && Math.hypot(e.x - p.x, e.y - p.y) < SALVO_R);
+    if (!near.length) {
+      // Врагов нет — ракета не вылетает, проверим чуть позже.
+      this.salvoCd = 0.1;
+      return;
+    }
+    const target = near[Math.floor(this.rng() * near.length)]!;
+    // Вылет из ранца назад-вверх, каждый раз под чуть другим углом.
+    const a = p.facing + Math.PI + (this.rng() - 0.5) * 2.2;
+    const spd = 120 + this.rng() * 50;
+    this.missiles.push({
+      live: true,
+      wait: 0,
+      x: p.x,
+      y: p.y,
+      h: 34,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd * 0.7,
+      vh: 300 + this.rng() * 90,
+      age: 0,
+      target,
+      tx: target.x,
+      ty: target.y,
+      trail: [],
+      puffT: 0,
+      fade: 0,
+    });
+    this.salvoLeft -= 1;
+    this.salvoCd = SALVO_GAP * (0.8 + this.rng() * 0.4);
+    this.kick(0.3, 0.8);
+    events.push({ type: "sfx", name: "rocket" });
+    if (this.salvoLeft <= 0) this.salvoT = 0;
   },
 
 
