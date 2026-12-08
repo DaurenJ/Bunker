@@ -386,7 +386,9 @@ function drawSplit(
   const step = Math.floor(p.animT / 4.4) % nRun;
   const li = moving ? 1 + (st.back ? nRun - 1 - step : step) : 0;
   const L = legsList[li]!;
-  const T = HERO_SPLIT.torso[torsoIndex(st.torso * (Math.PI / 4))] as unknown as readonly number[];
+  // Прямо вниз ствол нарисован по диагонали вправо — берём вниз-вправо или вниз-влево, смотря где цель.
+  const tSec = st.torso === 2 ? (Math.cos(aim) >= 0 ? 1 : 3) : st.torso;
+  const T = HERO_SPLIT.torso[torsoIndex(tSec * (Math.PI / 4))] as unknown as readonly number[];
   const groundY = p.y + 6 - hop * 0.35;
   // Ремень на постоянной высоте для направления + плавное покачивание на шаге:
   // если брать высоту каждого кадра, туловище прыгает вверх-вниз рывками.
@@ -444,6 +446,8 @@ function inCombat(p: object, t: number, now: boolean): boolean {
 function aimFrame(aim: number, kick: number): readonly number[] {
   let s8 = ((Math.round(aim / (Math.PI / 4)) % 8) + 8) % 8;
   if (s8 === 0 && Math.sin(aim) < -0.2) s8 = 8;
+  // Кадр «прямо вниз» со стволом по диагонали вправо: цель левее — берём вниз-влево, правее — вниз-вправо.
+  if (s8 === 2) s8 = Math.cos(aim) >= 0 ? 1 : 3;
   const list = kick > 0.4 ? HERO_AIM8.fire : HERO_AIM8.aim;
   return list[s8] as unknown as readonly number[];
 }
