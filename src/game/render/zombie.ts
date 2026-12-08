@@ -1686,7 +1686,7 @@ export function drawZombie(ctx: CanvasRenderingContext2D, e: ZombieView, t: numb
   }
   shadow(ctx, e.x, e.y + 2, e.r * (0.78 - up * 0.16) * (e.kind === "crawler" ? 1.25 : 1), e.r * (0.24 - up * 0.06));
   ctx.save();
-  if (e.hide) ctx.globalAlpha = 0.14;
+  if (e.hide) ctx.globalAlpha = 0.45;
   ctx.translate(e.x + nx * up * 2 + Math.cos(look) * snap * e.r * 0.18, e.y - lift + ny * up * 2 + Math.sin(look) * snap * e.r * 0.14);
   if (e.kind === "crawler") ctx.translate(0, e.r * 0.12);
   ctx.rotate(moving ? stride * (e.kind === "crawler" ? 0.17 : 0.08) : 0);

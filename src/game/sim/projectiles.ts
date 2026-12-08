@@ -435,11 +435,11 @@ export const projectilesMethods = {
       } else if (this.coop) {
         const hit = this.bodyHit(b.x, b.y, b.r + PLAYER_R);
         if (hit) {
-          this.hurtBody(hit, b.dmg, events);
+          this.hurtBody(hit, b.dmg, events, b.x - b.vx * 0.2, b.y - b.vy * 0.2);
           b.alive = false;
         }
       } else if (p.iframes <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r + PLAYER_R) {
-        this.hurtPlayer(b.dmg, events);
+        this.hurtPlayer(b.dmg, events, b.x - b.vx * 0.2, b.y - b.vy * 0.2);
         b.alive = false;
       }
     }

@@ -544,7 +544,7 @@ export const enemiesMethods = {
           e.ky -= fy * 160;
         }
         if (hunt.iframes <= 0) {
-          this.hurtBody(hunt, e.dmg * (e.boss ? 1 : 0.7), events);
+          this.hurtBody(hunt, e.dmg * (e.boss ? 1 : 0.7), events, e.x, e.y);
           hunt.iframes = Math.min(hunt.iframes, e.boss ? 0.7 : 0.36);
         }
       }

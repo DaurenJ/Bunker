@@ -108,7 +108,7 @@ export function drawZombie1(ctx: CanvasRenderingContext2D, kind: string, e: Z, t
   ctx.ellipse(e.x, e.y + 2, e.r * 0.62, e.r * 0.2, 0, 0, Math.PI * 2);
   ctx.fill();
   const feet = e.y + e.r * 0.25;
-  const alpha = e.hide ? 0.14 : 1;
+  const alpha = e.hide ? 0.45 : 1;
   if (kind === "bomber" && (e.mark ?? 0) > 0.02) {
     // Взрывник раздувается перед взрывом: кадр по запалу, дрожь.
     const m = Math.min(1, e.mark ?? 0);

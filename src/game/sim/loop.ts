@@ -194,6 +194,8 @@ export const loopMethods = {
     this.shake = Math.max(0, this.shake - dt * 18);
     this.punch = Math.max(0, this.punch - dt * 1.6);
     this.flash = Math.max(0, this.flash - dt * 1.7);
+    for (const m of this.hurtMarks) m.t -= dt;
+    if (this.hurtMarks.length && this.hurtMarks[0]!.t <= 0) this.hurtMarks = this.hurtMarks.filter((m) => m.t > 0);
     this.flameT = Math.max(0, this.flameT - dt);
     if (this.flameT > 0) {
       // Струя идёт за героем и поворачивается вместе с ним.

@@ -264,10 +264,10 @@ const Banner = memo(function Banner() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[34%] flex justify-center px-4 sm:top-[30%] short:top-[40%]">
+    <div className="pointer-events-none absolute inset-x-0 top-[46%] flex justify-center px-4 sm:top-[54%] short:top-[50%]">
       <div key={shown.id} className="banner-in text-center">
         <div className="mx-auto mb-2 h-px w-48 bg-gradient-to-r from-transparent via-accent to-transparent" />
-        <p className="title-fire font-display text-3xl uppercase sm:text-5xl">{shown.text}</p>
+        <p className="title-fire font-display text-2xl uppercase opacity-90 sm:text-4xl">{shown.text}</p>
         <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-accent to-transparent" />
       </div>
     </div>
@@ -350,7 +350,7 @@ const RewardPop = memo(function RewardPop({ lang }: { lang: Lang }) {
   const reward = useGameStore((s) => s.reward);
   if (!reward) return null;
   return (
-    <div key={reward.at} className="float-up absolute left-1/2 top-[56%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/75 px-4 py-1.5">
+    <div key={reward.at} className="float-up absolute left-1/2 top-[68%] flex items-center gap-2 rounded-full border border-accent-2/40 bg-black/75 px-4 py-1.5">
       <TokenIcon size={20} />
       <span className="font-display text-lg text-accent-2">+{reward.n}</span>
       <span className="font-cond text-xs uppercase tracking-widest text-muted">{lang === "ru" ? "жетонов" : "tokens"}</span>

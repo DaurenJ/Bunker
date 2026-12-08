@@ -256,6 +256,7 @@ export const lifecycleMethods = {
     this.abilCd = [0, 0, 0];
     this.slamT = 0;
     this.fireWave = null;
+    this.hurtMarks = [];
     this.skillLeft = [0, 0, 0, 0];
     this.phase = "wave";
     this.biome = "day";

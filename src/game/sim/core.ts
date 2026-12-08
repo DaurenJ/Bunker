@@ -264,6 +264,8 @@ export class Sim {
   slamT = 0;
   /** Огненное кольцо: фронт огня расходится от героя (r — радиус фронта, step — сколько колец уже разложено). */
   fireWave: { x: number; y: number; r: number; step: number; hit: Set<object> } | null = null;
+  /** Откуда пришёл последний удар по герою: красная метка у героя, чтобы урон всегда был виден. */
+  hurtMarks: { a: number; t: number }[] = [];
 
   /** В этом кадре зомби плюнул/выстрелил (для звука). */
   spitCue = false;

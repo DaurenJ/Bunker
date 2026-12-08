@@ -6,12 +6,12 @@ import type { WeaponId } from "../types";
 // Урон герою, добыча, кристаллы
 export const lootMethods = {
 
-  hurtPlayer(this: Sim, dmg: number, events: SimEvent[]): void {
-    this.hurtBody(this.player, dmg, events);
+  hurtPlayer(this: Sim, dmg: number, events: SimEvent[], fromX?: number, fromY?: number): void {
+    this.hurtBody(this.player, dmg, events, fromX, fromY);
   },
 
 
-  hurtBody(this: Sim, body: Ally | PlayerState, dmg: number, events: SimEvent[]): void {
+  hurtBody(this: Sim, body: Ally | PlayerState, dmg: number, events: SimEvent[], fromX?: number, fromY?: number): void {
     if (body.away || body.iframes > 0 || this.attract || body.dying || !body.alive) return;
     const bag = body === this.player || !("passives" in body) ? this.passives : body.passives;
     const arm = Math.min(0.5, bag.arm ?? 0);
@@ -29,6 +29,10 @@ export const lootMethods = {
       this.objectiveHurt();
       this.kick(3.4, 4.6);
       this.flash = Math.min(0.4, this.flash + 0.24);
+      if (fromX != null && fromY != null && Math.hypot(fromX - body.x, fromY - body.y) > 1) {
+        this.hurtMarks.push({ a: Math.atan2(fromY - body.y, fromX - body.x), t: 0.9 });
+        if (this.hurtMarks.length > 4) this.hurtMarks.shift();
+      }
     }
     // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
     body.iframes = body === this.player ? 1.4 : 0.95;

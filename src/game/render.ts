@@ -15,7 +15,7 @@ import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawDoorFront } from "./bunkerInterior";
 import { drawPlayer } from "./render/hero";
 import { drawFlameJet, drawGroundFire } from "./render/fire";
-import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave } from "./render/effects";
+import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks } from "./render/effects";
 
 export { type Cam, CAM_SPAN } from "./render/common";
 export { drawCinema } from "./render/ground";
@@ -78,6 +78,7 @@ export function renderWorld(
   // Струя вверх по экрану — за героем.
   drawFlameJet(ctx, sim, true);
   drawPlayer(ctx, sim, t);
+  drawHurtMarks(ctx, sim);
   if (sim.indoors && !sim.street && !sim.tunnel) {
     const bodies = [{ x: sim.player.x, y: sim.player.y }];
     for (const e of sim.enemies) if (e.alive) bodies.push({ x: e.x, y: e.y });

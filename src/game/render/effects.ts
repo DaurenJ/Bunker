@@ -515,3 +515,42 @@ export function drawFloaters(ctx: CanvasRenderingContext2D, sim: Sim) {
   }
   ctx.globalAlpha = 1;
 }
+
+/** Красная дуга у героя со стороны, откуда пришёл удар: видно, кто и откуда ранил. */
+export function drawHurtMarks(ctx: CanvasRenderingContext2D, sim: Sim) {
+  if (!sim.hurtMarks.length) return;
+  const p = sim.player;
+  const cy = p.y - 18;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const m of sim.hurtMarks) {
+    const k = Math.min(1, m.t / 0.9);
+    const r = 34 + (1 - k) * 14;
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = "rgba(60, 0, 0, 0.55)";
+    ctx.beginPath();
+    ctx.arc(p.x, cy, r, m.a - 0.55, m.a + 0.55);
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#ff3b2f";
+    ctx.beginPath();
+    ctx.arc(p.x, cy, r, m.a - 0.55, m.a + 0.55);
+    ctx.stroke();
+    // Остриё внутрь — к герою.
+    const tx = p.x + Math.cos(m.a) * (r - 10);
+    const ty = cy + Math.sin(m.a) * (r - 10);
+    const bx = p.x + Math.cos(m.a) * (r + 2);
+    const by = cy + Math.sin(m.a) * (r + 2);
+    const nx = -Math.sin(m.a) * 7;
+    const ny = Math.cos(m.a) * 7;
+    ctx.fillStyle = "#ff3b2f";
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(bx + nx, by + ny);
+    ctx.lineTo(bx - nx, by - ny);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}

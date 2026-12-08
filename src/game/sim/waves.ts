@@ -229,7 +229,7 @@ export const wavesMethods = {
     const hit = (body: Ally | PlayerState) => {
       if (!body.alive || body.dying || body.away) return;
       if (Math.hypot(body.x - x, body.y - y) > r + PLAYER_R) return;
-      this.hurtBody(body, dmg, events);
+      this.hurtBody(body, dmg, events, x, y);
     };
     if (this.slot0in) hit(this.player);
     for (const a of this.allies) if (a.connected) hit(a);
