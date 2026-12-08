@@ -17,7 +17,7 @@ function hash(i: number) {
 // ───────── Нарисованные кадры «фильма» (public/sprites/cinema-1..N.webp) ─────────
 
 /** Сколько кадров у фильма; идут по кругу по порядку. */
-const FRAME_COUNT = 8;
+const FRAME_COUNT = 12;
 const frames: (HTMLImageElement | null)[] = Array.from({ length: FRAME_COUNT }, () => null);
 let framesTried = false;
 function movieFrames(): HTMLImageElement[] | null {
