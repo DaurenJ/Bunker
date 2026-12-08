@@ -171,6 +171,14 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
   const maxRef = useRef({ stage: 0, max: 1 });
   if (maxRef.current.stage !== hud.stage || hud.left > maxRef.current.max) maxRef.current = { stage: hud.stage, max: Math.max(1, hud.left) };
   const prog = hud.phase === "wave" && hud.left > 0 ? 1 - total / Math.max(1, maxRef.current.max) : boss ? 1 : 1;
+  // На телефоне табличка в центре поля: полную (название, точки этапов) показываем только 4 с в начале уровня.
+  const [full, setFull] = useState(true);
+  useEffect(() => {
+    setFull(true);
+    const id = window.setTimeout(() => setFull(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [hud.stage]);
+  const more = full ? "" : "hidden sm:block";
   return (
     <div className="flex min-w-0 flex-col items-center">
       <div className={cn("hud-chip flex flex-col items-center rounded-2xl px-3 py-1.5 sm:px-4", boss ? "border-danger/50" : "")}>
@@ -182,13 +190,13 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
             <span className="text-muted">/{SHOWN_STAGES}</span>
           </span>
         </div>
-        <div className="mt-1 max-w-[60vw] truncate font-display text-[13px] leading-tight text-accent-2 sm:max-w-none sm:text-base">{hud.stageName}</div>
+        <div className={cn("mt-1 max-w-[60vw] truncate font-display text-[13px] leading-tight text-accent-2 sm:max-w-none sm:text-base", more)}>{hud.stageName}</div>
         {hud.threat > 0 ? (
-          <div className="mt-1">
+          <div className={cn("mt-1", more)}>
             <ThreatSkulls t={hud.threat} size={9} />
           </div>
         ) : null}
-        <div className="mt-1.5 flex gap-[3px]">
+        <div className={cn("mt-1.5 gap-[3px]", full ? "flex" : "hidden sm:flex")}>
           {Array.from({ length: SHOWN_STAGES }, (_, i) => (
             <span
               key={i}

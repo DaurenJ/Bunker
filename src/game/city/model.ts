@@ -705,9 +705,29 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     }
     let placed = 0;
     let k = Math.floor(r() * KINDS.length);
+    // Картинки построек целиком (с крышей) и их вид: не налезают друг на друга, между ними проход,
+    // одинаковые не стоят рядом — иначе ряд «под копирку».
+    const lots: { x0: number; y0: number; x1: number; y1: number; type: PropType; x: number; y: number }[] = [];
+    const lotOk = (type: PropType, x: number, y: number, w: number, h: number) => {
+      for (const q of lots) {
+        if (x - w / 2 < q.x1 + 70 && x + w / 2 > q.x0 - 70 && y - h < q.y1 + 70 && y > q.y0 - 70) return false;
+        if (q.type === type && Math.hypot(q.x - x, q.y - y) < 620) return false;
+      }
+      return true;
+    };
     for (const [x, y] of spots) {
       if (placed >= 16) break;
-      const [type, w, hk, solid] = KINDS[k % KINDS.length]!;
+      // Подбираем вид, который здесь не повторится рядом.
+      let pick = -1;
+      for (let tries = 0; tries < KINDS.length; tries++) {
+        const [ty, ww, hk0] = KINDS[(k + tries) % KINDS.length]!;
+        if (lotOk(ty, x, y, ww, ww * hk0)) {
+          pick = (k + tries) % KINDS.length;
+          break;
+        }
+      }
+      if (pick < 0) continue;
+      const [type, w, hk, solid] = KINDS[pick]!;
       const h = w * hk;
       if (Math.hypot(x, y - h / 2) < LOT_R + 120) continue;
       if (!clearOfRoads(x - w / 2 - 10, y - h - 10, x + w / 2 + 10, y + 14)) continue;
@@ -723,8 +743,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       const p = add(type, x, y, 0, { dmg: 0, size: w, solids, hue: Math.floor(r() * 4) });
       if (!p) continue;
       if (!solid) taken.push({ x, y: y - h / 2, r: w * 0.5 });
+      lots.push({ x0: x - w / 2, y0: y - h, x1: x + w / 2, y1: y, type, x, y });
       placed++;
-      k++;
+      k = pick + 1 + Math.floor(r() * 3);
     }
     // Детская площадка: горка, качели, песочница рядом.
     for (const [x, y] of spots) {
