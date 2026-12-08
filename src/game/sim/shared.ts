@@ -391,12 +391,16 @@ export type StageGrade = {
   lines: { key: "hurt" | "combo" | "style"; val: number; pts: number; max: number }[];
 };
 export type Drop = { alive: boolean; x: number; y: number; kind: GunId };
-export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number };
+export type WeaponState = { id: WeaponId; level: number; cd: number; ammo: number; mag: number; /** Подобранное оружие в запасе (не в руках). */ stow?: boolean };
+/** Сколько подобранного оружия можно носить (одно в руках, остальное в запасе). */
+export const GUN_CARRY = 3;
 /**
  * Оружие, которое лежит на земле. Подобрал — герой стреляет только им (пистолет молчит), пока не кончатся патроны.
  * Прокачки у такого оружия нет; новое подобранное заменяет старое.
  */
 export const GUNS = ["lance", "well", "mg", "arc", "gl", "bazooka"] as const;
+/** Имена подобранного оружия для надписи над героем при смене. */
+export const WEAPON_NAME_RU: Partial<Record<WeaponId, string>> = { lance: "Дробовик", well: "Огнемёт", mg: "Пулемёт", arc: "Шокер", gl: "Гранатомёт", bazooka: "Базука" };
 export type GunId = (typeof GUNS)[number];
 export const isGun = (id: WeaponId): id is GunId => (GUNS as readonly string[]).includes(id);
 /** Патронов в подобранном оружии (у огнемёта — «вдохов» огня, у молнии — разрядов). */

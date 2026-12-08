@@ -263,7 +263,7 @@ export function GameApp() {
         <Loader lang={lang} load={load} />
       ) : (
         <>
-          {inRun ? <Hud onSkill={() => engineRef.current?.skill()} onAbility={(i) => engineRef.current?.ability(i)} onPause={() => engineRef.current?.pauseToggle()} coarse={coarse} /> : null}
+          {inRun ? <Hud onSkill={() => engineRef.current?.skill()} onAbility={(i) => engineRef.current?.ability(i)} onGun={(id) => engineRef.current?.switchGun(id)} onPause={() => engineRef.current?.pauseToggle()} coarse={coarse} /> : null}
           {screen === "menu" && !achieveOpen ? (
             <MainMenu
               saveStage={saveStage}

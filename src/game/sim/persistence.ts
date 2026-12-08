@@ -3,7 +3,7 @@ import type { RunStats } from "../types";
 import type { RunSave } from "../save";
 import { waveBudget } from "../upgrades";
 import { LAST_SAVE_STAGE, STAGE_COUNT } from "../stages";
-import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_LEVEL, isGun, NOVA_STOCK } from "./shared";
+import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_CARRY, GUN_LEVEL, isGun, NOVA_STOCK } from "./shared";
 import type { Sim } from "./core";
 
 // Сохранение и восстановление забега, статистика
@@ -71,7 +71,7 @@ export const persistenceMethods = {
       magnet: p.magnet,
       dmgDealt: p.dmgDealt,
       dmgTaken: p.dmgTaken,
-      weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, cd: w.cd, ammo: w.ammo, mag: w.mag })),
+      weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, cd: w.cd, ammo: w.ammo, mag: w.mag, ...(w.stow ? { stow: true } : {}) })),
       clips: { mg: this.clipRank.mg, gl: this.clipRank.gl },
       passives: { ...this.passives },
       orbit: { ...this.orbit },
@@ -141,11 +141,15 @@ export const persistenceMethods = {
       mg: Math.max(0, Math.min(5, data.clips?.mg ?? 0)),
       gl: Math.max(0, Math.min(5, data.clips?.gl ?? 0)),
     };
-    // Старые сохранения: прокачанное оружие становится подобранным (полный запас патронов), в руках — одно.
-    const guns = this.weapons.filter((w) => isGun(w.id));
-    const keep = guns[guns.length - 1];
-    this.weapons = this.weapons.filter((w) => !isGun(w.id) || w === keep);
-    if (keep && isGun(keep.id)) {
+    // Подобранное оружие: не больше GUN_CARRY, в руках одно (последнее не из запаса), остальное в запасе.
+    const guns = this.weapons.filter((w) => isGun(w.id) && w.ammo > 0).slice(-GUN_CARRY);
+    this.weapons = this.weapons.filter((w) => !isGun(w.id) || guns.includes(w));
+    const inHand = [...guns].reverse().find((w) => !w.stow) ?? guns[guns.length - 1];
+    for (const keep of guns) {
+      keep.stow = keep !== inHand;
+      if (!keep.stow) delete keep.stow;
+      if (!isGun(keep.id)) continue;
+      // Старые сохранения: прокачанное оружие становится подобранным (полный запас патронов).
       const full = GUN_AMMO[keep.id];
       keep.level = GUN_LEVEL;
       if (keep.mag !== full) {

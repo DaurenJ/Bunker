@@ -1,4 +1,4 @@
-import { clampDisk, isGun, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
+import { clampDisk, isGun, WEAPON_NAME_RU, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Оружие героя: стрельба, штыки, турели
@@ -195,14 +195,14 @@ export const weaponsMethods = {
   weaponPass(this: Sim, dt: number, events: SimEvent[]): void {
     const p = this.player;
     // С подобранным оружием в руках пистолет молчит.
-    const armed = this.weapons.some((w) => isGun(w.id) && w.ammo > 0);
+    const armed = this.weapons.some((w) => isGun(w.id) && w.ammo > 0 && !w.stow);
     for (const w of this.weapons) {
       w.cd -= dt;
       if (w.cd > 0) continue;
       const lv = w.level;
       let haste = p.cooldownMul * (p.combo >= 12 ? 0.68 : p.combo >= 6 ? 0.82 : 1);
       if (this.rush > 0) haste *= 0.48;
-      if (isGun(w.id) && w.ammo <= 0) continue;
+      if (isGun(w.id) && (w.ammo <= 0 || w.stow)) continue;
       if (w.id === "pulse") {
         if (armed) {
           w.cd = 0.1;
@@ -310,7 +310,13 @@ export const weaponsMethods = {
     // Патроны кончились — оружие пропадает, снова стреляет пистолет.
     if (this.weapons.some((w) => isGun(w.id) && w.ammo <= 0)) {
       this.weapons = this.weapons.filter((w) => !isGun(w.id) || w.ammo > 0);
-      this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
+      // В руках пусто, а в запасе есть — берём самое свежее из запаса.
+      const guns = this.weapons.filter((w) => isGun(w.id));
+      const next = guns[guns.length - 1];
+      if (next && !guns.some((w) => !w.stow)) {
+        delete next.stow;
+        this.float("ПАТРОНЫ ВСЁ — " + (WEAPON_NAME_RU[next.id] ?? "").toUpperCase(), this.player.x, this.player.y - 70, 255, 210, 120);
+      } else this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
     }
     // Обе гранаты брошены — граната пропадает до следующей карточки.
     if (this.weapons.some((w) => w.id === "nova" && w.ammo <= 0)) this.weapons = this.weapons.filter((w) => w.id !== "nova" || w.ammo > 0);

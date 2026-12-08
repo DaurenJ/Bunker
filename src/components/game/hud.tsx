@@ -8,7 +8,7 @@ import { SHOWN_STAGES } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
 import { ModChip, ModReveal, ThreatSkulls } from "./meta";
-import type { WeaponLoadout } from "@/game/types";
+import type { WeaponId, WeaponLoadout } from "@/game/types";
 
 const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
   { at: 5, ru: "Неплохо", en: "Nice", color: "#ffe3a3" },
@@ -25,7 +25,7 @@ function comboTier(n: number) {
   return tier;
 }
 
-export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSkill?: () => void; onAbility?: (i: number) => void; coarse?: boolean }) {
+export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void; onSkill?: () => void; onAbility?: (i: number) => void; onGun?: (id: WeaponId) => void; coarse?: boolean }) {
   // Только то, что рисует сам Hud: остальные части подписаны на свои поля и перерисовываются отдельно.
   const hud = useGameStore(
     useShallow((s) => ({
@@ -60,7 +60,7 @@ export function Hud({ onPause, onAbility, coarse }: { onPause: () => void; onSki
             <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
           </div>
           {/* Оружие в руках — под жизнями */}
-          {!hud.ghost ? <ArmsChips weapons={hud.weapons} lang={lang} /> : null}
+          {!hud.ghost ? <ArmsChips weapons={hud.weapons} lang={lang} onGun={onGun} /> : null}
         </div>
 
         {/* Уровень: на узком экране — второй строкой по центру */}
@@ -359,8 +359,10 @@ const RewardPop = memo(function RewardPop({ lang }: { lang: Lang }) {
 });
 
 /** Оружие сейчас: подобранный ствол с патронами (или пистолет) и гранаты / турель из карт с уровнем. */
-const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLoadout[]; lang: Lang }) {
-  const gun = weapons.find((w) => w.mag != null && w.mag > 0 && w.id !== "pulse" && w.id !== "nova");
+const ArmsChips = memo(function ArmsChips({ weapons, lang, onGun }: { weapons: WeaponLoadout[]; lang: Lang; onGun?: (id: WeaponId) => void }) {
+  const isGun = (w: WeaponLoadout) => w.mag != null && w.mag > 0 && w.id !== "pulse" && w.id !== "nova";
+  const gun = weapons.find((w) => isGun(w) && !w.stow);
+  const spare = weapons.filter((w) => isGun(w) && w.stow && (w.ammo ?? 0) > 0);
   const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
   return (
     <div className="flex items-center gap-1.5">
@@ -377,6 +379,19 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang }: { weapons: WeaponLo
           <span className="font-display text-sm text-muted">∞</span>
         )}
       </div>
+      {spare.map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          className="hud-chip pointer-events-auto relative grid size-9 place-items-center rounded-xl opacity-80 transition hover:opacity-100 active:scale-95"
+          title={(lang === "ru" ? "Взять: " : "Switch: ") + (WEAPON_COPY[w.id]?.name[lang] ?? w.id)}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onGun?.(w.id); }}
+          onClick={(e) => { if (e.detail === 0) onGun?.(w.id); }}
+        >
+          <UpgradeGlyph id={w.id} size={18} className="text-fg" />
+          <span className="absolute -bottom-1 -right-1 rounded-full bg-black/85 px-1 font-mono text-[9px] font-bold leading-[14px] text-accent-2">{w.ammo}</span>
+        </button>
+      ))}
       {cards.map((w) => (
         <div key={w.id} className="hud-chip relative grid size-9 place-items-center rounded-xl" title={WEAPON_COPY[w.id]?.name[lang]}>
           <UpgradeGlyph id={w.id} size={20} className="text-accent-2" />

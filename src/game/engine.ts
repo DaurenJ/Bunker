@@ -458,6 +458,13 @@ export class PulsarEngine {
     this.input.queueAbility(i);
   }
 
+  /** Взять в руки оружие из запаса (нажатие в HUD). */
+  switchGun(id: WeaponId) {
+    this.sim.switchGun(id);
+    this.audio.pickup();
+    this.pushHud();
+  }
+
   private closeOffer() {
     const st = useGameStore.getState();
     if (st.screen === "levelup") {
@@ -717,7 +724,7 @@ export class PulsarEngine {
 
   private stableWeapons(): WeaponLoadout[] {
     const list = this.sim.loadout();
-    const key = list.map((w) => `${w.id}:${w.level}:${w.ammo ?? ""}:${w.mag ?? ""}`).join("|");
+    const key = list.map((w) => `${w.id}:${w.level}:${w.ammo ?? ""}:${w.mag ?? ""}:${w.stow ? 1 : 0}`).join("|");
     if (key !== this.hudWeaponsKey) {
       this.hudWeaponsKey = key;
       this.hudWeapons = list;

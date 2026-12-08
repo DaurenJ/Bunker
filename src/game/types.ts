@@ -39,7 +39,7 @@ export type Screen =
   | "perks"
   | "daily";
 
-export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number };
+export type WeaponLoadout = { id: WeaponId; level: number; ammo?: number; mag?: number; stow?: boolean };
 
 export type HudSnapshot = {
   hp: number;

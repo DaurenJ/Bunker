@@ -1,6 +1,7 @@
-import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_LEVEL, isGun, type GunId, type Ally, type SimEvent } from "./shared";
+import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_CARRY, GUN_LEVEL, WEAPON_NAME_RU, isGun, type GunId, type Ally, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { Sim } from "./core";
+import type { WeaponId } from "../types";
 
 // Урон герою, добыча, кристаллы
 export const lootMethods = {
@@ -144,8 +145,10 @@ export const lootMethods = {
 
   /** Какое оружие положить на землю: не то, что уже в руках. */
   pickGun(this: Sim): GunId {
-    const held = this.weapons.find((w) => isGun(w.id))?.id;
-    const pool = GUNS.filter((g) => g !== held);
+    // Не то, что уже несём (в руках или в запасе), если есть из чего выбрать.
+    const held = new Set(this.weapons.filter((w) => isGun(w.id)).map((w) => w.id));
+    const fresh = GUNS.filter((g) => !held.has(g));
+    const pool = fresh.length ? fresh : GUNS.filter((g) => g !== this.weapons.find((w) => isGun(w.id) && !w.stow)?.id);
     return pool[Math.floor(this.rng() * pool.length)] ?? "mg";
   },
 
@@ -200,17 +203,35 @@ export const lootMethods = {
   },
 
 
-  /** Подобрал оружие: пистолет убирается, стреляет это оружие, пока есть патроны. Прокачки нет. */
+  /** Подобрал оружие: оно в руках, прежнее с патронами уходит в запас (переключиться — нажать на него). */
   grantGun(this: Sim, id: GunId): void {
     const full = GUN_AMMO[id];
+    for (const w of this.weapons) if (isGun(w.id) && w.id !== id) w.stow = true;
     const same = this.weapons.find((w) => w.id === id);
-    this.weapons = this.weapons.filter((w) => !isGun(w.id) || w.id === id);
     if (same) {
       same.ammo = full;
       same.mag = full;
-      return;
+      delete same.stow;
+      // В конец списка: самое свежее.
+      this.weapons = [...this.weapons.filter((w) => w !== same), same];
+    } else this.weapons.push({ id, level: GUN_LEVEL, cd: 0.2, ammo: full, mag: full });
+    // Носить можно не больше GUN_CARRY: лишнее (самое старое из запаса) бросаем.
+    const guns = this.weapons.filter((w) => isGun(w.id));
+    if (guns.length > GUN_CARRY) {
+      const drop = new Set(guns.slice(0, guns.length - GUN_CARRY));
+      this.weapons = this.weapons.filter((w) => !drop.has(w));
     }
-    this.weapons.push({ id, level: GUN_LEVEL, cd: 0.2, ammo: full, mag: full });
+  },
+
+
+  /** Взять в руки оружие из запаса. */
+  switchGun(this: Sim, id: WeaponId): void {
+    const want = this.weapons.find((w) => w.id === id && isGun(w.id) && w.ammo > 0);
+    if (!want || !want.stow) return;
+    for (const w of this.weapons) if (isGun(w.id)) w.stow = w !== want;
+    delete want.stow;
+    want.cd = Math.max(want.cd, 0.25);
+    this.float(WEAPON_NAME_RU[id] ?? "", this.player.x, this.player.y - 70, 255, 220, 140);
   },
 
 

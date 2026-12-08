@@ -111,7 +111,7 @@ export type RunSave = {
   magnet: number;
   dmgDealt: number;
   dmgTaken: number;
-  weapons: { id: WeaponId; level: number; cd: number; ammo: number; mag: number }[];
+  weapons: { id: WeaponId; level: number; cd: number; ammo: number; mag: number; stow?: boolean }[];
   clips?: { mg?: number; gl?: number };
   passives: Record<string, number>;
   orbit: { count: number; radius: number; dmg: number; ang: number; size: number; level: number };
