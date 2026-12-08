@@ -202,7 +202,8 @@ export function drawWeather(
     const periodY = h + 240;
     const cell = crowImg ? crowImg.width / 4 : 0;
     const size = Math.max(30, 56 * zoom);
-    for (let i = 0; i < 5; i++) {
+    // Две вороны — фон не должен отвлекать от боя.
+    for (let i = 0; i < 2; i++) {
       const dir = i % 2 === 0 ? 1 : -1;
       // Птицы летят над миром, а не прилипли к экрану: камера сдвинулась — сдвинулись и они (чуть медленнее земли, они выше).
       const bx = (((dir * t * (40 + i * 8) + i * period * 0.37 - cx * zoom * 0.85) % period) + period) % period - 180;
