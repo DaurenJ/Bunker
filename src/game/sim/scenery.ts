@@ -206,6 +206,26 @@ export const sceneryMethods = {
     this.ponds.length = 0;
     // Без поворота: нарисованное озеро ровное, края столкновения совпадают с картинкой.
     this.ponds.push({ x: 540, y: -280, rx: 176, ry: 118, rot: 0 });
+    this.clearPondShore();
+  },
+
+
+  /** Убираем кусты, камни, заборы и деревья с берега и из воды: отодвигаем от пруда наружу. */
+  clearPondShore(this: Sim): void {
+    const push = (o: { x: number; y: number }, pad: number) => {
+      for (const p of this.ponds) {
+        const dx = o.x - p.x;
+        const dy = o.y - p.y;
+        const q = Math.hypot(dx / (p.rx + pad), dy / (p.ry + pad));
+        if (q >= 1) continue;
+        // в самом центре — просто вниз
+        const k = q < 0.01 ? 0 : 1 / q;
+        o.x = p.x + (q < 0.01 ? 0 : dx * k);
+        o.y = p.y + (q < 0.01 ? p.ry + pad : dy * k);
+      }
+    };
+    for (const bit of this.scenery) if (bit.k !== 7 && bit.k !== 8) push(bit, 46 + 30 * bit.s);
+    for (const c of this.covers) push(c, c.r + 48);
   },
 
 

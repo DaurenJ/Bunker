@@ -44,6 +44,7 @@ export const heroMethods = {
       }
     }
     this.placeTrees();
+    this.clearPondShore();
   },
 
 
