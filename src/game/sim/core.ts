@@ -262,6 +262,8 @@ export class Sim {
 
   /** Ульта: сколько ещё герой в прыжке. */
   slamT = 0;
+  /** Огненное кольцо: фронт огня расходится от героя (r — радиус фронта, step — сколько колец уже разложено). */
+  fireWave: { x: number; y: number; r: number; step: number; hit: Set<object> } | null = null;
 
   /** В этом кадре зомби плюнул/выстрелил (для звука). */
   spitCue = false;

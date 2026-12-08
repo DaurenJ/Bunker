@@ -202,6 +202,7 @@ export const loopMethods = {
       this.flameAng = p.facing;
     }
     this.stepScorches(dt);
+    this.stepFireWave(dt, events);
     this.rush = Math.max(0, this.rush - dt);
     p.popT = Math.max(0, p.popT - dt);
     this.rumble = 0;

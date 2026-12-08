@@ -204,27 +204,62 @@ export const heroMethods = {
   },
 
 
-  /** Огненное кольцо: вспышка вокруг героя — поджигает и отбрасывает. */
+  /** Огненное кольцо: вспышка вокруг героя — поджигает и отбрасывает, а огонь волной разлетается дальше. */
   fireRing(this: Sim, events: SimEvent[]): void {
     const p = this.player;
-    const rad = 140;
+    const rad = 150;
     this.hitCircle(p.x, p.y, rad, 26 * p.damageMul, events, 260);
     for (const e of this.enemies) {
       if (!e.alive || Math.hypot(e.x - p.x, e.y - p.y) > rad + e.r) continue;
       e.burn = Math.max(e.burn, 3.2);
     }
-    // 10 костров по кругу: достаточно, чтобы кольцо читалось, и не тормозит.
-    const n = 10;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const x = p.x + Math.cos(a) * rad * 0.75;
-      const y = p.y + Math.sin(a) * rad * 0.75;
-      this.dropScorch(x, y, 28);
-      this.burst(x, y - 8, 2, 255, 150, 50, 0.5, 90);
+    // Вспышка у героя: языки огня брызгами во все стороны.
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * Math.PI * 2 + this.rng() * 0.3;
+      this.fling(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 14 - 10, a, 260 + this.rng() * 160, this.rng() < 0.5);
     }
-    this.addGlow(p.x, p.y, rad, 0.5);
+    this.fireWave = { x: p.x, y: p.y, r: 30, step: 0, hit: new Set() };
+    this.addGlow(p.x, p.y, rad + 40, 0.6);
     events.push({ type: "sfx", name: "ring" });
     this.kick(1, 2.4);
+  },
+
+
+  /** Фронт огня кольцом уходит от героя до 250: по пути кладёт костры, поджигает и толкает зомби. */
+  stepFireWave(this: Sim, dt: number, events: SimEvent[]): void {
+    const w = this.fireWave;
+    if (!w) return;
+    w.r += 460 * dt;
+    // Три кольца костров: ближе, средне, дальше (с каждым — больше костров, со сдвигом).
+    const rings = [80, 160, 240];
+    while (w.step < rings.length && w.r >= rings[w.step]!) {
+      const rr = rings[w.step]!;
+      const n = 6 + w.step * 2;
+      const off = w.step * 0.4 + this.rng() * 0.5;
+      for (let k = 0; k < n; k++) {
+        const a = off + (k / n) * Math.PI * 2;
+        const x = w.x + Math.cos(a) * rr;
+        const y = w.y + Math.sin(a) * rr * 0.9;
+        this.dropScorch(x, y, 24 - w.step * 3);
+        // Дальние гаснут быстрее.
+        const s = this.scorches.find((q) => q.alive && q.x === x && q.y === y);
+        if (s) s.ttl = s.max = 1.5 - w.step * 0.3 + this.rng() * 0.5;
+        this.fling(x, y - 8, a, 120 + this.rng() * 90, true);
+      }
+      w.step++;
+    }
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize || w.hit.has(e)) continue;
+      const d = Math.hypot(e.x - w.x, e.y - w.y);
+      if (d > w.r + e.r || d < w.r - 50) continue;
+      w.hit.add(e);
+      e.burn = Math.max(e.burn, 2.2);
+      if (d > 150) this.hurtEnemy(e, 10 * this.player.damageMul, e.x, e.y, events, true);
+      const k = 140 / Math.max(1, d);
+      e.kx += (e.x - w.x) * k;
+      e.ky += (e.y - w.y) * k;
+    }
+    if (w.r > 260) this.fireWave = null;
   },
 
 

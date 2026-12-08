@@ -67,6 +67,33 @@ export const fxMethods = {
   },
 
 
+  /** Язык огня, летящий по направлению a: светится, остывает, чуть поднимается. */
+  fling(this: Sim, x: number, y: number, a: number, spd: number, hot: boolean): void {
+    if (this.aliveN > 40 && this.rng() < 0.5) return;
+    const list = this.particles;
+    const start = this.pCursor;
+    for (let k = 0; k < list.length; k++) {
+      const q = list[(start + k) % list.length]!;
+      if (q.alive) continue;
+      q.alive = true;
+      q.x = x;
+      q.y = y;
+      q.vx = Math.cos(a) * spd;
+      q.vy = Math.sin(a) * spd * 0.85;
+      q.life = 0.38 + this.rng() * 0.3;
+      q.max = q.life;
+      q.size = 3 + this.rng() * 3.2;
+      q.r = 255;
+      q.g = hot ? 200 : 130;
+      q.b = hot ? 90 : 40;
+      q.add = true;
+      q.grav = -90;
+      this.pCursor = (start + k + 1) % list.length;
+      return;
+    }
+  },
+
+
   ringBurst(this: Sim, x: number, y: number, rad: number): void {
     const n = this.aliveN > 36 ? 4 : 8;
     for (let i = 0; i < n; i++) {

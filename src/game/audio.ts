@@ -1054,12 +1054,88 @@ export class AudioSys {
     this.noiseBurst(0.32, 0.13, 2600, 260, 0.7);
   }
 
-  /** Огненное кольцо: вспышка «вжух» — нарастающий шум пламени и гул. */
+  /** Огненное кольцо: «вжух» вспыхнувшего пламени, глухой «вумф», гул огня и треск, который затихает. */
   ringFire() {
     this.unlock();
-    this.noiseBurst(0.55, 0.2, 280, 2200, 0.6);
-    this.noiseBurst(0.7, 0.1, 900, 160, 0.5);
-    this.sweep("sine", 90, 40, 0.6, 0.16);
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx) return;
+    const t0 = ctx.currentTime;
+    // Вжух: шум, фильтр быстро открывается вверх и закрывается.
+    this.fireNoise(t0, 0.75, "lowpass", [
+      [0, 180],
+      [0.12, 2600],
+      [0.75, 300],
+    ], [
+      [0, 0.0001],
+      [0.05, 0.42],
+      [0.75, 0.0001],
+    ]);
+    // Вумф: низкий удар воздуха.
+    this.sweep("sine", 130, 38, 0.55, 0.3);
+    // Гул пламени: низкий шум с дрожью, держится и тихо гаснет.
+    this.fireNoise(t0 + 0.05, 1.7, "bandpass", [
+      [0, 520],
+      [1.7, 260],
+    ], [
+      [0, 0.0001],
+      [0.2, 0.2],
+      [0.9, 0.12],
+      [1.7, 0.0001],
+    ], 0.6, 7);
+    // Треск: короткие щелчки углей, всё реже.
+    for (let i = 0; i < 22; i++) {
+      const at = t0 + 0.08 + Math.pow(Math.random(), 1.6) * 1.5;
+      const vol = 0.05 + Math.random() * 0.11 * (1 - (at - t0) / 1.8);
+      this.fireNoise(at, 0.018 + Math.random() * 0.03, "highpass", [[0, 1800 + Math.random() * 2600]], [
+        [0, vol],
+        [0.04, 0.0001],
+      ]);
+    }
+  }
+
+  /** Шум огня: фильтр и громкость по точкам [время, значение] от начала t. tremolo — дрожание пламени (Гц). */
+  private fireNoise(t: number, dur: number, type: BiquadFilterType, freq: [number, number][], gain: [number, number][], q = 0.8, tremolo = 0) {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx) return;
+    const n = this.noiseSrc();
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(freq[0]![1], t);
+    for (const [dt, v] of freq.slice(1)) f.frequency.exponentialRampToValueAtTime(Math.max(40, v), t + dt);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0001, gain[0]![1]), t);
+    for (const [dt, v] of gain.slice(1)) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + dt);
+    n.connect(f);
+    f.connect(g);
+    let lfo: OscillatorNode | null = null;
+    let lfoG: GainNode | null = null;
+    let trem: GainNode | null = null;
+    if (tremolo > 0) {
+      trem = ctx.createGain();
+      trem.gain.value = 0.75;
+      lfo = ctx.createOscillator();
+      lfo.frequency.value = tremolo;
+      lfoG = ctx.createGain();
+      lfoG.gain.value = 0.25;
+      lfo.connect(lfoG);
+      lfoG.connect(trem.gain);
+      g.connect(trem);
+      trem.connect(this.sfx);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.05);
+    } else g.connect(this.sfx);
+    // С разного места шума: иначе все щелчки звучат одинаково.
+    n.start(t, Math.random() * 2.5);
+    n.stop(t + dur + 0.05);
+    n.onended = () => {
+      n.disconnect();
+      f.disconnect();
+      g.disconnect();
+      trem?.disconnect();
+      lfo?.disconnect();
+      lfoG?.disconnect();
+    };
   }
 
   /** Ульта: удар о землю — тяжёлый взрыв, гул земли и треск камня. */
