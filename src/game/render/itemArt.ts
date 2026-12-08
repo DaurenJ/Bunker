@@ -1,7 +1,7 @@
 // Нарисованные предметы: оружие на полу, аптечка, укрытия (бочка, бетонный блок, ящик).
 import { asset } from "../asset";
 
-const NAMES = ["mg", "gl", "medkit", "barrel", "barrier", "crate"] as const;
+const NAMES = ["mg", "gl", "medkit", "barrel", "barrier", "crate", "ration", "ammobox", "rifle", "toolbox"] as const;
 export type ItemName = (typeof NAMES)[number];
 
 const imgs: Partial<Record<ItemName, HTMLImageElement>> = {};

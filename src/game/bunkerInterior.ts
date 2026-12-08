@@ -4,6 +4,7 @@
 
 import { asset, keepDecoded, type Pic } from "./asset";
 import { drawGirl, girlReady } from "./render/girlArt";
+import { drawItem } from "./render/itemArt";
 import { bunkerWallArt, drawBunkerWalls } from "./render/wallArt";
 
 type Ctx = CanvasRenderingContext2D;
@@ -1577,6 +1578,8 @@ export function drawBunkerInside(
   });
 
   drawDoor(ctx, b, fix, t, view);
+  // Ящик с инструментами механика у двери (за ней, чтобы она стояла впереди).
+  if (vis(view, -200, b - 160, 80, 70)) drawItem(ctx, "toolbox", -172, b - 122, 40);
   drawFriend(ctx, fix, wait, b, t, view, danger);
   if (loot?.ration) rationCan(ctx, -360, -8);
   if (loot?.crate) ammoCrate(ctx, 292, 4);
@@ -1743,6 +1746,10 @@ function bakeRooms(tx: number, ty: number, q: number, walls: number): HTMLCanvas
 
 function floorGun(ctx: Ctx, x: number, y: number) {
   ctx.save();
+  if (itemShadow(ctx, x, y + 8, 24) && drawRot(ctx, "rifle", x, y, 56, -0.35)) {
+    ctx.restore();
+    return;
+  }
   ctx.translate(x, y);
   ctx.rotate(-0.35);
   ctx.fillStyle = "rgba(0,0,0,0.28)";
@@ -1758,7 +1765,25 @@ function floorGun(ctx: Ctx, x: number, y: number) {
   ctx.restore();
 }
 
+function itemShadow(ctx: Ctx, x: number, y: number, rx: number): boolean {
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, rx * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  return true;
+}
+
+function drawRot(ctx: Ctx, n: "rifle", x: number, y: number, w: number, a: number): boolean {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const ok = drawItem(ctx, n, 0, 0, w);
+  ctx.restore();
+  return ok;
+}
+
 function rationCan(ctx: Ctx, x: number, y: number) {
+  if (itemShadow(ctx, x, y + 10, 12) && drawItem(ctx, "ration", x, y - 2, 26)) return;
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
   ctx.ellipse(x, y + 10, 12, 5, 0, 0, Math.PI * 2);
@@ -1772,6 +1797,7 @@ function rationCan(ctx: Ctx, x: number, y: number) {
 }
 
 function ammoCrate(ctx: Ctx, x: number, y: number) {
+  if (itemShadow(ctx, x + 18, y + 28, 20) && drawItem(ctx, "ammobox", x + 18, y + 12, 44)) return;
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
   ctx.ellipse(x + 18, y + 28, 20, 6, 0, 0, Math.PI * 2);
