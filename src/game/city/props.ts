@@ -92,7 +92,7 @@ export function paintCityProps(
   // Сначала то, что стоит дальше (меньше y) — чтобы нижние перекрывали верхние.
   const list: CityProp[] = [];
   for (const p of city.props) {
-    const reach = isVehicle(p.type) ? SPEC[p.type]!.len : BLOCKS.has(p.type) ? (p.size ?? 80) : 80;
+    const reach = isVehicle(p.type) ? SPEC[p.type]!.len : BLOCKS.has(p.type) || p.type === "post" ? (p.size ?? 80) : 80;
     if (p.x < x0 - reach || p.x > x1 + reach || p.y < y0 - reach || p.y > y1 + reach) continue;
     list.push(p);
   }

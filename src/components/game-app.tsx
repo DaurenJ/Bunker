@@ -19,6 +19,7 @@ import { hydrateStore, useGameStore } from "@/game/store";
 import { bootSave, clearRun, flushCloud, loadRun } from "@/game/save";
 import { t } from "@/game/copy";
 import { FpsMeter } from "@/components/game/fps-meter";
+import { Prologue } from "@/components/prologue";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
 
 export function GameApp() {
@@ -206,15 +207,39 @@ export function GameApp() {
     useGameStore.getState().setScreen(to);
   };
 
+  // Предыстория перед новым забегом — один раз (потом её можно открыть из меню кнопкой «История»).
+  const [story, setStory] = useState<null | (() => void)>(null);
+  const storySeen = () => {
+    try {
+      return localStorage.getItem("bunker.prologue") === "1";
+    } catch {
+      return true;
+    }
+  };
+  const withStory = (go: () => void, force = false) => {
+    if (!force && storySeen()) return go();
+    setStory(() => () => {
+      try {
+        localStorage.setItem("bunker.prologue", "1");
+      } catch {
+        /* без хранилища — просто покажем ещё раз */
+      }
+      setStory(null);
+      go();
+    });
+  };
+
   const play = () => {
     engineRef.current?.audio.unlock();
-    engineRef.current?.startRun();
+    const start = () => engineRef.current?.startRun();
+    if (loadRun()) start();
+    else withStory(start);
   };
 
   const freshRun = () => {
     engineRef.current?.audio.unlock();
     clearRun();
-    engineRef.current?.startRun(true);
+    withStory(() => engineRef.current?.startRun(true));
   };
 
   const toMenu = () => {
@@ -253,6 +278,7 @@ export function GameApp() {
               }}
               onSettings={() => go("settings", "menu")}
               onHowTo={() => go("howto", "menu")}
+              onStory={() => withStory(() => {}, true)}
               fullscreen={fullscreen}
               onFullscreen={yt() ? undefined : toggleFullscreen}
               sfx={sfx}
@@ -289,6 +315,7 @@ export function GameApp() {
           {screen === "levelup" ? <LevelUpOverlay onPick={(i) => engineRef.current?.pick(i)} /> : null}
           {screen === "gameover" ? <GameOverOverlay onRetry={play} onMenu={toMenu} onPerks={() => go("perks", "gameover")} /> : null}
           <AchievementToast />
+          {story ? <Prologue ru={lang === "ru"} onDone={story} /> : null}
         </>
       )}
     </main>

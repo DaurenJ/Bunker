@@ -6,6 +6,9 @@ const NAMES = ["lamp", "bench-h", "bench-v", "bin", "hydrant", "barrier-h", "bar
 const BLOCK = ["shop", "house", "gas", "kiosk", "busstop", "parking", "planters", "slide", "swing", "sandbox"] as const;
 type Name = (typeof NAMES)[number];
 const imgs: Partial<Record<Name, HTMLImageElement>> = {};
+/** Блокпост: порядок как в hue предмета «post». */
+const POST = ["sandbags", "sandbag-nest", "boom", "booth", "tent", "armytruck", "crates", "radio"] as const;
+const postImgs: (HTMLImageElement | undefined)[] = [];
 let started = false;
 
 export function loadSmallArt(): void {
@@ -24,6 +27,18 @@ export function loadSmallArt(): void {
     };
     im.src = asset(`sprites/city/small/${n}.webp`);
   }
+  POST.forEach((n, i) => {
+    const im = new Image();
+    im.onload = () => {
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          postImgs[i] = im;
+        });
+    };
+    im.src = asset(`sprites/city/post/${n}.webp`);
+  });
   for (const n of BLOCK) {
     const im = new Image();
     im.onload = () => {
@@ -82,6 +97,26 @@ function pick(p: CityProp): [Name, number, number] | null {
 
 /** Рисует предмет картинкой, основанием в точке предмета. false — нет картинки. */
 export function drawSmallArt(ctx: Ctx, p: CityProp): boolean {
+  if (p.type === "post") {
+    // Пока картинка грузится — ничего (и не рисовать запасной вариант).
+    const im = postImgs[p.hue];
+    if (!im) return true;
+    const w = p.size ?? im.width;
+    const h = (im.height / im.width) * w;
+    ctx.fillStyle = "rgba(10,10,8,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(p.x + 5, p.y - 2, w * 0.48, Math.min(16, h * 0.16), 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (Math.cos(p.ang) < 0) {
+      // Отражённый (шлагбаум справа от дороги).
+      ctx.save();
+      ctx.translate(p.x, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(im, -w / 2, p.y - h, w, h);
+      ctx.restore();
+    } else ctx.drawImage(im, p.x - w / 2, p.y - h, w, h);
+    return true;
+  }
   if ((BLOCK as readonly string[]).includes(p.type)) return drawBlockProp(ctx, p);
   const k = pick(p);
   if (!k) return false;

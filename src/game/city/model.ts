@@ -59,7 +59,9 @@ export type PropType =
   | "planters"
   | "slide"
   | "swing"
-  | "sandbox";
+  | "sandbox"
+  /** Брошенный армейский блокпост у въезда (картинки; hue — какая). */
+  | "post";
 
 
 export type CityProp = {
@@ -436,6 +438,41 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     if (p) {
       getaway = props.length - 1;
       p.hue = 0;
+    }
+  }
+
+  // Армейский блокпост у въезда: здесь герой взял каску, разгрузку и дробовик (см. предысторию).
+  // Всё — на левой половине улицы и за обочинами: правая полоса свободна для машины героя.
+  {
+    // [картинка, вдоль улицы, поперёк (доли полуширины; >1 — за обочиной), ширина, круги-преграды [dx, dy, r]]
+    const POST: [number, number, number, number, [number, number, number][]][] = [
+      [2, 270, -0.62, 116, [[46, -6, 9]]],
+      [7, 235, -1.55, 76, [[0, -14, 22]]],
+      [0, 330, -1.35, 130, [[-45, -14, 18], [-15, -14, 18], [15, -14, 18], [45, -14, 18]]],
+      [4, 300, -2.75, 150, [[-34, -26, 32], [30, -26, 32]]],
+      [1, 420, -1.5, 120, [[-42, -22, 18], [-14, -10, 18], [14, -10, 18], [42, -22, 18]]],
+      [3, 225, 1.5, 72, [[0, -20, 26]]],
+      [6, 320, 1.6, 78, [[-4, -22, 30]]],
+      [0, 410, 1.4, 120, [[-40, -14, 18], [-12, -14, 18], [16, -14, 18], [42, -14, 18]]],
+      [5, 300, 2.85, 190, [[-60, -26, 30], [-10, -26, 30], [40, -26, 30], [70, -24, 22]]],
+    ];
+    for (const [img, along, side, w, circ] of POST) {
+      const c = roadAt(main, along);
+      const nx = -c.ty;
+      const ny = c.tx;
+      let off = side * (main.w / 2);
+      // Со стороны полосы машины героя — отодвигаем, пока все круги не дальше 46 от её пути.
+      if (side > 0) {
+        const lane = main.w * 0.375;
+        for (const [dx, dy, rr] of circ) {
+          const lat = off + dx * nx + dy * ny - lane;
+          if (lat < rr + 46) off += rr + 46 - lat;
+        }
+      }
+      const x = c.x + nx * off;
+      const y = c.y + ny * off;
+      if (!inside(x, y, 50)) continue;
+      add("post", x, y, img === 2 && side < 0 ? Math.PI : 0, { dmg: 0, size: w, hue: img, solids: circ.map(([dx, dy, rr]) => ({ x: x + dx, y: y + dy, r: rr })) }, true);
     }
   }
 
@@ -906,7 +943,7 @@ function bodyCircles(type: PropType, x: number, y: number, ang: number, topDown:
 
 
 /** Постройки кварталов — неразрушимые. */
-const BUILT = new Set<PropType>(["shop", "house", "gas", "kiosk", "busstop", "planters", "slide", "swing", "sandbox", "parking"]);
+const BUILT = new Set<PropType>(["post", "shop", "house", "gas", "kiosk", "busstop", "planters", "slide", "swing", "sandbox", "parking"]);
 
 /** Твёрдые «покрытия» для мира: круги машин и баррикад. */
 export function citySolids(city: City) {

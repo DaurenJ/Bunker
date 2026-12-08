@@ -1,6 +1,6 @@
 // Экраны поверх игры: главное меню, улучшения, обучение, настройки, пауза, достижения, выбор карты, итоги.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarCheck, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarCheck, Film, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
 import { PASSIVE_COPY, WEAPON_COPY, soft, t, type Lang } from "@/game/copy";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { clipSize } from "@/game/world";
@@ -99,6 +99,7 @@ export function MainMenu({
   onAchieve,
   onSettings,
   onHowTo,
+  onStory,
   onDaily,
   saveStage,
   saveThreat,
@@ -112,6 +113,7 @@ export function MainMenu({
   onAchieve: () => void;
   onSettings: () => void;
   onHowTo: () => void;
+  onStory?: () => void;
   onDaily: () => void;
   saveStage: number | null;
   saveThreat: number;
@@ -199,7 +201,7 @@ export function MainMenu({
             {ru ? "Улучшения" : "Upgrades"}
             {canBuy ? <span className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-accent-2 shadow-[0_0_10px_#ffc247] pulse-soft" /> : null}
           </button>
-          <div className="grid grid-cols-4 gap-2">
+          <div className={cn("grid gap-2", onStory ? "grid-cols-5" : "grid-cols-4")}>
             <button type="button" className={cn("btn-ghost relative !h-12 !px-0 flex-col !gap-0.5 !text-[10px]", dailyBadge ? "border-accent-2/60" : "")} onClick={click(onDaily)}>
               <CalendarCheck className="size-4" />
               {ru ? "Задания" : "Daily"}
@@ -213,6 +215,12 @@ export function MainMenu({
               <BookOpen className="size-4" />
               {ru ? "Как играть" : "How to"}
             </button>
+            {onStory ? (
+              <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onStory)}>
+                <Film className="size-4" />
+                {ru ? "История" : "Story"}
+              </button>
+            ) : null}
             <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onSettings)}>
               <Cog className="size-4" />
               {ru ? "Опции" : "Options"}
