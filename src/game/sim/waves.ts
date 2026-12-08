@@ -173,7 +173,7 @@ export const wavesMethods = {
 
   bossKit(this: Sim, kind: EnemyKind): { kind: EnemyKind; hp: number; r: number; speed: number; dmg: number; skin: number } {
     if (kind === "hydra") return { kind, hp: 2600, r: 40, speed: 104, dmg: 16, skin: 1 };
-    if (kind === "blob") return { kind, hp: 2700, r: 54, speed: 38, dmg: 20, skin: 6 };
+    if (kind === "blob") return { kind, hp: 2700, r: 54, speed: 50, dmg: 20, skin: 6 };
     if (kind === "core") return { kind, hp: 4200, r: 60, speed: 26, dmg: 18, skin: 2 };
     if (kind === "howler") return { kind, hp: 3600, r: 46, speed: 74, dmg: 20, skin: 3 };
     if (kind === "elite") return { kind, hp: 6400, r: 72, speed: 40, dmg: 24, skin: 9 };

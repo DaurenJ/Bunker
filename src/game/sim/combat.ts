@@ -145,7 +145,8 @@ export const combatMethods = {
       this.toss(e.x, e.y, 3, 255, 210, 80);
     } else if (juice && dmg >= 8 && (e.boss || this.aliveN < 42)) this.float(`${Math.round(dmg)}`, e.x, e.y - e.r, 236, 228, 210);
     if (e.hp > 0) {
-      if (e.boss && e.mark > 0.18) {
+      // Сгусток — последний босс: слишком огромный, попаданием замах не сбить.
+      if (e.boss && e.mark > 0.18 && e.kind !== "blob") {
         if (e.gag <= 0) events.push({ type: "sfx", name: "stagger" });
         e.gag = Math.max(e.gag, 0.7);
         e.cd = Math.max(e.cd, 1.15);
