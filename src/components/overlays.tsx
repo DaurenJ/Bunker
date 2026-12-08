@@ -14,6 +14,7 @@ import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
 import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls } from "./game/meta";
 import { taskText, useDailyBadge } from "./game/daily";
 import { modDef, threatDef, type TaskKind } from "@/game/runmods";
+import { Epilogue } from "./epilogue";
 
 export { Hud } from "./game/hud";
 
@@ -777,7 +778,20 @@ function useCount(target: number, ms = 900, delay = 0) {
   return v;
 }
 
-export function GameOverOverlay({ onRetry, onMenu, onPerks }: { onRetry: () => void; onMenu: () => void; onPerks: () => void }) {
+type OverProps = { onRetry: () => void; onMenu: () => void; onPerks: () => void };
+
+/** После победы сначала финальная сцена, потом итоги (счёт считается уже на итогах). */
+export function GameOverOverlay(props: OverProps) {
+  const ru = useGameStore((s) => s.meta.settings.lang) === "ru";
+  const run = useGameStore((s) => s.run);
+  const [story, setStory] = useState(true);
+  if (run?.cleared && story) {
+    return <Epilogue ru={ru} kills={run.kills} bosses={run.bosses} mins={Math.max(1, Math.round(run.time / 60))} onDone={() => setStory(false)} />;
+  }
+  return <Results {...props} />;
+}
+
+function Results({ onRetry, onMenu, onPerks }: OverProps) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const run = useGameStore((s) => s.run);
   const tokens = useGameStore((s) => s.meta.tokens);
