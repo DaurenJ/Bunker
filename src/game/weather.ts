@@ -184,9 +184,11 @@ export function drawWeather(
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
     for (let i = 0; i < 4; i++) {
+      // Птицы летят над миром, а не прилипли к экрану: камера сдвинулась — сдвинулись и они (чуть медленнее земли, они выше).
       const period = w + 260;
-      const bx = (((t * (34 + i * 7) + i * period * 0.37) % period) + period) % period - 130 - cx * zoom * 0.06;
-      const by = h * (0.1 + (i % 3) * 0.1) + Math.sin(t * 1.4 + i * 2) * 12;
+      const periodY = h + 160;
+      const bx = (((t * (34 + i * 7) + i * period * 0.37 - cx * zoom * 0.85) % period) + period) % period - 130;
+      const by = (((h * (0.1 + (i % 3) * 0.1) + i * periodY * 0.29 - cy * zoom * 0.85) % periodY) + periodY) % periodY - 80 + Math.sin(t * 1.4 + i * 2) * 12;
       const flap = Math.sin(t * 10 + i * 1.7) * 5;
       ctx.beginPath();
       ctx.moveTo(bx - 10, by - flap);
