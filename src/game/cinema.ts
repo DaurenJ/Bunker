@@ -14,9 +14,11 @@ function hash(i: number) {
   return n - Math.floor(n);
 }
 
-// ───────── Нарисованные кадры «фильма» (public/sprites/cinema-1..4.webp) ─────────
+// ───────── Нарисованные кадры «фильма» (public/sprites/cinema-1..N.webp) ─────────
 
-const frames: (HTMLImageElement | null)[] = [null, null, null, null];
+/** Сколько кадров у фильма; идут по кругу по порядку. */
+const FRAME_COUNT = 8;
+const frames: (HTMLImageElement | null)[] = Array.from({ length: FRAME_COUNT }, () => null);
 let framesTried = false;
 function movieFrames(): HTMLImageElement[] | null {
   if (typeof Image === "undefined") return null;
@@ -30,7 +32,9 @@ function movieFrames(): HTMLImageElement[] | null {
       im.src = asset(`sprites/cinema-${i + 1}.webp`);
     });
   }
-  return frames.every(Boolean) ? (frames as HTMLImageElement[]) : null;
+  // Показываем то, что уже загрузилось: первые кадры не ждут последних.
+  const ready = frames.filter((f): f is HTMLImageElement => !!f);
+  return ready.length ? ready : null;
 }
 
 /** Кадр с медленным наездом камеры: каждый следующий плывёт в свою сторону. */
