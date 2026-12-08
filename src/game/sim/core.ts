@@ -2,7 +2,7 @@ import type { DraftCard, EnemyKind } from "../types";
 import type { Biome, StagePhase } from "../stages";
 import type { City, CityProp } from "../city";
 import type { RunSave } from "../save";
-import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
+import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Missile, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
 import { lifecycleMethods } from "./lifecycle";
 import { FlowField } from "./flow";
 import { coopMethods } from "./coop";
@@ -263,7 +263,7 @@ export class Sim {
   /** Ульта: сколько ещё герой в прыжке. */
   slamT = 0;
   /** Огненное кольцо: фронт огня расходится от героя (r — радиус фронта, step — сколько колец уже разложено). */
-  fireWave: { x: number; y: number; r: number; step: number; hit: Set<object> } | null = null;
+  missiles: Missile[] = [];
   /** Откуда пришёл последний удар по герою: красная метка у героя, чтобы урон всегда был виден. */
   hurtMarks: { a: number; t: number }[] = [];
 

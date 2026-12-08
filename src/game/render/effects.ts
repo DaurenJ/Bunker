@@ -554,3 +554,82 @@ export function drawHurtMarks(ctx: CanvasRenderingContext2D, sim: Sim) {
   }
   ctx.restore();
 }
+
+/** Ракеты залпа: тень на земле, дымный след, корпус с огнём из сопла. Рисуются поверх героя — они в воздухе. */
+export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  if (!sim.missiles.length) return;
+  ctx.save();
+  // Дым: серые клубы растут и тают.
+  for (const m of sim.missiles) {
+    for (const q of m.trail) {
+      const k = q.t / 0.5;
+      if (k >= 1) continue;
+      ctx.globalAlpha = (1 - k) * 0.42 * (m.live ? 1 : Math.max(0, m.fade / 0.55));
+      ctx.fillStyle = k < 0.12 ? "#ffd9a0" : "#d8d4cc";
+      ctx.beginPath();
+      ctx.arc(q.x, q.y - k * 8, 3.5 + k * 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const m of sim.missiles) {
+    if (!m.live || m.wait > 0) continue;
+    // Тень на земле: чем выше ракета, тем бледнее и меньше.
+    const sh = Math.max(0.25, 1 - m.h / 140);
+    ctx.fillStyle = `rgba(0,0,0,${0.28 * sh})`;
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y, 11 * sh, 4.5 * sh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Направление на экране: по последней точке следа.
+    const last = m.trail[m.trail.length - 2];
+    const sx = m.x;
+    const sy = m.y - m.h;
+    const a = last ? Math.atan2(sy - last.y, sx - last.x) : -Math.PI / 2;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a);
+    ctx.scale(1.7, 1.7);
+    // Огонь из сопла и отсвет.
+    const fl = 7 + Math.sin(t * 60 + m.tx) * 2.5;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "rgba(255, 150, 40, 0.35)";
+    ctx.beginPath();
+    ctx.arc(-8, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff8a20";
+    ctx.beginPath();
+    ctx.moveTo(-6, -2.6);
+    ctx.lineTo(-6 - fl, 0);
+    ctx.lineTo(-6, 2.6);
+    ctx.fill();
+    ctx.fillStyle = "#fff1b8";
+    ctx.beginPath();
+    ctx.moveTo(-6, -1.3);
+    ctx.lineTo(-6 - fl * 0.5, 0);
+    ctx.lineTo(-6, 1.3);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    // Корпус: светлая труба, красный нос, тёмные стабилизаторы.
+    ctx.fillStyle = "#2a2622";
+    ctx.beginPath();
+    ctx.moveTo(-6, -2.2);
+    ctx.lineTo(-9, -5);
+    ctx.lineTo(-3, -2.2);
+    ctx.moveTo(-6, 2.2);
+    ctx.lineTo(-9, 5);
+    ctx.lineTo(-3, 2.2);
+    ctx.fill();
+    ctx.fillStyle = "#e9e4da";
+    ctx.fillRect(-6.5, -2.4, 10, 4.8);
+    ctx.fillStyle = "#c8c0b2";
+    ctx.fillRect(-6.5, 0.8, 10, 1.6);
+    ctx.fillStyle = "#d8432c";
+    ctx.beginPath();
+    ctx.moveTo(3.5, -2.4);
+    ctx.quadraticCurveTo(8.5, -1.2, 9, 0);
+    ctx.quadraticCurveTo(8.5, 1.2, 3.5, 2.4);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}

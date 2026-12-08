@@ -402,16 +402,16 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang, onGun }: { weapons: W
   );
 });
 
-/** Где кнопка огненного кольца вокруг ульты: 180° — слева, 90° — сверху. */
+/** Где кнопка залпа ракет вокруг ульты: 180° — слева, 90° — сверху. */
 const RING_DEG = 140;
 
 const ABILITIES = [
   { ru: "Импульс", en: "Pulse", key: "Q" },
-  { ru: "Кольцо", en: "Ring", key: "E" },
+  { ru: "Залп", en: "Salvo", key: "E" },
   { ru: "Удар", en: "Slam", key: "R" },
 ];
 
-/** Две способности как в MOBA: большая ульта в углу, огненное кольцо слева-сверху от неё. */
+/** Две способности как в MOBA: большая ульта в углу, залп ракет слева-сверху от неё. */
 const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
   const big = coarse ? 82 : 72;
   const small = coarse ? 58 : 52;
@@ -438,7 +438,7 @@ const AbilityButton = memo(function AbilityButton({ i, cd, max, size, pos, coars
   const C = 2 * Math.PI * R;
   const info = ABILITIES[i]!;
   const ult = i === 2;
-  const face = ult ? "radial-gradient(circle at 40% 30%, #ffd27a, #ff7a1a 60%, #a33a06)" : i === 0 ? "radial-gradient(circle at 40% 30%, #bfe9ff, #3b9ce0 60%, #0f3d6e)" : "radial-gradient(circle at 40% 30%, #ffe08a, #f25c1f 60%, #7a1d06)";
+  const face = ult ? "radial-gradient(circle at 40% 30%, #ffd27a, #ff7a1a 60%, #a33a06)" : i === 0 ? "radial-gradient(circle at 40% 30%, #bfe9ff, #3b9ce0 60%, #0f3d6e)" : "radial-gradient(circle at 40% 30%, #f2f0e6, #9aa6b2 58%, #3a4550)";
   return (
     <div className="absolute flex flex-col items-center" style={{ right: pos.right, bottom: pos.bottom - 16, width: size }}>
       <button
@@ -479,8 +479,13 @@ const AbilityIcon = memo(function AbilityIcon({ i, size }: { i: number; size: nu
         </>
       ) : i === 1 ? (
         <>
-          <circle cx="16" cy="16" r="10" />
-          <path d="M16 12c2 2 2.6 4 1.4 6.2-.7 1.3-2.4 1.6-3.4.6-1-1-.6-2.4.2-3.4" fill={c} />
+          {/* Три ракеты веером, с дымом. */}
+          <path d="M6 27c1-4 2-7 4-10" strokeWidth="1.8" opacity="0.6" />
+          <path d="M16 28v-9" strokeWidth="1.8" opacity="0.6" />
+          <path d="M26 27c-1-4-2-7-4-10" strokeWidth="1.8" opacity="0.6" />
+          <path d="M9 17l1.5-9 3 1.5-3 8.5z" fill={c} />
+          <path d="M14 19V7.5L16 4l2 3.5V19z" fill={c} />
+          <path d="M23 17l-1.5-9-3 1.5 3 8.5z" fill={c} />
         </>
       ) : (
         <>

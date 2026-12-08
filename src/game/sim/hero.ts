@@ -151,9 +151,9 @@ export const heroMethods = {
   },
 
 
-  /** Способности: 0 — импульс вперёд, 1 — огненное кольцо, 2 — ульта: прыжок и удар о землю. */
+  /** Способности: 0 — импульс вперёд, 1 — залп ракет, 2 — ульта: прыжок и удар о землю. */
   castAbility(this: Sim, i: number, events: SimEvent[]): void {
-    // Импульса (способность 0) больше нет: остались огненное кольцо и удар о землю.
+    // Импульса (способность 0) больше нет: остались залп ракет и удар о землю.
     if (i === 0) return;
     if (this.attract || this.heroHidden || (this.abilCd[i] ?? 1) > 0 || this.slamT > 0) return;
     const p = this.player;
@@ -161,7 +161,7 @@ export const heroMethods = {
     this.abilCd[i] = this.abilityMax(i);
     this.skillShots += 1;
     if (i === 0) this.pulseWave(events);
-    else if (i === 1) this.fireRing(events);
+    else if (i === 1) this.rocketSalvo(events);
     else {
       // Прыжок: удар случится при приземлении (stepSlam).
       this.slamT = SLAM_AIR;
@@ -204,62 +204,133 @@ export const heroMethods = {
   },
 
 
-  /** Огненное кольцо: вспышка вокруг героя — поджигает и отбрасывает, а огонь волной разлетается дальше. */
-  fireRing(this: Sim, events: SimEvent[]): void {
+  /** Залп: из ранца веером вылетают мини-ракеты, взмывают и наводятся каждая на своего зомби. */
+  rocketSalvo(this: Sim, events: SimEvent[]): void {
     const p = this.player;
-    const rad = 150;
-    this.hitCircle(p.x, p.y, rad, 26 * p.damageMul, events, 260);
-    for (const e of this.enemies) {
-      if (!e.alive || Math.hypot(e.x - p.x, e.y - p.y) > rad + e.r) continue;
-      e.burn = Math.max(e.burn, 3.2);
+    const N = 8;
+    const R = 430;
+    // Цели: ближайшие зомби, каждой ракете — свой (если зомби мало — по кругу).
+    const near = this.enemies
+      .filter((e) => e.alive && !e.prize && e.hide < 2 && Math.hypot(e.x - p.x, e.y - p.y) < R)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    const back = p.facing + Math.PI;
+    for (let k = 0; k < N; k++) {
+      const target = near.length ? near[k % Math.min(near.length, N)]! : null;
+      // Без целей — ракеты ложатся кругом вокруг героя.
+      const ga = (k / N) * Math.PI * 2 + this.rng() * 0.4;
+      const gd = 130 + this.rng() * 110;
+      // Вылет веером назад-вверх из-за спины.
+      const a = back + (k - (N - 1) / 2) * 0.32;
+      const spd = 120 + this.rng() * 50;
+      this.missiles.push({
+        live: true,
+        wait: k * 0.055,
+        x: p.x,
+        y: p.y,
+        h: 34,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.7,
+        vh: 300 + this.rng() * 90,
+        age: 0,
+        target,
+        tx: target ? target.x : p.x + Math.cos(ga) * gd,
+        ty: target ? target.y : p.y + Math.sin(ga) * gd,
+        trail: [],
+        puffT: 0,
+        fade: 0,
+      });
     }
-    // Вспышка у героя: языки огня брызгами во все стороны.
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2 + this.rng() * 0.3;
-      this.fling(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 14 - 10, a, 260 + this.rng() * 160, this.rng() < 0.5);
-    }
-    this.fireWave = { x: p.x, y: p.y, r: 30, step: 0, hit: new Set() };
-    this.addGlow(p.x, p.y, rad + 40, 0.6);
+    this.heroDo("throw", 0.4);
+    this.kick(0.6, 1.6);
     events.push({ type: "sfx", name: "ring" });
-    this.kick(1, 2.4);
   },
 
 
-  /** Фронт огня кольцом уходит от героя до 250: по пути кладёт костры, поджигает и толкает зомби. */
-  stepFireWave(this: Sim, dt: number, events: SimEvent[]): void {
-    const w = this.fireWave;
-    if (!w) return;
-    w.r += 460 * dt;
-    // Три кольца костров: ближе, средне, дальше (с каждым — больше костров, со сдвигом).
-    const rings = [80, 160, 240];
-    while (w.step < rings.length && w.r >= rings[w.step]!) {
-      const rr = rings[w.step]!;
-      const n = 6 + w.step * 2;
-      const off = w.step * 0.4 + this.rng() * 0.5;
-      for (let k = 0; k < n; k++) {
-        const a = off + (k / n) * Math.PI * 2;
-        const x = w.x + Math.cos(a) * rr;
-        const y = w.y + Math.sin(a) * rr * 0.9;
-        this.dropScorch(x, y, 24 - w.step * 3);
-        // Дальние гаснут быстрее.
-        const s = this.scorches.find((q) => q.alive && q.x === x && q.y === y);
-        if (s) s.ttl = s.max = 1.5 - w.step * 0.3 + this.rng() * 0.5;
-        this.fling(x, y - 8, a, 120 + this.rng() * 90, true);
+  /** Полёт ракет залпа: взлёт, разворот на цель, пике и взрыв. */
+  stepMissiles(this: Sim, dt: number, events: SimEvent[]): void {
+    if (!this.missiles.length) return;
+    const p = this.player;
+    let booms = 0;
+    for (const m of this.missiles) {
+      for (const q of m.trail) q.t += dt;
+      if (!m.live) {
+        m.fade -= dt;
+        continue;
       }
-      w.step++;
+      if (m.wait > 0) {
+        m.wait -= dt;
+        // Пока ждёт — сидит в ранце и едет вместе с героем.
+        m.x = p.x;
+        m.y = p.y;
+        if (m.wait <= 0) events.push({ type: "sfx", name: "rocket" });
+        continue;
+      }
+      m.age += dt;
+      const t = m.target;
+      if (t && t.alive) {
+        m.tx = t.x;
+        m.ty = t.y;
+      } else if (t) {
+        // Цель погибла — берём ближайшего живого рядом с точкой прицела.
+        let best: typeof t | null = null;
+        let bd = 160;
+        for (const e of this.enemies) {
+          if (!e.alive || e.prize || e.hide >= 2) continue;
+          const d = Math.hypot(e.x - m.tx, e.y - m.ty);
+          if (d < bd) {
+            bd = d;
+            best = e;
+          }
+        }
+        m.target = best;
+      }
+      const dx = m.tx - m.x;
+      const dy = m.ty - m.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (m.age < 0.2) {
+        // Взлёт: тормозит в воздухе, набирает высоту.
+        m.vx *= 1 - dt * 2.5;
+        m.vy *= 1 - dt * 2.5;
+        m.h += m.vh * dt;
+        m.vh *= 1 - dt * 4;
+      } else {
+        // Наведение: поворот к цели всё резче, скорость растёт; высота сходит к нулю у цели.
+        const spd = Math.min(640, 260 + m.age * 900);
+        const turn = Math.min(1, dt * (5 + m.age * 14));
+        m.vx += ((dx / dist) * spd - m.vx) * turn;
+        m.vy += ((dy / dist) * spd - m.vy) * turn;
+        const want = Math.min(m.h, dist * 0.45);
+        m.h += (want - m.h) * Math.min(1, dt * 9);
+      }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      // Дымный след.
+      m.puffT -= dt;
+      if (m.puffT <= 0) {
+        m.puffT = 0.018;
+        m.trail.push({ x: m.x, y: m.y - m.h, t: 0 });
+        if (m.trail.length > 22) m.trail.shift();
+      }
+      const hitE = m.age > 0.2 && this.anyEnemy(m.x, m.y, 10);
+      if (hitE || (m.age > 0.2 && dist < 14) || m.age > 1.8) {
+        m.live = false;
+        m.fade = 0.55;
+        const dmg = 24 * p.damageMul;
+        this.hitCircle(m.x, m.y, 62, dmg, events, 170);
+        this.ringBurst(m.x, m.y, 48);
+        this.scorch(m.x, m.y, 40);
+        this.burst(m.x, m.y - 6, 14, 255, 190, 70, 0.45, 220);
+        this.burst(m.x, m.y - 6, 8, 255, 90, 30, 0.6, 120);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + this.rng();
+          this.fling(m.x, m.y - 6, a, 90 + this.rng() * 90, k % 2 === 0);
+        }
+        this.addGlow(m.x, m.y, 120, 0.45);
+        if (booms++ % 2 === 0) events.push({ type: "sfx", name: "nade" });
+      }
     }
-    for (const e of this.enemies) {
-      if (!e.alive || e.prize || w.hit.has(e)) continue;
-      const d = Math.hypot(e.x - w.x, e.y - w.y);
-      if (d > w.r + e.r || d < w.r - 50) continue;
-      w.hit.add(e);
-      e.burn = Math.max(e.burn, 2.2);
-      if (d > 150) this.hurtEnemy(e, 10 * this.player.damageMul, e.x, e.y, events, true);
-      const k = 140 / Math.max(1, d);
-      e.kx += (e.x - w.x) * k;
-      e.ky += (e.y - w.y) * k;
-    }
-    if (w.r > 260) this.fireWave = null;
+    if (booms) this.kick(0.8, 1.8);
+    this.missiles = this.missiles.filter((m) => m.live || m.fade > 0);
   },
 
 

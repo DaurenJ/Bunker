@@ -567,7 +567,7 @@ export class PulsarEngine {
         if (ev.name === "zap") this.audio.zap();
         if (ev.name === "spit") this.audio.spit();
         if (ev.name === "pulse") this.audio.pulseWave();
-        if (ev.name === "ring") this.audio.ringFire();
+        if (ev.name === "ring") this.audio.launch();
         if (ev.name === "slam") this.audio.slam();
         if (ev.name === "dash") this.audio.dash();
         if (ev.name === "stagger") this.audio.stagger();

@@ -163,6 +163,31 @@ export type Enemy = {
   detourProp: number;
 };
 
+/** Мини-ракета залпа (способность 1): летит дугой над землёй и сама наводится на зомби. */
+export type Missile = {
+  /** Летит (false — уже взорвалась, остался тающий дымный след). */
+  live: boolean;
+  /** Через сколько секунд вылетит из ранца. */
+  wait: number;
+  x: number;
+  y: number;
+  /** Высота над землёй (рисуется выше точки x, y). */
+  h: number;
+  vx: number;
+  vy: number;
+  vh: number;
+  age: number;
+  target: Enemy | null;
+  /** Куда лететь, если цели нет (или она погибла). */
+  tx: number;
+  ty: number;
+  /** Дымный след: точки в воздухе и сколько им лет. */
+  trail: { x: number; y: number; t: number }[];
+  puffT: number;
+  /** Сколько след ещё тает после взрыва. */
+  fade: number;
+};
+
 export type Bullet = {
   alive: boolean;
   friend: boolean;

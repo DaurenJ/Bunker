@@ -371,13 +371,13 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
     ? [
         { k: "👆", ru: "Ведите пальцем по экрану — герой бежит. Стик появляется там, где вы коснулись.", en: "Drag anywhere to run. The stick appears where you touch." },
         { k: "👆👆", ru: "Двойное касание — рывок-уворот сквозь толпу.", en: "Double-tap to dash through the crowd." },
-        { k: "💥", ru: "Две кнопки справа — способности: огненное кольцо и удар о землю. Перезаряжаются сами.", en: "Two right buttons are abilities: fire ring and ground slam. They recharge." },
+        { k: "💥", ru: "Две кнопки справа — способности: залп ракет и удар о землю. Перезаряжаются сами.", en: "Two right buttons are abilities: rocket salvo and ground slam. They recharge." },
         { k: "🔫", ru: "Оружие на земле — подберите: герой стреляет им, пока есть патроны.", en: "Pick up guns from the ground: you fire them until the ammo runs out." },
       ]
     : [
         { k: "WASD", ru: "Движение (или стрелки, или геймпад).", en: "Move (or arrows, or a gamepad)." },
         { k: "Space", ru: "Рывок-уворот сквозь толпу.", en: "Dash through the crowd." },
-        { k: "E R", ru: "Способности: огненное кольцо, удар о землю.", en: "Abilities: fire ring, ground slam." },
+        { k: "E R", ru: "Способности: залп ракет, удар о землю.", en: "Abilities: rocket salvo, ground slam." },
         { k: "Esc", ru: "Пауза.", en: "Pause." },
       ];
   const tips = ru
