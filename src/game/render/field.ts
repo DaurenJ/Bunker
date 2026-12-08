@@ -3,6 +3,7 @@ import { drawBunkerInside, paintBunker } from "../bunker";
 import { dropCityGround, dropCityProps, dropCityRim, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
+import { fieldPattern } from "./fieldArt";
 import { drawShip, drawTunnel } from "./scene";
 import { nearView } from "./light";
 import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawRim, fillOutsideZone } from "./ground";
@@ -57,16 +58,10 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     );
     return;
   }
-  if (sim.groundMix < 0.98) {
-    paintTiles(ctx, sim.groundFrom, x0, y0, x1, y1, tile);
-    ctx.save();
-    ctx.globalAlpha = sim.groundMix;
-    paintTiles(ctx, sim.ground, x0, y0, x1, y1, tile);
-    ctx.restore();
-  } else {
-    paintTiles(ctx, sim.ground, x0, y0, x1, y1, tile);
-  }
-  drawPonds(ctx, sim);
+  // Основа земли «запечена» в куски вместе с грязью (paintStaticGround): отдельная заливка на весь экран
+  // была лишним проходом, на телефоне один из самых дорогих. Без картинки основы — старый путь.
+  const baseArt = !!fieldPattern(ctx, sim.ground, 300);
+  if (!baseArt) paintTiles(ctx, sim.ground, x0, y0, x1, y1, tile);
   const rimR = ARENA * sim.zoneR;
   const pondTrig = sim.ponds.map((p) => ({ p, c: Math.cos(-p.rot), sn: Math.sin(-p.rot) }));
   const blocked = (gx: number, gy: number) => {
@@ -98,7 +93,15 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ride = sim.arrival;
   const car = sim.tunnelCar;
   const warm = ride && car && ride.where === "field" ? (ride.stage === "drive" ? Math.max(0, car.y - 230) : 0) : -1;
-  sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm);
+  sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm, baseArt);
+  if (sim.groundMix < 0.98) {
+    // Смена вида земли между уровнями: старая основа тает поверх новой.
+    ctx.save();
+    ctx.globalAlpha = 1 - sim.groundMix;
+    paintTiles(ctx, sim.groundFrom, x0, y0, x1, y1, tile);
+    ctx.restore();
+  }
+  drawPonds(ctx, sim);
   paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
@@ -155,13 +158,15 @@ let groundKey = "";
 let groundS = 0;
 
 /** warm ≥ 0: камера ещё поднимется на warm — строим и этот путь (по 12 мс за кадр). Возвращает, сколько кусков не готово. */
-function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number, warm = -1): number {
+function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t: number, r: number, b: number, pxPerWorld: number, warm = -1, base = false): number {
   // Масштаб кусков с запасом: «удар» зумом при взрыве не должен перестраивать всю землю.
   const raw = Math.max(0.75, Math.min(1, pxPerWorld));
-  if (!groundS || Math.abs(raw - groundS) > 0.2) groundS = Math.round(raw * 4) / 4;
+  // Масштаб выбираем один раз: телефон на ходу меняет чёткость экрана (подстройка под скорость),
+  // и раньше каждая такая смена выкидывала все куски — вся земля строилась заново, отсюда рывки.
+  if (!groundS) groundS = Math.round(raw * 4) / 4;
   const s = groundS;
   // Ключ: вид земли, лужи и масштаб. Смена этапа или зума — новые куски.
-  const key = `${sim.ground}|${s}|${sim.ponds.map((p) => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.rx)}`).join(";")}`;
+  const key = `${sim.ground}|${s}|${base ? 1 : 0}|${sim.ponds.map((p) => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.rx)}`).join(";")}`;
   if (key !== groundKey) {
     groundChunks.clear();
     groundKey = key;
@@ -190,6 +195,13 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
     g.translate(-x0, -y0);
     const x1 = x0 + GCH + GPAD * 2;
     const y1 = y0 + GCH + GPAD * 2;
+    if (base) {
+      const art = fieldPattern(g, sim.ground, 300);
+      if (art) {
+        g.fillStyle = art;
+        g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+    }
     paintDirt(g, sim.ground, x0, y0, x1, y1, blocked);
     g.save();
     const dry = new Path2D();
@@ -207,7 +219,9 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
   const t0 = performance.now();
   const first = groundChunks.size === 0;
   let built = 0;
-  const canBuild = () => warm >= 0 ? performance.now() - t0 < 12 : first ? built < 40 : built === 0 || performance.now() - t0 < 4;
+  // Пустая земля на месте недостроенного куска не видна как дыра (там основа), поэтому
+  // даже в самом начале строим по времени, а не всё разом: раньше первый кадр на поле замирал.
+  const canBuild = () => (warm >= 0 || first ? performance.now() - t0 < 12 : (built === 0 && !base) || performance.now() - t0 < 4);
   let missing = 0;
   const gl = Math.floor(l / GCH);
   const gt = Math.floor(t / GCH);
@@ -222,7 +236,16 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
         groundChunks.delete(k);
         groundChunks.set(k, cv);
       } else {
-        if (!canBuild()) { missing++; continue; }
+        if (!canBuild()) {
+          missing++;
+          // Кусок ещё не готов: хотя бы основа земли, без дыры.
+          const art = base ? fieldPattern(ctx, sim.ground, 300) : null;
+          if (art) {
+            ctx.fillStyle = art;
+            ctx.fillRect(cx * GCH, cy * GCH, GCH, GCH);
+          }
+          continue;
+        }
         built++;
         cv = build(cx, cy);
       }
