@@ -2,7 +2,7 @@ import { perkMul } from "../perks";
 import type { RunStats } from "../types";
 import type { RunSave } from "../save";
 import { waveBudget } from "../upgrades";
-import { STAGE_COUNT } from "../stages";
+import { LAST_SAVE_STAGE, STAGE_COUNT } from "../stages";
 import { clampDisk, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, GUN_AMMO, GUN_LEVEL, isGun, NOVA_STOCK } from "./shared";
 import type { Sim } from "./core";
 
@@ -16,6 +16,9 @@ export const persistenceMethods = {
 
   markSave(this: Sim): void {
     if (this.attract || this.coop) return;
+    // Последнее сохранение — начало 8-го уровня: дальше (до Сгустка) забег идёт без сохранений,
+    // погиб или вышел — снова с 8-го, с теми же останками.
+    if (this.stageN > LAST_SAVE_STAGE && this.stageN < STAGE_COUNT && this.checkpoint) return;
     this.checkpoint = this.capture();
     this.savePulse += 1;
   },
@@ -28,8 +31,13 @@ export const persistenceMethods = {
       if (!g.alive || gems.length >= 80) continue;
       gems.push({ x: g.x, y: g.y, val: g.val, bag: g.bag, heart: g.heart });
     }
+    const remains: NonNullable<RunSave["remains"]> = [];
+    for (const r of this.remains) {
+      if (r.alive && !r.rush) remains.push([Math.round(r.x), Math.round(r.y), Math.round(r.mass * 100) / 100, r.skin, r.seed]);
+    }
     return {
       v: 1,
+      remains: remains.length ? remains : undefined,
       stageN: this.stageN,
       perks: { ...this.perks },
       threat: this.threat,
@@ -203,6 +211,12 @@ export const persistenceMethods = {
     else if (this.stageN <= 6) this.enterBunker(this.stageN === 5);
     else if (this.stageN >= STAGE_COUNT) this.enterShip();
     else this.showOutdoor();
+    this.clearRemains();
+    for (const [x, y, mass, skin, seed] of data.remains ?? []) {
+      const r = this.remains.find((s) => !s.alive);
+      if (!r) break;
+      Object.assign(r, { alive: true, x, y, vx: 0, vy: 0, mass, skin, seed, age: 1, pop: 0, re: 0.3, tref: null, rush: false });
+    }
     for (const g of data.gems) {
       const slot = this.gems.find((s) => !s.alive);
       if (!slot) break;

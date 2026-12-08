@@ -37,6 +37,8 @@ export const STAGE_LOOP: StageDef[] = [
 
 /** Останки копятся с 7-го уровня до последнего и там встают боссом-сгустком. */
 export const REMAINS_FROM = 7;
+/** С какого уровня игра больше не сохраняется (до финала начинаешь отсюда). */
+export const LAST_SAVE_STAGE = 8;
 export function remainsStage(n: number) {
   return n >= REMAINS_FROM && n < STAGE_COUNT;
 }

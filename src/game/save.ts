@@ -79,6 +79,8 @@ const WEAPONS = new Set<WeaponId>([
 
 export type RunSave = {
   v: 1;
+  /** Останки зомби (копятся с 7-го уровня до Сгустка): x, y, масса, кожа, зерно. */
+  remains?: [number, number, number, number, number][];
   stageN: number;
   wave: number;
   stageT: number;
