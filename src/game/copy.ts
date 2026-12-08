@@ -108,7 +108,7 @@ export const WEAPON_COPY: Record<
   },
   turret: {
     name: { ru: "Турель", en: "Turret" },
-    desc: { ru: "Стреляет с бункера в центре. Сломают — отстроится.", en: "Fires from the center bunker. Rebuilds if broken." },
+    desc: { ru: "Стреляет с бункера в центре. Сломают — отстроится. На поле с механиком стреляет на 25% быстрее.", en: "Fires from the center bunker. Rebuilds if broken. On the field the mechanic fires it 25% faster." },
   },
 };
 

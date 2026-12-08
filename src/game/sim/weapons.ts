@@ -451,6 +451,12 @@ export const weaponsMethods = {
   },
 
 
+  /** На поле за турелью сидит механик (пока не ушла к вертолёту). */
+  turretGunner(this: Sim): boolean {
+    return !this.indoors && !this.street && !this.tunnel && !(this.heli && this.heli.gs > 0);
+  },
+
+
   turretStats(this: Sim, lv: number): { level: number; hp: number; dmg: number; r: number; cd: number; range: number; shots: number; } {
     const level = Math.max(1, lv);
     return {
@@ -527,7 +533,8 @@ export const weaponsMethods = {
       if (!best) continue;
       t.ang = Math.atan2(best.y - t.y, best.x - t.x);
       if (t.cd > 0) continue;
-      t.cd = stats.cd;
+      // Механик за пулемётом стреляет на 25% быстрее.
+      t.cd = this.turretGunner() ? stats.cd * 0.8 : stats.cd;
       t.kick = 1;
       const fx = Math.cos(t.ang);
       const fy = Math.sin(t.ang);
