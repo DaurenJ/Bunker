@@ -362,6 +362,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     return inside(x, y, 60 + rad);
   };
 
+  /** Настоящие преграды уже поставленных вещей и ширина прохода (герой — 32). */
+  const bodies: Circle[] = [];
+  const PASS = 40;
   let nid = 1;
   const add = (type: PropType, x: number, y: number, ang: number, o: Partial<CityProp> = {}, force = false): CityProp | null => {
     let solids: Circle[] = [];
@@ -375,6 +378,11 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     else if (o.solids) solids = o.solids;
     if (!force) for (const c of solids) if (!free(c.x, c.y, c.r, 4)) return null;
     if (!force && solids.length === 0 && !free(x, y, 6, 2)) return null;
+    // Между машинами (и ларьками, баками) — либо вплотную нельзя, либо проход шире героя.
+    const body = isVehicle(type) ? bodyCircles(type, x, y, ang, o.role === "getaway") : solids;
+    if (!force && (isVehicle(type) || type === "dumpster" || type === "kiosk" || type === "busstop")) {
+      for (const c of body) for (const b of bodies) if (Math.hypot(c.x - b.x, c.y - b.y) - c.r - b.r < PASS) return null;
+    }
     const prop: CityProp = {
       id: nid++,
       type,
@@ -395,6 +403,9 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       ...o,
     };
     for (const c of solids) taken.push({ ...c });
+    bodies.push(...body);
+    // Дома и прочее, что ставится позже, тоже не впритык к машине.
+    if (isVehicle(type)) for (const c of body) taken.push({ x: c.x, y: c.y, r: c.r + PASS - 6 });
     if (!isVehicle(type) && solids.length === 0) taken.push({ x, y, r: type === "lamp" ? 6 : 8 });
     props.push(prop);
     return prop;
@@ -843,20 +854,31 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
 }
 
 
-/** Круги на весь кузов. Расстановка машин не меняется: это только преграда. */
+/**
+ * Круги на место машины на земле. Машины нарисованы в 3/4: по y всё сжато (как тень под машиной),
+ * поэтому и преграда сжата — иначе спереди и сзади торчала невидимая стена и между машинами не пройти.
+ * Машина героя нарисована сверху — у неё без сжатия.
+ */
 function vehicleBlock(p: CityProp): Circle[] {
-  const sp = SPEC[p.type];
-  if (!sp) return p.solids;
-  const r = sp.wid * 0.48;
-  const reach = Math.max(0, sp.len * 0.5 - r * 0.2);
+  return SPEC[p.type] ? bodyCircles(p.type, p.x, p.y, p.ang, p.role === "getaway") : p.solids;
+}
+
+function bodyCircles(type: PropType, x: number, y: number, ang: number, topDown: boolean): Circle[] {
+  const sp = SPEC[type]!;
+  const D = topDown ? 1 : 0.55;
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const ul = Math.hypot(ca, sa * D) || 1;
+  const ux = ca / ul;
+  const uy = (sa * D) / ul;
+  const r = (sp.wid / 2) * Math.hypot(sa, ca * D) * 1.05 + 2;
+  const reach = Math.max(0, (sp.len / 2) * ul - r * 0.6);
   const step = Math.max(8, r * 0.8);
   const n = Math.max(2, Math.round((reach * 2) / step) + 1);
-  const ca = Math.cos(p.ang);
-  const sa = Math.sin(p.ang);
   const out: Circle[] = [];
   for (let i = 0; i < n; i++) {
     const t = (i / (n - 1)) * 2 - 1;
-    out.push({ x: p.x + ca * reach * t, y: p.y + sa * reach * t, r });
+    out.push({ x: x + ux * reach * t, y: y + uy * reach * t, r });
   }
   return out;
 }
