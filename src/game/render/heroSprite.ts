@@ -9,6 +9,13 @@ let atlas: Pic | null = null;
 let atlas8: Pic | null = null;
 let atlasAim: Pic | null = null;
 let atlasSplit: Pic | null = null;
+/** Туловище со стволом прямо вниз (к камере): прицел, выстрел со вспышкой, отдача с дымком. Формат как у HERO_SPLIT.torso. */
+let atlasDown: CanvasImageSource | null = null;
+const TORSO_DOWN = [
+  [0, 0, 67, 131, 33.8, 85.1, -2.2, 45.9],
+  [69, 0, 67, 156, 33.6, 85.1, -2.2, 45.9],
+  [138, 0, 67, 138, 33.8, 85.1, -2.2, 45.9],
+] as const;
 const guns: Partial<Record<GunId, HTMLImageElement>> = {};
 let started = false;
 
@@ -44,6 +51,13 @@ export function loadHeroArt(): void {
     });
   };
   imgS.src = asset("sprites/herosplit.webp");
+  const imgD = new Image();
+  imgD.onload = () => {
+    keepDecoded(imgD, (src) => {
+      atlasDown = src;
+    });
+  };
+  imgD.src = asset("sprites/herodown.webp");
   for (const id of Object.keys(GUN_ART) as GunId[]) {
     const g = new Image();
     g.onload = () => {
@@ -386,9 +400,11 @@ function drawSplit(
   const step = Math.floor(p.animT / 4.4) % nRun;
   const li = moving ? 1 + (st.back ? nRun - 1 - step : step) : 0;
   const L = legsList[li]!;
-  // Прямо вниз ствол нарисован по диагонали вправо — берём вниз-вправо или вниз-влево, смотря где цель.
+  // Цель прямо внизу: отдельные кадры со стволом к камере. Без них — вниз-вправо или вниз-влево, смотря где цель.
+  const down = st.torso === 2 && !!atlasDown;
+  const downK = kick > 0.6 ? 1 : kick > 0.25 ? 2 : 0;
   const tSec = st.torso === 2 ? (Math.cos(aim) >= 0 ? 1 : 3) : st.torso;
-  const T = HERO_SPLIT.torso[torsoIndex(tSec * (Math.PI / 4))] as unknown as readonly number[];
+  const T = (down ? TORSO_DOWN[downK] : HERO_SPLIT.torso[torsoIndex(tSec * (Math.PI / 4))]) as unknown as readonly number[];
   const groundY = p.y + 6 - hop * 0.35;
   // Ремень на постоянной высоте для направления + плавное покачивание на шаге:
   // если брать высоту каждого кадра, туловище прыгает вверх-вниз рывками.
@@ -429,9 +445,10 @@ function drawSplit(
   ctx.translate(tbx, tby);
   if (tilt) ctx.rotate(tilt);
   ctx.scale(s, s * breathe);
-  ctx.drawImage(img, T[0]!, T[1]!, T[2]!, T[3]!, -T[4]!, -T[5]!, T[2]!, T[3]!);
+  ctx.drawImage(down ? atlasDown! : img, T[0]!, T[1]!, T[2]!, T[3]!, -T[4]!, -T[5]!, T[2]!, T[3]!);
   ctx.restore();
-  if (kick > 0.25 && weapon !== "well") muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
+  // В кадре выстрела вниз вспышка уже нарисована.
+  if (kick > 0.25 && weapon !== "well" && !(down && downK === 1)) muzzleFlash(ctx, muzX, muzY, aim, kick, weapon);
   ctx.restore();
 }
 
