@@ -61,8 +61,14 @@ export function renderWorld(
 
   drawField(ctx, sim, cam, w, h, zoom, dpr);
   const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
+  const carWear = (s: Sim): 0 | 1 | 2 => {
+    const cv = s.convoy;
+    if (!cv) return 0;
+    const k = cv.hp / cv.max;
+    return k < 0.3 ? 2 : k < 0.65 ? 1 : 0;
+  };
   const burnt = !!sim.convoy && sim.convoy.hp <= 0 && convoyBurntReady();
-  if (sim.tunnelCar && !burnt && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, (!!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit")) || (!!sim.convoy && sim.convoy.v > 1), (sim.tunnel && sim.tunnelHold > 0) || (!!sim.convoy && sim.convoy.hp <= 0), !!sim.tunnelCar.door);
+  if (sim.tunnelCar && !burnt && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, (!!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit")) || (!!sim.convoy && sim.convoy.v > 1), (sim.tunnel && sim.tunnelHold > 0) || (!!sim.convoy && sim.convoy.hp <= 0), !!sim.tunnelCar.door, carWear(sim));
   drawConvoyGround(ctx, sim);
   drawCovers(ctx, sim);
   // Горящая земля — под зомби: они проходят сквозь огонь.

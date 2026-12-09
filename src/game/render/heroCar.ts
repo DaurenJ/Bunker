@@ -51,7 +51,120 @@ const WID = 48;
  * Рисует машину. ang — направление капота (0 — вправо).
  * lights — горят фары (едет), stalled — заглохла: дым и аварийка, door — открыта водительская дверь.
  */
-export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, t: number, lights: boolean, stalled: boolean, door = false): boolean {
+/** Побитая машина (вид сзади, едет вверх): поверх картинки дорисованы повреждения. Кэш по степени: 1 — побита, 2 — разбита. */
+const wornCache: (HTMLCanvasElement | null)[] = [null, null, null];
+function wornCar(src: HTMLImageElement, rect: readonly number[], wear: 1 | 2): HTMLCanvasElement | null {
+  const have = wornCache[wear];
+  if (have) return have;
+  if (typeof document === "undefined") return null;
+  const [rx, ry, rw, rh] = rect as [number, number, number, number];
+  const cv = document.createElement("canvas");
+  cv.width = rw;
+  cv.height = rh;
+  const g = cv.getContext("2d");
+  if (!g) return null;
+  g.drawImage(src, rx, ry, rw, rh, 0, 0, rw, rh);
+  // Всё ниже рисуется только по кузову (source-atop), за край машины не вылезает.
+  g.globalCompositeOperation = "source-atop";
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blot = (n: number, col: string, r0: number, r1: number, y0: number, y1: number) => {
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.ellipse(14 + rnd() * (rw - 28), y0 + rnd() * (y1 - y0), r0 + rnd() * (r1 - r0), (r0 + rnd() * (r1 - r0)) * 0.7, rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+  const claw = (x: number, y: number, a: number, len: number) => {
+    g.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const ox = x + i * 4.6;
+      g.strokeStyle = "rgba(40,8,6,0.95)";
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(ox, y);
+      g.lineTo(ox + Math.cos(a) * len, y + Math.sin(a) * len);
+      g.stroke();
+      g.strokeStyle = "rgba(230,190,170,0.5)";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(ox + 0.8, y);
+      g.lineTo(ox + 0.8 + Math.cos(a) * len, y + Math.sin(a) * len);
+      g.stroke();
+    }
+  };
+  const cracks = (x: number, y: number, n: number, len: number) => {
+    g.strokeStyle = "rgba(240,248,255,0.95)";
+    g.lineWidth = 1.4;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.5;
+      const l = len * (0.5 + rnd() * 0.6);
+      const mx = x + Math.cos(a + 0.2) * l * 0.5;
+      const my = y + Math.sin(a + 0.2) * l * 0.5;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(mx, my);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    }
+  };
+  // Побита: грязь и ржавые пятна, следы когтей, трещина на заднем стекле.
+  blot(12, "rgba(52,30,14,0.5)", 4, 10, 40, 135);
+  claw(24, 96, 1.2, 22);
+  claw(108, 52, 1.75, 26);
+  claw(86, 98, 1.35, 18);
+  cracks(52, 72, 8, 22);
+  if (wear === 2) {
+    // Разбита: копоть, кровь, пробитое стекло, разбитый фонарь, вмятины.
+    blot(10, "rgba(18,12,8,0.62)", 6, 13, 36, 140);
+    g.fillStyle = "rgba(110,12,12,0.7)";
+    for (const [bx, by] of [[40, 104], [120, 96], [70, 125], [22, 70]] as const) {
+      g.beginPath();
+      g.ellipse(bx, by, 7, 4.6, 0.3, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(bx - 1.5, by, 3, 8 + rnd() * 8);
+    }
+    // Дыра в заднем стекле с рваным краем.
+    g.fillStyle = "rgba(8,10,14,0.92)";
+    g.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = (i % 2 ? 8 : 14) + rnd() * 4;
+      const px = 90 + Math.cos(a) * r * 1.2;
+      const py = 75 + Math.sin(a) * r * 0.8;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fill();
+    cracks(90, 75, 10, 28);
+    cracks(70, 66, 5, 10);
+    // Левый фонарь разбит.
+    g.fillStyle = "rgba(30,10,8,0.85)";
+    g.fillRect(16, 121, 22, 10);
+    g.strokeStyle = "rgba(255,170,140,0.7)";
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(18, 122);
+    g.lineTo(28, 127);
+    g.lineTo(36, 122);
+    g.moveTo(26, 131);
+    g.lineTo(28, 127);
+    g.stroke();
+    // Вмятины на бампере и рваный багаж.
+    g.fillStyle = "rgba(20,18,16,0.45)";
+    g.beginPath();
+    g.ellipse(52, 142, 9, 4, 0, 0, Math.PI * 2);
+    g.ellipse(112, 140, 7, 3.5, 0, 0, Math.PI * 2);
+    g.fill();
+    blot(4, "rgba(18,16,12,0.55)", 3, 6, 10, 34);
+  }
+  wornCache[wear] = cv;
+  return cv;
+}
+
+export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, t: number, lights: boolean, stalled: boolean, door = false, wear: 0 | 1 | 2 = 0): boolean {
   if (!img) return false;
   const sec = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
   const [view, flip] = SECT[sec]!;
@@ -95,7 +208,9 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.save();
   ctx.translate(x, y + fy + 4 - h);
   ctx.scale(flip, 1);
-  ctx.drawImage(img, rx, ry, rw, rh, -ax * k, 0, w, h);
+  const worn = wear && view === "N" && !door ? wornCar(img, ATLAS.v.c.N, wear) : null;
+  if (worn) ctx.drawImage(worn, 0, 0, rw, rh, -ax * k, 0, w, h);
+  else ctx.drawImage(img, rx, ry, rw, rh, -ax * k, 0, w, h);
   ctx.restore();
   // задние фонари (горят на ходу) и аварийка (мигает, заглохла)
   if (lights || stalled) {
