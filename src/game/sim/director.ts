@@ -134,6 +134,10 @@ export const directorMethods = {
       }
       this.nextApe = this.player.time + 42 + this.rng() * 22;
     }
+    if (this.convoy) {
+      this.stepConvoy(dt, events);
+      return;
+    }
     if (this.tunnel && this.tunnelHold > 0) {
       this.stepTunnelHold(dt, events);
       return;

@@ -130,6 +130,8 @@ export type Enemy = {
   rmark?: number;
   /** Сколько секунд заряды ещё держатся (каждое попадание ракеты обновляет). */
   rmarkT?: number;
+  /** Идёт грызть машину, а не героя. */
+  car?: boolean;
   kx: number;
   ky: number;
   boss: boolean;

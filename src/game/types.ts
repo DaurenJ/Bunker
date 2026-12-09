@@ -78,6 +78,8 @@ export type HudSnapshot = {
   left: number;
   pending: boolean;
   goal: string;
+  /** Конвой через поле: прочность машины и сколько пути пройдено (0..1). */
+  car: { hp: number; max: number; prog: number; wait: "far" | "block" | "swarm" | null } | null;
   nudge: boolean;
   /** Карточка оценки только что пройденного этапа. */
   grade: import("./sim/shared").StageGrade | null;

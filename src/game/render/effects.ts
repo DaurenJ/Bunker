@@ -717,3 +717,115 @@ export function drawRMarks(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   }
   ctx.restore();
 }
+
+
+/** Машина конвоя: вспышка от укусов, дым и огонь при повреждениях, полоска прочности над крышей. */
+export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const cv = sim.convoy;
+  const car = sim.tunnelCar;
+  if (!cv || !car) return;
+  const k = Math.max(0, cv.hp / cv.max);
+  ctx.save();
+  if (cv.hitT > 0) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(255,120,90,${(cv.hitT / 0.25) * 0.35})`;
+    ctx.beginPath();
+    ctx.ellipse(car.x, car.y, 26, 44, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // Сгоревший кузов темнеет.
+  if (cv.hp <= 0) {
+    ctx.fillStyle = "rgba(16,12,10,0.62)";
+    ctx.beginPath();
+    ctx.ellipse(car.x, car.y, 24, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Дым из-под капота: гуще, чем сильнее разбита машина.
+  if (k < 0.55) {
+    const n = k < 0.25 ? 7 : 4;
+    for (let i = 0; i < n; i++) {
+      const life = (t * 0.7 + i / n) % 1;
+      const x = car.x + Math.sin(i * 2.3 + t * 1.3) * 6 + life * 10;
+      const y = car.y - 26 - life * 46;
+      const r = 6 + life * 14;
+      const g = k < 0.25 ? 40 : 90;
+      ctx.fillStyle = `rgba(${g},${g},${g},${(1 - life) * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (k < 0.25) {
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 3; i++) {
+      const f = 0.6 + 0.4 * Math.sin(t * 17 + i * 2.1);
+      ctx.fillStyle = `rgba(255,${120 + i * 40},40,${0.55 * f})`;
+      ctx.beginPath();
+      ctx.ellipse(car.x - 6 + i * 6, car.y - 28 - f * 4, 4 + f * 3, 7 + f * 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // Полоска прочности над крышей.
+  if (cv.hp > 0) {
+    const w = 46;
+    const y = car.y - 58;
+    ctx.fillStyle = "rgba(10,8,6,0.75)";
+    ctx.beginPath();
+    ctx.roundRect(car.x - w / 2 - 2, y - 2, w + 4, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = k > 0.6 ? "#7fd05a" : k > 0.3 ? "#ffc247" : "#ff5a4a";
+    ctx.beginPath();
+    ctx.roundRect(car.x - w / 2, y, w * k, 4, 2);
+    ctx.fill();
+  }
+  // Завал впереди: подсказка «сюда» и кольцо разбора.
+  if (cv.wait === "block" && cv.hp > 0) {
+    let bx = 0;
+    let by = 0;
+    let n = 0;
+    for (const c of cv.blocks) {
+      if (!c.alive || c.y > car.y) continue;
+      if (n && Math.abs(c.y - by / n) > 5) continue;
+      bx += c.x;
+      by += c.y;
+      n++;
+    }
+    if (n) {
+      bx /= n;
+      by /= n;
+      const ry = by - 46;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(10,8,6,0.7)";
+      ctx.beginPath();
+      ctx.arc(bx, ry, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      if (cv.fix > 0) {
+        ctx.strokeStyle = "#ffc247";
+        ctx.beginPath();
+        ctx.arc(bx, ry, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cv.fix));
+        ctx.stroke();
+      } else {
+        const bob = Math.sin(t * 6) * 3;
+        ctx.fillStyle = "#ffc247";
+        ctx.beginPath();
+        ctx.moveTo(bx - 8, ry - 6 + bob);
+        ctx.lineTo(bx + 8, ry - 6 + bob);
+        ctx.lineTo(bx, ry + 6 + bob);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+  // Машина ждёт героя: пульсирующее кольцо.
+  if (cv.wait === "far" && cv.hp > 0) {
+    const pulse = (t * 1.4) % 1;
+    ctx.strokeStyle = `rgba(255,194,71,${(1 - pulse) * 0.8})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(car.x, car.y + 6, 34 + pulse * 40, 22 + pulse * 26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}

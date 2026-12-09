@@ -48,12 +48,13 @@ import type { RemainsApi } from "./remains";
 import type { CorpsesApi } from "./corpses";
 import type { StyleApi } from "./style";
 import { styleMethods } from "./style";
+import { convoyMethods, type Convoy, type ConvoyApi } from "./convoy";
 
 // Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
 // Слияние класса и интерфейса с одним именем — сознательное: так TypeScript знает о методах,
 // которые подключаются к Sim.prototype из соседних файлов (см. Object.assign в конце файла).
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi {}
+export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi, ConvoyApi {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sim {
@@ -152,7 +153,9 @@ export class Sim {
   /** Въезд в туннель и выезд на той же машине. */
   /** Сколько кусков земли поля ещё не нарисовано (пишет отрисовка): машина ждёт под затемнением. */
   groundWait = 0;
-  arrival: { stage: "drive" | "stop" | "out" | "door" | "inside" | "approach" | "sit" | "depart"; t: number; v: number; where: "tunnel" | "field" } | null = null;
+  arrival: { stage: "drive" | "stop" | "out" | "door" | "inside" | "approach" | "sit" | "depart"; t: number; v: number; where: "tunnel" | "field" | "convoy" } | null = null;
+  /** Машина едет через поле к бункеру под прикрытием героя. */
+  convoy: Convoy | null = null;
 
   tunnelCar: { x: number; y: number; ang: number; door?: boolean } | null = null;
 
@@ -506,4 +509,4 @@ export class Sim {
   }
 }
 
-Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods);
+Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods, convoyMethods);

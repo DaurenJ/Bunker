@@ -36,6 +36,7 @@ const EMPTY_HUD: HudSnapshot = {
   left: 0,
   pending: false,
   goal: "",
+  car: null,
   nudge: false,
   grade: null,
 };

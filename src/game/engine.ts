@@ -5,7 +5,8 @@ import { renderWorld, CAM_SPAN, type Cam } from "./render";
 import { clearRun, flushCloud, loadRun, saveRun } from "./save";
 import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
-import type { RunStats, WeaponId, WeaponLoadout } from "./types";
+import type { HudSnapshot, RunStats, WeaponId, WeaponLoadout } from "./types";
+import { CONVOY_Y0, CONVOY_Y1 } from "./sim/convoy";
 import { Sim, unlocksFromRun } from "./world";
 import { STAGE_COUNT, stageDef } from "./stages";
 import { liveText } from "./copy";
@@ -517,7 +518,32 @@ export class PulsarEngine {
       const idle = ride.stage === "sit" || ride.stage === "stop" || ride.stage === "approach";
       const lvl = moving ? 0.55 + Math.min(0.45, ride.v / 600) : idle ? 0.3 : 0;
       this.audio.setCar(lvl, moving ? Math.min(1, ride.v / 340) : 0);
+    } else if (on && sim.convoy && car) {
+      const v = sim.convoy.dead > 0 ? 0 : sim.convoy.v;
+      const near = Math.max(0, 1 - Math.hypot(car.x - p.x, car.y - p.y) / 900);
+      this.audio.setCar(sim.convoy.dead > 0 ? 0 : (0.22 + Math.min(0.25, v / 140)) * near, Math.min(1, v / 120));
     } else this.audio.setCar(0, 0);
+  }
+
+  /** Состояние машины для HUD: округляем, чтобы панель не перерисовывалась каждый кадр. */
+  private carKey = "";
+  private carHud: HudSnapshot["car"] = null;
+  private stableCar(): HudSnapshot["car"] {
+    const cv = this.sim.convoy;
+    const car = this.sim.tunnelCar;
+    if (!cv || !car) {
+      this.carKey = "";
+      this.carHud = null;
+      return null;
+    }
+    const hp = Math.max(0, Math.ceil(cv.hp));
+    const prog = Math.round(Math.max(0, Math.min(1, (CONVOY_Y0 - car.y) / (CONVOY_Y0 - CONVOY_Y1))) * 100) / 100;
+    const key = `${hp}:${prog}:${cv.wait}`;
+    if (key !== this.carKey) {
+      this.carKey = key;
+      this.carHud = { hp, max: cv.max, prog, wait: cv.wait };
+    }
+    return this.carHud;
   }
 
   private tick(dt: number) {
@@ -795,6 +821,7 @@ export class PulsarEngine {
       bossMax,
       left: this.sim.waveBudget > 0 && phase === "wave" ? Math.max(0, this.sim.waveBudget - this.sim.waveSpawned + this.sim.enemies.filter((e) => e.alive && e.bits !== 1).length) : 0,
       goal: liveText(this.sim.objectiveText(), lang) ?? "",
+      car: this.stableCar(),
       nudge: !this.taught && this.sim.stageN <= 1 && this.mode === "play" && phase === "wave",
       pending: this.sim.offers.size > 0 && this.sim.offers.has(slot),
       grade: this.sim.gradeT > 0 ? this.sim.gradeShow : null,

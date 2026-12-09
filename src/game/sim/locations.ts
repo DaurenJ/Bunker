@@ -4,6 +4,7 @@ import { citySolids, generateCity, roadAt } from "../city";
 import { SPEC } from "../city/model";
 import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
+import { CONVOY_Y0 } from "./convoy";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
 export const locationsMethods = {
@@ -343,12 +344,14 @@ export const locationsMethods = {
   /** Приезд из туннеля: машина едет по полю и встаёт у бункера. */
   enterFieldDrive(this: Sim): void {
     this.showOutdoor();
-    this.arrival = { stage: "drive", t: 0, v: 120, where: "field" };
+    // Машина въезжает на край поля и высаживает героя: дальше она едет к бункеру под его прикрытием.
+    this.arrival = { stage: "drive", t: 0, v: 120, where: "convoy" };
     this.groundWait = 1;
-    this.tunnelCar = { x: BUNKER_X, y: 860, ang: -Math.PI / 2 };
+    this.convoy = null;
+    this.tunnelCar = { x: BUNKER_X, y: CONVOY_Y0 + 170, ang: -Math.PI / 2 };
     this.heroHidden = true;
     this.player.x = BUNKER_X;
-    this.player.y = 860;
+    this.player.y = CONVOY_Y0 + 170;
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.facing = -Math.PI / 2;
@@ -856,10 +859,10 @@ export const locationsMethods = {
       return;
     }
     // В туннеле машина подъезжает к самому завалу: дальше дороги нет.
-    const stopY = ride.where === "field" ? 230 : TUNNEL_PILE + 82;
+    const stopY = ride.where === "field" ? 230 : ride.where === "convoy" ? CONVOY_Y0 : TUNNEL_PILE + 82;
     if (ride.stage === "drive") {
       // Земля поля ещё рисуется — стоим под затемнением (не дольше 2 с), чтобы потом ехать без рывков.
-      if (ride.where === "field" && ride.v < 121 && this.groundWait > 0 && ride.t < 2) {
+      if (ride.where !== "tunnel" && ride.v < 121 && this.groundWait > 0 && ride.t < 2) {
         p.x = car.x;
         p.y = car.y;
         return;
@@ -907,6 +910,15 @@ export const locationsMethods = {
           ride.stage = "door";
           ride.t = 0;
           p.iframes = 99;
+        } else if (ride.where === "convoy") {
+          this.arrival = null;
+          this.heroHidden = false;
+          car.door = false;
+          p.iframes = 0.8;
+          p.vx = 0;
+          p.vy = 0;
+          p.facing = -Math.PI / 2;
+          this.startConvoy();
         } else {
           this.arrival = null;
           this.heroHidden = false;

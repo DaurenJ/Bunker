@@ -24,6 +24,7 @@ export const wavesMethods = {
     if (!this.attract) this.mod = rollMod(n, this.threat, this.rng, this.mod);
     this.revUsed = false;
     this.tunnelHold = -1;
+    this.convoy = null;
     this.waveBudget = Math.round(waveBudget(n) * this.runMul().budget);
     this.waveSpawned = 0;
     this.spawnAcc = n === 1 ? 0.5 : 0.62;

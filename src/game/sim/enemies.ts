@@ -35,6 +35,13 @@ export const enemiesMethods = {
           ay = BUNKER_B - 250;
         }
       }
+      // Конвой: часть зомби идёт грызть машину. Если герой рядом — переключаются на него.
+      const car = this.convoy && e.car ? this.tunnelCar : null;
+      const toCar = !!car && !(hunt && Math.abs(hunt.x - e.x) < 70 && Math.abs(hunt.y - e.y) < 70);
+      if (car && toCar) {
+        ax = car.x + Math.max(-14, Math.min(14, e.x - car.x));
+        ay = car.y + Math.max(-34, Math.min(34, e.y - car.y));
+      }
       let fx = ax - e.x;
       let fy = ay - e.y;
       const dist = Math.hypot(fx, fy) || 1;
@@ -530,7 +537,7 @@ export const enemiesMethods = {
       if (e.bite > 0) e.bite = Math.max(0, e.bite - dt);
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
       const canScratch = touching && !e.prize && e.hide < 2 && e.bite <= 0 && !(e.kind === "ape" && e.phase >= 1);
-      if (canScratch && hunt) {
+      if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);
         hunt.vy += fy * (e.boss ? 40 : 86);

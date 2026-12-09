@@ -160,6 +160,7 @@ export const lifecycleMethods = {
     this.ending = null;
     this.heroHidden = false;
     this.arrival = null;
+    this.convoy = null;
     this.tunnelCar = null;
     this.heli = null;
     this.ship = false;

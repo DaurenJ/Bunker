@@ -88,6 +88,7 @@ export const loopMethods = {
       }
     }
     if (!this.ending && !this.arrival && !this.heli) this.shoveCover(p, PLAYER_R);
+    if (this.convoy && !this.arrival) this.shoveFromCar(p, PLAYER_R);
     this.stepRooms(dt, events);
     if (p.alive && !p.dying && !p.away && p.dodgeT <= 0 && actions.mx === 0 && actions.my === 0) this.standingKit(p, dt);
     for (let i = 0; i < 4; i++) {

@@ -15,7 +15,7 @@ import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawDoorFront } from "./bunkerInterior";
 import { drawPlayer } from "./render/hero";
 import { drawFlameJet, drawGroundFire } from "./render/fire";
-import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks } from "./render/effects";
+import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks, drawConvoyCar } from "./render/effects";
 
 export { type Cam, CAM_SPAN } from "./render/common";
 export { drawCinema } from "./render/ground";
@@ -61,7 +61,7 @@ export function renderWorld(
 
   drawField(ctx, sim, cam, w, h, zoom, dpr);
   const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
-  if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, !!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit"), sim.tunnel && sim.tunnelHold > 0, !!sim.tunnelCar.door);
+  if (sim.tunnelCar && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, (!!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit")) || (!!sim.convoy && sim.convoy.v > 1), (sim.tunnel && sim.tunnelHold > 0) || (!!sim.convoy && sim.convoy.hp <= 0), !!sim.tunnelCar.door);
   drawCovers(ctx, sim);
   // Горящая земля — под зомби: они проходят сквозь огонь.
   drawGroundFire(ctx, sim);
@@ -71,6 +71,7 @@ export function renderWorld(
   drawDrops(ctx, sim, t);
   drawRMarks(ctx, sim, t);
   drawEnemies(ctx, sim, t);
+  drawConvoyCar(ctx, sim, t);
   drawEnemyBullets(ctx, sim);
   drawFriendBullets(ctx, sim, t);
   drawTurrets(ctx, sim);
