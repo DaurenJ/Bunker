@@ -4,10 +4,9 @@ import { useShallow } from "zustand/react/shallow";
 import { Pause, Skull } from "lucide-react";
 import { useGameStore } from "@/game/store";
 import { t, WEAPON_COPY, type Lang } from "@/game/copy";
-import { SHOWN_STAGES } from "@/game/stages";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
-import { ModChip, ModReveal, ThreatSkulls } from "./meta";
+import { ModChip, ModReveal } from "./meta";
 import type { WeaponId, WeaponLoadout } from "@/game/types";
 
 const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
@@ -171,41 +170,8 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
   const maxRef = useRef({ stage: 0, max: 1 });
   if (maxRef.current.stage !== hud.stage || hud.left > maxRef.current.max) maxRef.current = { stage: hud.stage, max: Math.max(1, hud.left) };
   const prog = hud.phase === "wave" && hud.left > 0 ? 1 - total / Math.max(1, maxRef.current.max) : boss ? 1 : 1;
-  // На телефоне табличка в центре поля: полную (название, точки этапов) показываем только 4 с в начале уровня.
-  const [full, setFull] = useState(true);
-  useEffect(() => {
-    setFull(true);
-    const id = window.setTimeout(() => setFull(false), 4000);
-    return () => window.clearTimeout(id);
-  }, [hud.stage]);
-  const more = full ? "" : "hidden sm:block";
   return (
     <div className="flex min-w-0 flex-col items-center">
-      <div className={cn("hud-chip flex flex-col items-center rounded-2xl px-3 py-1.5 sm:px-4", boss ? "border-danger/50" : "")}>
-        <div className="flex items-center gap-1.5 font-cond text-[10px] uppercase leading-none tracking-[0.2em] text-muted sm:text-[11px]">
-          {boss ? <Skull className="size-3 text-danger" strokeWidth={2.2} /> : null}
-          <span>{ru ? "Уровень" : "Stage"}</span>
-          <span className="font-bold text-fg">
-            {hud.stage}
-            <span className="text-muted">/{SHOWN_STAGES}</span>
-          </span>
-        </div>
-        <div className={cn("mt-1 max-w-[60vw] truncate font-display text-[13px] leading-tight text-accent-2 sm:max-w-none sm:text-base", more)}>{hud.stageName}</div>
-        {hud.threat > 0 ? (
-          <div className={cn("mt-1", more)}>
-            <ThreatSkulls t={hud.threat} size={9} />
-          </div>
-        ) : null}
-        <div className={cn("mt-1.5 gap-[3px]", full ? "flex" : "hidden sm:flex")}>
-          {Array.from({ length: SHOWN_STAGES }, (_, i) => (
-            <span
-              key={i}
-              className="h-1 w-1.5 rounded-full sm:w-2"
-              style={{ background: i + 1 < hud.stage ? "#ff8a2a" : i + 1 === hud.stage ? "#fff1d0" : "rgba(255,255,255,0.14)" }}
-            />
-          ))}
-        </div>
-      </div>
       {hud.phase === "wave" && hud.left > 0 ? (
         <div className="mt-1.5 flex w-28 items-center gap-1.5 sm:w-36">
           <div className="bar-track h-1.5 flex-1 rounded-full">
