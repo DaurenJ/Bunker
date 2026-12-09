@@ -719,6 +719,67 @@ export function drawRMarks(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
 }
 
 
+const CONVOY_ART = { barricade: null as HTMLImageElement | null, burnt: null as HTMLImageElement | null };
+let convoyStarted = false;
+function loadConvoyArt() {
+  if (convoyStarted || typeof Image === "undefined") return;
+  convoyStarted = true;
+  for (const k of ["barricade", "burnt"] as const) {
+    const im = new Image();
+    im.decoding = "async";
+    im.onload = () => (CONVOY_ART[k] = im);
+    im.src = asset(k === "burnt" ? "sprites/fx/car-burnt.webp" : "sprites/fx/barricade.webp");
+  }
+}
+
+/** Сгоревшая машина готова к показу (иначе рисуется обычная, затемнённая). */
+export function convoyBurntReady(): boolean {
+  loadConvoyArt();
+  return !!CONVOY_ART.burnt;
+}
+
+/** Под зомби: завалы на дороге и сгоревшая машина. */
+export function drawConvoyGround(ctx: CanvasRenderingContext2D, sim: Sim) {
+  const cv = sim.convoy;
+  const car = sim.tunnelCar;
+  if (!cv || !car) return;
+  loadConvoyArt();
+  const bar = CONVOY_ART.barricade;
+  const rows = new Map<number, { x0: number; x1: number; hit: number }>();
+  for (const c of cv.blocks) {
+    if (!c.alive) continue;
+    const r = rows.get(c.y) ?? { x0: 1e9, x1: -1e9, hit: 0 };
+    r.x0 = Math.min(r.x0, c.x - c.r);
+    r.x1 = Math.max(r.x1, c.x + c.r);
+    r.hit = Math.max(r.hit, c.hit);
+    rows.set(c.y, r);
+  }
+  for (const [y, r] of rows) {
+    const w = r.x1 - r.x0 + 16;
+    const cx = (r.x0 + r.x1) / 2;
+    ctx.fillStyle = "rgba(10,10,8,0.3)";
+    ctx.beginPath();
+    ctx.ellipse(cx, y + 6, w * 0.52, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (bar) {
+      const h = (w * bar.height) / bar.width;
+      // Тряска, пока герой разбирает этот завал.
+      const jolt = cv.fix > 0 && cv.fixY === y ? Math.sin(performance.now() / 22) * 1.5 * cv.fix : 0;
+      ctx.drawImage(bar, cx - w / 2 + jolt, y + 10 - h, w, h);
+    }
+  }
+  if (cv.hp <= 0 && CONVOY_ART.burnt) {
+    const im = CONVOY_ART.burnt;
+    const w = 60;
+    const h = ((w * im.height) / im.width) * 0.72;
+    ctx.fillStyle = "rgba(10,10,8,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(car.x + 2, car.y + 4, 34, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(im, car.x - w / 2, car.y - h / 2 - 10, w, h);
+  }
+}
+
 /** Машина конвоя: вспышка от укусов, дым и огонь при повреждениях, полоска прочности над крышей. */
 export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   const cv = sim.convoy;
@@ -734,8 +795,8 @@ export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number
     ctx.fill();
     ctx.globalCompositeOperation = "source-over";
   }
-  // Сгоревший кузов темнеет.
-  if (cv.hp <= 0) {
+  // Сгоревший кузов темнеет (пока картинка сгоревшей машины не загрузилась).
+  if (cv.hp <= 0 && !CONVOY_ART.burnt) {
     ctx.fillStyle = "rgba(16,12,10,0.62)";
     ctx.beginPath();
     ctx.ellipse(car.x, car.y, 24, 42, 0, 0, Math.PI * 2);

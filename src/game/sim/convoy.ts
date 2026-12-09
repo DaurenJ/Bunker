@@ -1,4 +1,3 @@
-import { coverKind } from "../render/itemArt";
 import { type Cover, type Enemy, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
@@ -21,6 +20,8 @@ const SWARM_N = 3;
 /** Завалы на дороге: где поперёк пути стоят ящики и блоки. */
 const BLOCK_Y = [960, 730, 500];
 const CAR_HP = 700;
+/** Метка блоков завала: отрисовка укрытий их пропускает, завал рисуется картинкой. */
+export const BLOCK_PROP = -10;
 /** Сколько секунд стоять у завала, чтобы его разобрать. */
 const FIX_TIME = 2;
 /** Ремонт машины в секунду, пока герой стоит рядом и её никто не грызёт. */
@@ -66,11 +67,10 @@ export const convoyMethods = {
     }
     const blocks: Cover[] = [];
     for (const by of BLOCK_Y) {
-      for (const bx of [-34, 0, 34]) {
-        // Подбираем точку так, чтобы картинка была блоком или ящиком, а не бочкой.
-        let x = car.x + bx;
-        for (let k = 0; k < 30 && coverKind(x, by).name === "barrel"; k++) x += bx === 0 ? 1 : Math.sign(bx);
-        const c: Cover = { alive: true, x, y: by, r: 20, hp: 70, max: 70, hit: 0, burn: 0, tree: false };
+      // Завал рисуется одной картинкой; под ней — невидимые блоки для столкновений.
+      // Пулями его не разбить, только руками.
+      for (const bx of [-52, -26, 0, 26, 52]) {
+        const c: Cover = { alive: true, x: car.x + bx, y: by, r: 17, hp: 1e6, max: 1e6, hit: 0, burn: 0, tree: false, prop: BLOCK_PROP };
         blocks.push(c);
         this.covers.push(c);
       }
@@ -282,7 +282,7 @@ export const convoyMethods = {
   convoyText(this: Sim): string {
     const cv = this.convoy;
     if (!cv) return "";
-    if (cv.dead > 0) return "Машина уничтожена";
+    if (cv.hp <= 0) return "Машина уничтожена";
     if (cv.wait === "block") return cv.fix > 0 ? `Разбираешь завал: ${Math.round(cv.fix * 100)}%` : "Завал! Подойди и разбери его";
     if (cv.wait === "swarm") return "Отбей зомби от машины!";
     if (cv.wait === "far") return "Машина ждёт — вернись к ней!";
