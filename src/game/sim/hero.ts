@@ -323,7 +323,7 @@ export const heroMethods = {
         m.vh *= 1 - dt * 4;
       } else {
         // Наведение: поворот к цели всё резче, скорость растёт; высота сходит к нулю у цели.
-        const spd = Math.min(640, 260 + m.age * 900);
+        const spd = Math.min(510, 210 + m.age * 700);
         const turn = Math.min(1, dt * (5 + m.age * 14));
         m.vx += ((dx / dist) * spd - m.vx) * turn;
         m.vy += ((dy / dist) * spd - m.vy) * turn;
@@ -340,7 +340,7 @@ export const heroMethods = {
         if (m.trail.length > 22) m.trail.shift();
       }
       const hitE = m.age > 0.2 && this.anyEnemy(m.x, m.y, 10);
-      if (hitE || (m.age > 0.2 && dist < 14) || m.age > 1.8) {
+      if (hitE || (m.age > 0.2 && dist < 14) || m.age > 2.2) {
         m.live = false;
         m.fade = 0.55;
         const dmg = 24 * p.damageMul;
