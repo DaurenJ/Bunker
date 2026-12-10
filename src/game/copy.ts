@@ -174,6 +174,9 @@ const LIVE_EN: Record<string, string> = {
   "МОТОР ЗАГЛОХ — ПРИКРОЙ МАШИНУ!": "ENGINE STALLED — GUARD THE CAR!",
   "БЕНЗИН КОНЧИЛСЯ! НАЙДИ КАНИСТРУ": "OUT OF FUEL! FIND A JERRYCAN",
   "МАШИНА НА ПАРКОВКЕ — ПОМЕНЯЙ КОЛЕСО": "THE CAR IS IN THE PARKING LOT — CHANGE THE TIRE",
+  "РАСЧИСТИ ДОРОГУ МАШИНЕ!": "CLEAR THE ROAD FOR THE CAR!",
+  "Зомби на дороге — расчисти путь!": "Zombies on the road — clear the way!",
+  "Механик чинит дверь": "The mechanic is fixing the door",
   "Машина на парковке — поменяй колесо": "The car is in the parking lot — change the tire",
   "БЕНЗИН НА НУЛЕ! СЛЕЙ У МАШИНЫ ВНИЗУ": "NO FUEL! SIPHON IT FROM THE CAR BELOW",
   "БЕНЗИН НА НУЛЕ!": "NO FUEL!",
@@ -222,6 +225,8 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (hit) return hit;
   const fuel = /^Заливаешь бензин: (\d+)%$/.exec(text);
   if (fuel) return `Refueling: ${fuel[1]}%`;
+  const door = /^Механик чинит дверь: (\d+)%$/.exec(text);
+  if (door) return `The mechanic is fixing the door: ${door[1]}%`;
   const siphon = /^Сливаешь бензин: (\d+)%$/.exec(text);
   if (siphon) return `Siphoning fuel: ${siphon[1]}%`;
   const tire = /^Меняешь колесо: (\d+)%$/.exec(text);

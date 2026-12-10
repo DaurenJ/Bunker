@@ -506,6 +506,12 @@ export const weaponsMethods = {
   stepTurrets(this: Sim, dt: number, events: SimEvent[]): void {
     // Бункер сам отстраивает разбитую турель.
     const owned = this.weapons.find((w) => w.id === "turret");
+    // Турель стоит только в поле: в бункере, туннеле, городе и на палубе её нет.
+    if (this.indoors || this.street || this.tunnel || this.ship) {
+      for (const t of this.turrets) t.alive = false;
+      if (owned) this.turretRespawn = Math.max(this.turretRespawn, 0.8);
+      return;
+    }
     if (owned && this.turretRespawn > 0 && !this.turrets.some((t) => t.alive)) {
       this.turretRespawn -= dt;
       if (this.turretRespawn <= 0) {

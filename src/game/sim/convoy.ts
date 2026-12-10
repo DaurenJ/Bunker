@@ -14,7 +14,6 @@ const CAR_HW = 21;
 const CAR_HL = 40;
 const CAR_SPEED = 32;
 /** Дальше этого от машины — она ждёт героя. */
-const GUARD_R = 330;
 /** Столько зомби на кузове — и машина встаёт. */
 const SWARM_N = 3;
 /** Остановки в пути (вместо завалов, которые легко объехать): кончился бензин, потом пробито колесо. */
@@ -29,7 +28,7 @@ export const BLOCK_PROP = -10;
 /** Ремонт машины в секунду, пока герой стоит рядом и её никто не грызёт. */
 const REPAIR = 14;
 
-export type ConvoyWait = "far" | "fuel" | "tire" | "swarm" | null;
+export type ConvoyWait = "far" | "fuel" | "tire" | "swarm" | "path" | null;
 
 export type Convoy = {
   hp: number;
@@ -186,13 +185,21 @@ export const convoyMethods = {
       if (this.rng() < dt * 6) this.burst(car.x + (this.rng() - 0.5) * 30, car.y + (this.rng() - 0.5) * 50, 2, 255, 230, 120, 0.25, 50);
     }
 
-    // Почему стоим (по важности): бензин или колесо, облепили, герой далеко.
+    // Машина сама едет к бункеру и не ждёт героя. Встаёт, только если зомби на пути или её облепили:
+    // герой расчищает дорогу.
     const front = car.y - CAR_HL;
-    const far = Math.hypot(p.x - car.x, p.y - car.y) > GUARD_R;
-    cv.wait = cv.need ? cv.need : cling >= SWARM_N ? "swarm" : far ? "far" : null;
+    let blocked = false;
+    for (const e of this.enemies) {
+      if (!e.alive || e.hide >= 2) continue;
+      if (Math.abs(e.x - car.x) < CAR_HW + e.r + 6 && e.y < front + 4 && e.y > front - 70 - e.r) {
+        blocked = true;
+        break;
+      }
+    }
+    cv.wait = cv.need ? cv.need : cling >= SWARM_N ? "swarm" : blocked ? "path" : null;
     if (cv.wait && cv.wait !== "fuel" && cv.wait !== "tire" && !cv.told.has(cv.wait)) {
       cv.told.add(cv.wait);
-      this.banner = cv.wait === "swarm" ? "МАШИНУ ОБЛЕПИЛИ!" : "НЕ БРОСАЙ МАШИНУ!";
+      this.banner = cv.wait === "swarm" ? "МАШИНУ ОБЛЕПИЛИ!" : "РАСЧИСТИ ДОРОГУ МАШИНЕ!";
       this.bannerT = 2;
     }
     const want = cv.wait ? 0 : CAR_SPEED;
@@ -315,6 +322,7 @@ export const convoyMethods = {
     if (cv.wait === "tire") return cv.fix > 0 ? `Меняешь колесо: ${Math.round(cv.fix * 100)}%` : "Пробито колесо — встань у машины";
     if (cv.wait === "swarm") return "Отбей зомби от машины!";
     if (cv.wait === "far") return "Машина ждёт — вернись к ней!";
+    if (cv.wait === "path") return "Зомби на дороге — расчисти путь!";
     if (cv.repair) return "Чинишь машину";
     return "Машина едет к бункеру";
   },

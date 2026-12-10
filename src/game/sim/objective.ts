@@ -95,6 +95,7 @@ export const objectiveMethods = {
 
   objectiveText(this: Sim): string {
     if (this.convoy) return this.convoyText();
+    if (this.bunkerWait && this.indoors && !this.tunnel && !this.street) return `Механик чинит дверь: ${Math.min(100, Math.round((this.fixT / 4.4) * 100))}%`;
     if (this.tunnel && this.tunnelHold > 0) {
       const pct = Math.round(this.tunnelFix * 100);
       if (this.tunnelFuel === 1) return this.tunnelFix > 0 ? `Сливаешь бензин: ${pct}%` : "Слей бензин из машины внизу";

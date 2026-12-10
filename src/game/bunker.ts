@@ -604,7 +604,20 @@ export function paintTurret(
   // смотрит вверх — сидит перед куполом спиной к нам. При выстреле — кадры отдачи.
   const seat = gunner ? (kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : t % 7 < 1.1 ? 6 + Math.floor((t % 7) / 0.55) : Math.floor(t * 2) % 2) : 0;
   const up = fy < 0;
-  if (gunner && !up) drawGunner(ctx, "front", seat, hx - fx * 3 * s, hy - 5 * s, 0.78 * s);
+  // Живее за пулемётом: при стрельбе её трясёт отдачей назад от ствола, тело наклоняется к цели,
+  // в покое — лёгкое дыхание.
+  const rec = gunner && kick > 0.15 ? Math.min(1, kick) : 0;
+  const shake = rec * Math.sin(t * 61) * 0.7 * s;
+  const breath = rec > 0 ? 0 : Math.sin(t * 2.2) * 0.5 * s;
+  const lean = Math.max(-0.16, Math.min(0.16, fx * 0.14)) * (up ? -1 : 1);
+  const seatAt = (view: "front" | "back", x: number, y: number) => {
+    ctx.save();
+    ctx.translate(x - fx * 2.4 * rec * s + shake, y - fy * 1.8 * rec * s + breath);
+    ctx.rotate(lean);
+    drawGunner(ctx, view, seat, 0, 0, 0.78 * s, fx < -0.25);
+    ctx.restore();
+  };
+  if (gunner && !up) seatAt("front", hx - fx * 3 * s, hy - 5 * s);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
@@ -637,7 +650,7 @@ export function paintTurret(
   ctx.fill();
 
   if (!behind) barrels();
-  if (gunner && up) drawGunner(ctx, "back", seat, hx - fx * 4 * s, hy + 15 * s, 0.78 * s);
+  if (gunner && up) seatAt("back", hx - fx * 4 * s, hy + 15 * s);
 
   // Удар по турели: белая вспышка.
   if (hurt > 0) {

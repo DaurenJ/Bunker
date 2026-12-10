@@ -49,7 +49,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     drawBunkerInside(
       ctx,
       { l: BUNKER_L, r: BUNKER_R, t: BUNKER_T, b: BUNKER_B },
-      sim.fixT,
+      sim.doorFix(),
       sim.bunkerWait,
       nowS,
       { x0: cam.x - halfW - 80, y0: cam.y - halfH - 80, x1: cam.x + halfW + 80, y1: cam.y + halfH + 80 },

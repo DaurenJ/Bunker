@@ -95,7 +95,7 @@ export function renderWorld(
     const bodies = [{ x: sim.player.x, y: sim.player.y }];
     for (const e of sim.enemies) if (e.alive) bodies.push({ x: e.x, y: e.y });
     drawBunkerWallsFront(ctx, bodies);
-    drawDoorFront(ctx, sim.fixT, performance.now() / 1000);
+    drawDoorFront(ctx, sim.doorFix(), performance.now() / 1000);
   }
   // Механик бежит к вертолёту (под винтом, поэтому до него).
   if (sim.heli && sim.heli.gs === 1) {

@@ -7,6 +7,9 @@ import type { Sim } from "./core";
 import { CONVOY_Y0 } from "./convoy";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
+/** Сколько секунд механик чинит дверь бункера (идёт, варит, радуется). */
+const DOOR_FIX_TIME = 4.4;
+
 /** Полоса машины героя в городе (доля ширины дороги; минус — сторона парковки). */
 const GETAWAY_LANE = -0.375;
 
@@ -368,15 +371,27 @@ export const locationsMethods = {
       this.bunkerWait = true;
       this.fixT = 0;
     }
-    const near = Math.hypot(this.player.x, this.player.y - (BUNKER_B - 90)) < 110 && Math.abs(this.player.x) < 160;
-    if (!near) return;
+    // Дверь свободна — механик сама идёт к ней и чинит, героя не ждёт.
     this.fixT += dt;
-    if (this.fixT < 1.8) return;
+    if (this.fixT < DOOR_FIX_TIME) return;
     this.bunkerWait = false;
     this.fixT = 0;
     this.fieldCard = true;
     this.offerPicks(events);
     if (!this.offers.has(0)) this.leaveBunker();
+  },
+
+
+  /**
+   * Ремонт двери для картинки: 0…0.5 — механик идёт к двери, до 1.5 — варит, до 1.8 — радуется.
+   * Время в игре дольше (DOOR_FIX_TIME), чтобы сварку было видно.
+   */
+  doorFix(this: Sim): number {
+    const t = this.fixT;
+    if (t <= 0) return 0;
+    if (t < 0.7) return (t / 0.7) * 0.5;
+    if (t < 3.7) return 0.5 + (t - 0.7) / 3;
+    return Math.min(1.8, 1.5 + ((t - 3.7) / (DOOR_FIX_TIME - 3.7)) * 0.3);
   },
 
 
