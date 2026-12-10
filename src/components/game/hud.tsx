@@ -263,11 +263,12 @@ const Banner = memo(function Banner() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[46%] flex justify-center px-4 sm:top-[54%] short:top-[50%]">
+    // Надпись сверху, под панелью уровня: центр экрана (герой и зомби вокруг) остаётся открытым.
+    <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center px-4 sm:top-[15%] short:top-[20%]">
       <div key={shown.id} className="banner-in text-center">
-        <div className="mx-auto mb-2 h-px w-48 bg-gradient-to-r from-transparent via-accent to-transparent" />
-        <p className="title-fire font-display text-2xl uppercase opacity-90 sm:text-4xl">{shown.text}</p>
-        <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-accent to-transparent" />
+        <div className="mx-auto mb-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
+        <p className="title-fire font-display text-lg uppercase leading-tight opacity-90 sm:text-2xl">{shown.text}</p>
+        <div className="mx-auto mt-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
       </div>
     </div>
   );
