@@ -738,7 +738,49 @@ export function convoyBurntReady(): boolean {
   return !!CONVOY_ART.burnt;
 }
 
-/** Под зомби: завалы на дороге и сгоревшая машина. */
+/** Красная канистра с бензином (рисуется кодом). */
+function drawJerrycan(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.fillStyle = "rgba(10,10,8,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = "#1c120e";
+  ctx.fillStyle = "#c8322a";
+  ctx.beginPath();
+  ctx.roundRect(-10, -26, 20, 27, 3);
+  ctx.fill();
+  ctx.stroke();
+  // Ручка, горлышко и выпуклый «крест» на боку.
+  ctx.fillStyle = "#9e231e";
+  ctx.beginPath();
+  ctx.roundRect(-7, -32, 9, 7, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#3a3a36";
+  ctx.beginPath();
+  ctx.roundRect(4, -31, 5, 6, 1.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,190,170,0.55)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-6, -21);
+  ctx.lineTo(6, -5);
+  ctx.moveTo(6, -21);
+  ctx.lineTo(-6, -5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Полуширина машины конвоя (для спущенного колеса). */
+const CAR_HW_R = 21;
+
+/** Под зомби: канистра в поле и сгоревшая машина. */
 export function drawConvoyGround(ctx: CanvasRenderingContext2D, sim: Sim) {
   const cv = sim.convoy;
   const car = sim.tunnelCar;
@@ -768,6 +810,7 @@ export function drawConvoyGround(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.drawImage(bar, cx - w / 2 + jolt, y + 10 - h, w, h);
     }
   }
+  if (cv.can && cv.hp > 0) drawJerrycan(ctx, cv.can.x, cv.can.y, 1);
   if (cv.hp <= 0 && CONVOY_ART.burnt) {
     const im = CONVOY_ART.burnt;
     const w = 60;
@@ -841,44 +884,49 @@ export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number
     ctx.roundRect(car.x - w / 2, y, w * k, 4, 2);
     ctx.fill();
   }
-  // Завал впереди: подсказка «сюда» и кольцо разбора.
-  if (cv.wait === "block" && cv.hp > 0) {
-    let bx = 0;
-    let by = 0;
-    let n = 0;
-    for (const c of cv.blocks) {
-      if (!c.alive || c.y > car.y) continue;
-      if (n && Math.abs(c.y - by / n) > 5) continue;
-      bx += c.x;
-      by += c.y;
-      n++;
-    }
-    if (n) {
-      bx /= n;
-      by /= n;
-      const ry = by - 46;
+  // Остановка: стрелка над канистрой, кольцо заправки или замены колеса над машиной.
+  if ((cv.wait === "fuel" || cv.wait === "tire") && cv.hp > 0) {
+    const bob = Math.sin(t * 6) * 3;
+    const ring = (x: number, y: number) => {
       ctx.lineWidth = 5;
       ctx.strokeStyle = "rgba(10,8,6,0.7)";
       ctx.beginPath();
-      ctx.arc(bx, ry, 15, 0, Math.PI * 2);
+      ctx.arc(x, y, 15, 0, Math.PI * 2);
       ctx.stroke();
       if (cv.fix > 0) {
         ctx.strokeStyle = "#ffc247";
         ctx.beginPath();
-        ctx.arc(bx, ry, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cv.fix));
+        ctx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cv.fix));
         ctx.stroke();
-      } else {
-        const bob = Math.sin(t * 6) * 3;
-        ctx.fillStyle = "#ffc247";
-        ctx.beginPath();
-        ctx.moveTo(bx - 8, ry - 6 + bob);
-        ctx.lineTo(bx + 8, ry - 6 + bob);
-        ctx.lineTo(bx, ry + 6 + bob);
-        ctx.closePath();
-        ctx.fill();
       }
+    };
+    const arrow = (x: number, y: number) => {
+      ctx.fillStyle = "#ffc247";
+      ctx.strokeStyle = "rgba(10,8,6,0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 9, y - 7 + bob);
+      ctx.lineTo(x + 9, y - 7 + bob);
+      ctx.lineTo(x, y + 6 + bob);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    };
+    if (cv.can) arrow(cv.can.x, cv.can.y - 46);
+    else {
+      ring(car.x, car.y - 78);
+      if (cv.fix <= 0) arrow(car.x, car.y - 78);
+    }
+    // Спущенное колесо: тёмная «лепёшка» у правого заднего колеса.
+    if (cv.wait === "tire") {
+      ctx.fillStyle = "rgba(20,18,16,0.75)";
+      ctx.beginPath();
+      ctx.ellipse(car.x + CAR_HW_R, car.y + 22, 6, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
+  // Канистра в руках у героя.
+  if (cv.carry && cv.hp > 0) drawJerrycan(ctx, sim.player.x + 14, sim.player.y + 4, 0.7);
   // Машина ждёт героя: пульсирующее кольцо.
   if (cv.wait === "far" && cv.hp > 0) {
     const pulse = (t * 1.4) % 1;

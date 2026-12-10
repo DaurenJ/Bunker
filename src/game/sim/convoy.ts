@@ -17,17 +17,21 @@ const CAR_SPEED = 32;
 const GUARD_R = 330;
 /** Столько зомби на кузове — и машина встаёт. */
 const SWARM_N = 3;
-/** Завалы на дороге: где поперёк пути стоят ящики и блоки. */
-const BLOCK_Y = [960, 730, 500];
+/** Остановки в пути (вместо завалов, которые легко объехать): кончился бензин, потом пробито колесо. */
+const STOPS: { y: number; kind: "fuel" | "tire" }[] = [
+  { y: 900, kind: "fuel" },
+  { y: 560, kind: "tire" },
+];
+/** Сколько секунд заливать бензин и менять колесо. */
+const FUEL_TIME = 1.6;
+const TIRE_TIME = 4;
 const CAR_HP = 700;
 /** Метка блоков завала: отрисовка укрытий их пропускает, завал рисуется картинкой. */
 export const BLOCK_PROP = -10;
-/** Сколько секунд стоять у завала, чтобы его разобрать. */
-const FIX_TIME = 2;
 /** Ремонт машины в секунду, пока герой стоит рядом и её никто не грызёт. */
 const REPAIR = 14;
 
-export type ConvoyWait = "far" | "block" | "swarm" | null;
+export type ConvoyWait = "far" | "fuel" | "tire" | "swarm" | null;
 
 export type Convoy = {
   hp: number;
@@ -41,9 +45,17 @@ export type Convoy = {
   /** Какие подсказки уже показаны баннером. */
   told: Set<string>;
   blocks: Cover[];
-  /** Разбор завала: 0..1, пока герой стоит рядом. */
+  /** Заправка или замена колеса: 0..1, пока герой у машины. */
   fix: number;
   fixY: number;
+  /** Сколько остановок уже пройдено. */
+  stop: number;
+  /** Текущая остановка (бензин или колесо), null — едем. */
+  need: "fuel" | "tire" | null;
+  /** Канистра в поле (пока её не подобрали). */
+  can: { x: number; y: number } | null;
+  /** Герой несёт канистру. */
+  carry: boolean;
   /** Герой чинит машину (для подсказки и искр). */
   repair: boolean;
   done: boolean;
@@ -65,17 +77,9 @@ export const convoyMethods = {
       if (!c.alive || c.wall) continue;
       if (Math.abs(c.x - car.x) < 50 + c.r && c.y > CONVOY_Y1 + 30 && c.y < CONVOY_Y0 + 160) c.alive = false;
     }
+    // Завалов больше нет: машина останавливается сама (бензин, колесо).
     const blocks: Cover[] = [];
-    for (const by of BLOCK_Y) {
-      // Завал рисуется одной картинкой; под ней — невидимые блоки для столкновений.
-      // Пулями его не разбить, только руками.
-      for (const bx of [-52, -26, 0, 26, 52]) {
-        const c: Cover = { alive: true, x: car.x + bx, y: by, r: 17, hp: 1e6, max: 1e6, hit: 0, burn: 0, tree: false, prop: BLOCK_PROP };
-        blocks.push(c);
-        this.covers.push(c);
-      }
-    }
-    this.convoy = { hp: CAR_HP, max: CAR_HP, v: 0, wait: null, cling: 0, hitT: 0, rushT: 10, told: new Set(), blocks, fix: 0, fixY: 0, repair: false, done: false, dead: 0 };
+    this.convoy = { hp: CAR_HP, max: CAR_HP, v: 0, wait: null, cling: 0, hitT: 0, rushT: 10, told: new Set(), blocks, fix: 0, fixY: 0, stop: 0, need: null, can: null, carry: false, repair: false, done: false, dead: 0 };
     this.spawnAcc = 0;
     this.banner = "ДОВЕДИ МАШИНУ ДО БУНКЕРА";
     this.bannerT = 2.8;
@@ -122,49 +126,75 @@ export const convoyMethods = {
       return;
     }
 
-    // Завал разбирается руками: герой стоит рядом — ряд ящиков и блоков разлетается.
-    let fixing = false;
-    for (const c of cv.blocks) {
-      if (!c.alive || Math.hypot(p.x - c.x, p.y - c.y) > c.r + 46) continue;
-      fixing = true;
-      if (cv.fixY !== c.y) {
-        cv.fixY = c.y;
-        cv.fix = 0;
-      }
-      break;
-    }
-    if (fixing && p.alive && !p.dying) {
-      cv.fix += dt / FIX_TIME;
-      if (this.rng() < dt * 8) this.burst(p.x + Math.cos(p.facing) * 16, p.y + Math.sin(p.facing) * 16, 2, 200, 180, 140, 0.22, 60);
-      if (cv.fix >= 1) {
-        for (const c of cv.blocks) {
-          if (!c.alive || c.y !== cv.fixY) continue;
-          c.alive = false;
-          this.burst(c.x, c.y, 10, 150, 130, 100, 0.4, 140);
+    // Остановки в пути: машина сама встаёт — кончился бензин или пробило колесо.
+    const next = STOPS[cv.stop];
+    if (!cv.need && next && car.y <= next.y) {
+      cv.need = next.kind;
+      cv.fix = 0;
+      cv.v = 0;
+      if (next.kind === "fuel") {
+        // Канистра лежит в поле в стороне от дороги — за ней надо сбегать.
+        const side = this.rng() < 0.5 ? -1 : 1;
+        let at = this.clampBox(car.x + side * (250 + this.rng() * 70), car.y - 60 - this.rng() * 120, 60);
+        for (let i = 0; i < 6; i++) {
+          const hit = this.covers.find((c) => c.alive && Math.hypot(c.x - at.x, c.y - at.y) < c.r + 24);
+          if (!hit) break;
+          at = this.clampBox(at.x + side * 40, at.y - 30, 60);
         }
-        cv.fix = 0;
-        this.kick(2, 3);
-        events.push({ type: "sfx", name: "nade" });
+        cv.can = at;
+        cv.carry = false;
+        this.banner = "БЕНЗИН КОНЧИЛСЯ! НАЙДИ КАНИСТРУ";
+        // У канистры поджидают несколько бегунов.
+        for (let i = 0; i < 3; i++) {
+          const a2 = this.rng() * Math.PI * 2;
+          const e = this.spawnEnemy("dart", false, this.clampBox(at.x + Math.cos(a2) * 170, at.y + Math.sin(a2) * 170, 40), false, true);
+          if (e) e.car = false;
+        }
+      } else {
+        this.banner = "ПРОБИТО КОЛЕСО! МЕНЯЙ ЕГО У МАШИНЫ";
+        this.burst(car.x + CAR_HW, car.y + CAR_HL - 10, 8, 60, 56, 52, 0.5, 90);
       }
-    } else cv.fix = Math.max(0, cv.fix - dt * 0.5);
+      this.bannerT = 2.6;
+      events.push({ type: "sfx", name: next.kind === "fuel" ? "stagger" : "nade" });
+    }
+    const atCar = Math.abs(p.x - car.x) < CAR_HW + 46 && Math.abs(p.y - car.y) < CAR_HL + 40;
+    if (cv.need === "fuel" && cv.can && !cv.carry && p.alive && !p.dying && Math.hypot(p.x - cv.can.x, p.y - cv.can.y) < 34) {
+      cv.carry = true;
+      cv.can = null;
+      this.banner = "НЕСИ КАНИСТРУ К МАШИНЕ";
+      this.bannerT = 2;
+      events.push({ type: "sfx", name: "pickup" });
+    }
+    const working = p.alive && !p.dying && atCar && (cv.need === "tire" || (cv.need === "fuel" && cv.carry));
+    if (working) {
+      cv.fix += dt / (cv.need === "fuel" ? FUEL_TIME : TIRE_TIME);
+      if (this.rng() < dt * 8) this.burst(p.x + Math.cos(p.facing) * 16, p.y + Math.sin(p.facing) * 16, 2, cv.need === "fuel" ? 120 : 200, cv.need === "fuel" ? 110 : 180, cv.need === "fuel" ? 90 : 140, 0.22, 60);
+      if (cv.fix >= 1) {
+        this.banner = cv.need === "fuel" ? "ЗАПРАВИЛИ — ПОЕХАЛИ!" : "КОЛЕСО НА МЕСТЕ — ПОЕХАЛИ!";
+        this.bannerT = 1.8;
+        cv.need = null;
+        cv.carry = false;
+        cv.fix = 0;
+        cv.stop++;
+        events.push({ type: "sfx", name: "levelup" });
+      }
+    } else if (cv.need === "tire") cv.fix = Math.max(0, cv.fix - dt * 0.15);
 
     // Ремонт: герой стоит у машины, а зомби её не грызут.
     const still = Math.hypot(p.vx, p.vy) < 30;
-    cv.repair = still && cling === 0 && cv.hp < cv.max && Math.abs(p.x - car.x) < CAR_HW + 46 && Math.abs(p.y - car.y) < CAR_HL + 40;
+    cv.repair = still && !working && cling === 0 && cv.hp < cv.max && atCar;
     if (cv.repair) {
       cv.hp = Math.min(cv.max, cv.hp + REPAIR * dt);
       if (this.rng() < dt * 6) this.burst(car.x + (this.rng() - 0.5) * 30, car.y + (this.rng() - 0.5) * 50, 2, 255, 230, 120, 0.25, 50);
     }
 
-    // Почему стоим (по важности): завал, облепили, герой далеко.
+    // Почему стоим (по важности): бензин или колесо, облепили, герой далеко.
     const front = car.y - CAR_HL;
-    let block = false;
-    for (const c of cv.blocks) if (c.alive && front - (c.y + c.r) < 26 && c.y < car.y) block = true;
     const far = Math.hypot(p.x - car.x, p.y - car.y) > GUARD_R;
-    cv.wait = block ? "block" : cling >= SWARM_N ? "swarm" : far ? "far" : null;
-    if (cv.wait && !cv.told.has(cv.wait)) {
+    cv.wait = cv.need ? cv.need : cling >= SWARM_N ? "swarm" : far ? "far" : null;
+    if (cv.wait && cv.wait !== "fuel" && cv.wait !== "tire" && !cv.told.has(cv.wait)) {
       cv.told.add(cv.wait);
-      this.banner = cv.wait === "block" ? "ЗАВАЛ! РАЗБЕРИ ЕГО" : cv.wait === "swarm" ? "МАШИНУ ОБЛЕПИЛИ!" : "НЕ БРОСАЙ МАШИНУ!";
+      this.banner = cv.wait === "swarm" ? "МАШИНУ ОБЛЕПИЛИ!" : "НЕ БРОСАЙ МАШИНУ!";
       this.bannerT = 2;
     }
     const want = cv.wait ? 0 : CAR_SPEED;
@@ -283,7 +313,8 @@ export const convoyMethods = {
     const cv = this.convoy;
     if (!cv) return "";
     if (cv.hp <= 0) return "Машина уничтожена";
-    if (cv.wait === "block") return cv.fix > 0 ? `Разбираешь завал: ${Math.round(cv.fix * 100)}%` : "Завал! Подойди и разбери его";
+    if (cv.wait === "fuel") return cv.fix > 0 ? `Заливаешь бензин: ${Math.round(cv.fix * 100)}%` : cv.carry ? "Неси канистру к машине" : "Бензин кончился — найди канистру";
+    if (cv.wait === "tire") return cv.fix > 0 ? `Меняешь колесо: ${Math.round(cv.fix * 100)}%` : "Пробито колесо — встань у машины";
     if (cv.wait === "swarm") return "Отбей зомби от машины!";
     if (cv.wait === "far") return "Машина ждёт — вернись к ней!";
     if (cv.repair) return "Чинишь машину";
