@@ -810,7 +810,7 @@ export function drawConvoyGround(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.drawImage(bar, cx - w / 2 + jolt, y + 10 - h, w, h);
     }
   }
-  if (cv.can && cv.hp > 0) drawJerrycan(ctx, cv.can.x, cv.can.y, 1);
+  if (cv.can && cv.hp > 0) drawJerrycan(ctx, cv.can.x, cv.can.y, 1.6);
   if (cv.hp <= 0 && CONVOY_ART.burnt) {
     const im = CONVOY_ART.burnt;
     const w = 60;
@@ -912,7 +912,7 @@ export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number
       ctx.stroke();
       ctx.fill();
     };
-    if (cv.can) arrow(cv.can.x, cv.can.y - 46);
+    if (cv.can) arrow(cv.can.x, cv.can.y - 68);
     else {
       ring(car.x, car.y - 78);
       if (cv.fix <= 0) arrow(car.x, car.y - 78);
