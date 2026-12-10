@@ -114,6 +114,8 @@ export const STEP_XP = (level: number) => Math.floor(16 + 16 * Math.max(0, level
 export type Enemy = {
   alive: boolean;
   kind: EnemyKind;
+  /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
+  army?: boolean;
   x: number;
   y: number;
   vx: number;

@@ -7,7 +7,9 @@ const BLOCK = ["shop", "house", "gas", "kiosk", "busstop", "parking", "planters"
 type Name = (typeof NAMES)[number];
 const imgs: Partial<Record<Name, HTMLImageElement>> = {};
 /** Блокпост: порядок как в hue предмета «post». */
-const POST = ["sandbags", "sandbag-nest", "boom", "booth", "tent", "armytruck", "crates", "radio"] as const;
+const POST = ["sandbags", "sandbag-nest", "boom", "booth", "tent", "armytruck", "crates", "radio", "chair", "helmet", "shells", "sandbag-torn", "backpack", "blood"] as const;
+/** Лужа крови на блокпосту — плоская, без тени, лежит под всеми. */
+const POST_FLAT = 13;
 const postImgs: (HTMLImageElement | undefined)[] = [];
 let started = false;
 
@@ -103,6 +105,13 @@ export function drawSmallArt(ctx: Ctx, p: CityProp): boolean {
     if (!im) return true;
     const w = p.size ?? im.width;
     const h = (im.height / im.width) * w;
+    if (p.hue === POST_FLAT) {
+      // Плоское пятно: целиком ниже точки предмета, чтобы стоящие на нём рисовались поверх.
+      ctx.globalAlpha *= 0.85;
+      ctx.drawImage(im, p.x - w / 2, p.y, w, h);
+      ctx.globalAlpha /= 0.85;
+      return true;
+    }
     ctx.fillStyle = "rgba(10,10,8,0.28)";
     ctx.beginPath();
     ctx.ellipse(p.x + 5, p.y - 2, w * 0.48, Math.min(16, h * 0.16), 0, 0, Math.PI * 2);

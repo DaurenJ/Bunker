@@ -330,6 +330,13 @@ export const directorMethods = {
       this.nextApe = Math.max(this.nextApe, this.player.time + 28);
       this.banner = "ОНИ ИДУТ!";
       this.bannerT = 1.8;
+      // Первым выходит бывший солдат с блокпоста.
+      const ang = this.rng() * Math.PI * 2;
+      const first = this.spawnEnemy("wisp", false, this.clampBox(p.x + Math.cos(ang) * 330, p.y + Math.abs(Math.sin(ang)) * 330, 40));
+      if (first) {
+        first.army = true;
+        this.clearOfHouses(first);
+      }
       events.push({ type: "sfx", name: "zgroan", vol: 0.9, big: true });
     }
   },

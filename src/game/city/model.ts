@@ -908,6 +908,26 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     }
   }
 
+  // Следы бегства на блокпосту: брошенные вещи (мелкие, без преград). Ставим в самом конце,
+  // чтобы не сдвигать случайную раскладку остального города.
+  {
+    const LITTER: [number, number, number, number][] = [
+      [13, 300, -0.55, 80],
+      [8, 285, -0.3, 44],
+      [9, 335, -0.78, 26],
+      [10, 245, -1.15, 40],
+      [11, 400, -0.9, 52],
+      [12, 445, -0.45, 34],
+    ];
+    for (const [img, along, side, w] of LITTER) {
+      const c = roadAt(main, along);
+      const x = c.x - c.ty * side * (main.w / 2);
+      const y = c.y + c.tx * side * (main.w / 2);
+      if (!inside(x, y, 50)) continue;
+      add("post", x, y, 0, { dmg: 0, size: w, hue: img, solids: [] }, true);
+    }
+  }
+
   return { seed, gen, roads, props, decals, blocks, crossings, lot, hw, hh, gates, walls, getaway, main: 0 };
 }
 
