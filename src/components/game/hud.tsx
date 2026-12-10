@@ -7,7 +7,7 @@ import { t, WEAPON_COPY, type Lang } from "@/game/copy";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
 import { ModChip, ModReveal } from "./meta";
-import type { HudSnapshot, WeaponId, WeaponLoadout } from "@/game/types";
+import type { WeaponId, WeaponLoadout } from "@/game/types";
 
 const COMBO_TIERS: { at: number; ru: string; en: string; color: string }[] = [
   { at: 5, ru: "Неплохо", en: "Nice", color: "#ffe3a3" },
@@ -67,7 +67,8 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
           <StageBlock lang={lang} />
         </div>
 
-        {/* Пауза и счёт — слева (пауза у самого края) */}
+        {/* Пауза и счёт — слева (пауза у самого края); на поле под ними — машина */}
+        <div className="flex flex-col items-start gap-1.5">
         <div className="flex flex-row-reverse items-start gap-1.5 sm:gap-2">
           <div className="hud-chip rounded-2xl px-2.5 py-1.5 text-left sm:px-3">
             <div className="font-mono text-[17px] font-bold leading-none tabular-nums text-fg sm:text-xl">{hud.score.toLocaleString(ru ? "ru-RU" : "en-US")}</div>
@@ -79,6 +80,8 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
           <button type="button" onClick={onPause} className="hud-chip icon-btn pointer-events-auto" aria-label={t("pause", lang)}>
             <Pause className="size-5" strokeWidth={2.2} />
           </button>
+        </div>
+        <CarDock lang={lang} />
         </div>
       </div>
 
@@ -170,7 +173,8 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
   const maxRef = useRef({ stage: 0, max: 1 });
   if (maxRef.current.stage !== hud.stage || hud.left > maxRef.current.max) maxRef.current = { stage: hud.stage, max: Math.max(1, hud.left) };
   const prog = hud.phase === "wave" && hud.left > 0 ? 1 - total / Math.max(1, maxRef.current.max) : boss ? 1 : 1;
-  if (hud.car) return <CarPanel car={hud.car} goal={hud.goal} lang={lang} />;
+  // Машина на поле — в левом углу под счётом (CarDock), центр экрана свободен.
+  if (hud.car) return null;
   return (
     <div className="flex min-w-0 flex-col items-center">
       {hud.phase === "wave" && hud.left > 0 ? (
@@ -192,34 +196,31 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
   );
 });
 
-/** Конвой: прочность машины и путь до бункера. */
-const CarPanel = memo(function CarPanel({ car, goal, lang }: { car: NonNullable<HudSnapshot["car"]>; goal: string; lang: Lang }) {
+/** Конвой: прочность машины, путь до бункера и что делать — компактно, в левом верхнем углу. */
+const CarDock = memo(function CarDock({ lang }: { lang: Lang }) {
+  const hud = useGameStore(useShallow((s) => ({ car: s.hud.car, goal: s.hud.goal })));
+  const car = hud.car;
+  if (!car) return null;
   const ru = lang === "ru";
   const k = Math.max(0, Math.min(1, car.hp / Math.max(1, car.max)));
   const low = k < 0.3;
   const color = k > 0.6 ? "linear-gradient(90deg,#3fa34d,#8fdc5a)" : k > 0.3 ? "linear-gradient(90deg,#d08a1c,#ffc247)" : "linear-gradient(90deg,#9a1420,#ff5a4a)";
   return (
-    <div className="flex min-w-0 flex-col items-center">
-      <div className={cn("hud-chip flex w-48 flex-col gap-1.5 rounded-2xl px-3 py-2 sm:w-64", low ? "border-danger/60" : "")}>
-        <div className="flex items-center gap-2">
-          <CarFront className={cn("size-4 shrink-0", low ? "text-danger pulse-soft" : "text-accent-2")} strokeWidth={2.2} />
-          <div className="bar-track h-2.5 flex-1 rounded-full">
-            <div className="bar-fill rounded-full" style={{ width: `${k * 100}%`, background: color }} />
-          </div>
-          <span className="w-9 text-right font-mono text-[11px] font-bold tabular-nums text-fg">{Math.round(k * 100)}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-cond text-[10px] uppercase leading-none tracking-[0.16em] text-muted">{ru ? "Путь" : "Route"}</span>
-          <div className="relative h-1.5 flex-1 rounded-full bg-white/10">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-[#fff1d0]/80" style={{ width: `${car.prog * 100}%` }} />
-            <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#1b1410] bg-[#ffc247]" style={{ left: `${car.prog * 100}%` }} />
-          </div>
-          <Flag className="size-3.5 shrink-0 text-accent-2" strokeWidth={2.2} />
+    <div className={cn("hud-chip flex w-36 flex-col gap-1 rounded-xl px-2 py-1.5 opacity-90 sm:w-48", low ? "border-danger/60" : "")}>
+      <div className="flex items-center gap-1.5">
+        <CarFront className={cn("size-3.5 shrink-0", low ? "text-danger pulse-soft" : "text-accent-2")} strokeWidth={2.2} />
+        <div className="bar-track h-2 flex-1 rounded-full">
+          <div className="bar-fill rounded-full" style={{ width: `${k * 100}%`, background: color }} />
         </div>
       </div>
-      {goal ? (
-        <div className={cn("hud-chip mt-1.5 max-w-[60vw] truncate rounded-full px-3 py-1 text-[11px] font-medium", car.wait ? "text-danger" : "text-accent-2")}>{goal}</div>
-      ) : null}
+      <div className="flex items-center gap-1.5" aria-label={ru ? "Путь" : "Route"}>
+        <div className="relative h-1 flex-1 rounded-full bg-white/10">
+          <div className="absolute inset-y-0 left-0 rounded-full bg-[#fff1d0]/80" style={{ width: `${car.prog * 100}%` }} />
+          <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#1b1410] bg-[#ffc247]" style={{ left: `${car.prog * 100}%` }} />
+        </div>
+        <Flag className="size-3 shrink-0 text-accent-2" strokeWidth={2.2} />
+      </div>
+      {hud.goal ? <div className={cn("text-[10px] font-medium leading-tight", car.wait ? "text-danger" : "text-accent-2")}>{hud.goal}</div> : null}
     </div>
   );
 });
@@ -264,7 +265,7 @@ const Banner = memo(function Banner() {
   if (!shown) return null;
   return (
     // Надпись сверху, под панелью уровня: центр экрана (герой и зомби вокруг) остаётся открытым.
-    <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center px-4 sm:top-[15%] short:top-[20%]">
+    <div className="pointer-events-none absolute inset-x-0 top-[23%] flex justify-center px-4 sm:top-[18%] short:top-[24%]">
       <div key={shown.id} className="banner-in text-center">
         <div className="mx-auto mb-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
         <p className="title-fire font-display text-lg uppercase leading-tight opacity-90 sm:text-2xl">{shown.text}</p>
