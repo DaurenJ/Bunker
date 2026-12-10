@@ -118,6 +118,7 @@ export class PulsarEngine {
           }
         } catch (err) {
           this.acc = 0;
+          console.error("[engine] tick failed", (err as Error)?.stack ?? err);
           if (import.meta.env.DEV && !this.loggedLoopError) {
             this.loggedLoopError = true;
             console.error("[engine] tick failed", err);
