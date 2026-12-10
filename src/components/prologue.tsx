@@ -1,27 +1,24 @@
-// Предыстория перед первым уровнем: 4 кадра с медленным наездом камеры и текстом. Нажатие — дальше.
+// Предыстория перед первым уровнем: 2 кадра с наездом камеры и текстом. Нажатие — дальше.
+// Остальное (дробовик на блокпосту, рация) теперь происходит прямо в игре — см. beginIntro.
 import { useEffect, useState } from "react";
 import { asset } from "@/game/asset";
 
-const FRAMES = [1, 2, 3, 4].map((i) => asset(`sprites/story/prologue-${i}.webp`));
+const FRAMES = [1, 2].map((i) => asset(`sprites/story/prologue-${i}.webp`));
 const STEP_MS = 5600;
 
 const TEXT = {
   ru: [
     "Город пал за одну ночь. По телевизору — только шум.",
     "Утром я дошёл до блокпоста на окраине. Солдат там уже не было.",
-    "Им это больше не понадобится. А мне — пригодится.",
-    "Рация ещё работала: «Эвакуация из бункера. Вертолёт ждёт до последнего». Пора идти.",
   ],
   en: [
     "The city fell in one night. Nothing on TV but static.",
     "By morning I reached the checkpoint on the outskirts. The soldiers were gone.",
-    "They won't need this anymore. I will.",
-    "The radio still worked: “Evacuation from the bunker. The helicopter waits till the end.” Time to go.",
   ],
 };
 
 /** Свет за кадром: наезд и сдвиг у каждого кадра свой. */
-const PAN = ["50% 40%", "35% 55%", "50% 35%", "65% 45%"];
+const PAN = ["50% 40%", "35% 55%"];
 
 export function Prologue({ ru, onDone }: { ru: boolean; onDone: () => void }) {
   const [i, setI] = useState(0);

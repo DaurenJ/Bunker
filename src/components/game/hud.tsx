@@ -50,11 +50,11 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 select-none pt-[max(10px,env(safe-area-inset-top))] pr-[max(10px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(10px,env(safe-area-inset-left))] sm:p-4">
-      {/* Верхняя полоса */}
-      <div className="flex items-start justify-between gap-2">
-        {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками */}
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <div className="hud-chip flex min-w-0 items-center gap-2.5 rounded-2xl p-2 pr-3 sm:gap-3 sm:p-2.5">
+      {/* Верхняя полоса: слева пауза и счёт, справа здоровье и оружие (flex-row-reverse) */}
+      <div className="flex flex-row-reverse items-start justify-between gap-2">
+        {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками — справа */}
+        <div className="flex min-w-0 flex-col items-end gap-1.5">
+          <div className="hud-chip flex min-w-0 flex-row-reverse items-center gap-2.5 rounded-2xl p-2 pl-3 sm:gap-3 sm:p-2.5">
             <LevelBadge level={hud.level} xp={Math.round(xp * 100) / 100} />
             <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
           </div>
@@ -67,11 +67,11 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
           <StageBlock lang={lang} />
         </div>
 
-        {/* Счёт и пауза */}
-        <div className="flex items-start gap-1.5 sm:gap-2">
-          <div className="hud-chip rounded-2xl px-2.5 py-1.5 text-right sm:px-3">
+        {/* Пауза и счёт — слева (пауза у самого края) */}
+        <div className="flex flex-row-reverse items-start gap-1.5 sm:gap-2">
+          <div className="hud-chip rounded-2xl px-2.5 py-1.5 text-left sm:px-3">
             <div className="font-mono text-[17px] font-bold leading-none tabular-nums text-fg sm:text-xl">{hud.score.toLocaleString(ru ? "ru-RU" : "en-US")}</div>
-            <div className="mt-1 flex items-center justify-end gap-1 font-mono text-[11px] leading-none tabular-nums text-muted">
+            <div className="mt-1 flex items-center justify-start gap-1 font-mono text-[11px] leading-none tabular-nums text-muted">
               <Skull className="size-3" strokeWidth={2} />
               {hud.kills}
             </div>
@@ -401,31 +401,18 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang, onGun }: { weapons: W
   );
 });
 
-/** Где кнопка залпа ракет вокруг ульты: 180° — слева, 90° — сверху. */
-const RING_DEG = 140;
-
 const ABILITIES = [
   { ru: "Импульс", en: "Pulse", key: "Q" },
   { ru: "Залп", en: "Salvo", key: "E" },
   { ru: "Удар", en: "Slam", key: "R" },
 ];
 
-/** Две способности как в MOBA: большая ульта в углу, залп ракет слева-сверху от неё. */
+/** Одна кнопка — залп ракет в углу. Ульта «Удар» кнопки не имеет: срабатывает сама, когда героя зажали. */
 const AbilityPad = memo(function AbilityPad({ abil, coarse, lang, onAbility }: { abil: { cd: number; max: number; n?: number }[]; coarse: boolean; lang: Lang; onAbility?: (i: number) => void }) {
-  const big = coarse ? 82 : 72;
-  const small = coarse ? 58 : 52;
-  const r = coarse ? 98 : 88;
-  // Центр ульты от правого нижнего угла блока (с подписью под кнопкой).
-  const cx = big / 2;
-  const cy = big / 2 + 16;
-  const at = (deg: number) => {
-    const a = (deg * Math.PI) / 180;
-    return { right: cx - Math.cos(a) * r - small / 2, bottom: cy + Math.sin(a) * r - small / 2 };
-  };
+  const big = coarse ? 76 : 66;
   return (
-    <div className="relative" style={{ width: Math.ceil(cx - Math.cos((RING_DEG * Math.PI) / 180) * r + small / 2), height: Math.ceil(Math.max(big + 16, cy + Math.sin((RING_DEG * Math.PI) / 180) * r + small / 2 + 14)) }}>
-      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} live={abil[1]?.n} size={small} pos={at(RING_DEG)} coarse={coarse} lang={lang} onAbility={onAbility} />
-      <AbilityButton i={2} cd={abil[2]?.cd ?? 0} max={abil[2]?.max ?? 1} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
+    <div className="relative" style={{ width: big, height: big + 16 }}>
+      <AbilityButton i={1} cd={abil[1]?.cd ?? 0} max={abil[1]?.max ?? 1} live={abil[1]?.n} size={big} pos={{ right: 0, bottom: 16 }} coarse={coarse} lang={lang} onAbility={onAbility} />
     </div>
   );
 });

@@ -1,5 +1,6 @@
+import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { type SimEvent } from "./shared";
+import { GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
@@ -89,6 +90,11 @@ export const directorMethods = {
       return;
     }
 
+    if (this.intro > 0) {
+      this.stepIntro(dt, events);
+      return;
+    }
+
     this.nextHeart -= dt;
     if (this.nextHeart <= 0 && this.phase === "wave") {
       this.spawnHeart();
@@ -146,6 +152,8 @@ export const directorMethods = {
       for (const e of this.enemies) if (e.alive && e.bits === 1) e.alive = false;
       if (this.street) {
         if (this.stageN < 2) {
+          // Передышка перед второй волной: лечение и сброс способностей, как между остальными уровнями.
+          this.restoreCrew();
           this.startWave(2);
           return;
         }
@@ -188,8 +196,10 @@ export const directorMethods = {
     const opening = this.street && this.stageN <= 1 && this.stageT < 2.5;
     const bunker = this.indoors && !this.street && !this.tunnel;
     const packed = this.street ? this.stageN >= 2 : this.stageN >= 6;
-    const rate = this.tunnel ? 0.42 : bunker ? (this.stageN >= 6 ? 0.32 : 0.4) : this.indoors ? (packed ? 0.7 : 0.95) : early ? 0.32 : band === 1 ? 0.46 : band === 2 ? 0.5 : band === 3 ? 0.42 : band === 4 ? 0.36 : 0.32;
-    const burst = this.tunnel ? 2 : bunker ? 3 : this.indoors ? (packed ? 2 : 1) : (early ? 1 : band === 1 ? 2 : band >= 4 ? 3 : 2) * 2;
+    // Вторая уличная волна разгоняется плавно: первые 12 с — по одному, потом парами.
+    const ramp = this.street && this.stageN === 2 && this.stageT < 12;
+    const rate = this.tunnel ? 0.42 : bunker ? (this.stageN >= 6 ? 0.32 : 0.4) : this.indoors ? (packed ? (this.street ? (ramp ? 0.85 : 0.78) : 0.7) : 0.95) : early ? 0.32 : band === 1 ? 0.46 : band === 2 ? 0.5 : band === 3 ? 0.42 : band === 4 ? 0.36 : 0.32;
+    const burst = this.tunnel ? 2 : bunker ? 3 : this.indoors ? (packed && !ramp ? 2 : 1) : (early ? 1 : band === 1 ? 2 : band >= 4 ? 3 : 2) * 2;
     if (opening) this.spawnAcc = 0;
     else this.spawnAcc += dt;
     let alive = this.aliveEnemies();
@@ -202,6 +212,115 @@ export const directorMethods = {
       }
     }
     this.countSpawn = false;
+  },
+
+
+  /**
+   * Предыстория прямо в игре. Солдат на блокпосту уже нет, у дороги лежит их дробовик.
+   * Герой подбирает его, ловит по рации сообщение об эвакуации — и тут приходят зомби.
+   */
+  beginIntro(this: Sim): void {
+    this.intro = 0;
+    this.introT = 0;
+    this.introCrate = null;
+    const road = this.city?.roads[this.city.main];
+    const slot = this.drops.find((d) => !d.alive);
+    if (!road || !slot || this.attract) return;
+    const p = this.player;
+    // Ближайшая к герою точка дороги — и дробовик чуть дальше по ней, посреди блокпоста.
+    let s0 = 0;
+    let bd = 1e9;
+    for (let s = 0; s < road.len; s += 8) {
+      const c = roadAt(road, s);
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bd) {
+        bd = d;
+        s0 = s;
+      }
+    }
+    const c = roadAt(road, Math.min(road.len - 40, Math.max(s0 + 190, 340)));
+    const side = road.w * -0.1;
+    const spot = this.clampBox(c.x - c.ty * side, c.y + c.tx * side, 30);
+    slot.alive = true;
+    slot.kind = "lance";
+    slot.x = spot.x;
+    slot.y = spot.y;
+    this.introCrate = { x: spot.x, y: spot.y };
+    p.facing = Math.atan2(spot.y - p.y, spot.x - p.x);
+    this.intro = 1;
+    this.banner = "БЛОКПОСТ ПУСТ. ОБЫЩИ ЯЩИК";
+    this.bannerT = 2.6;
+  },
+
+
+  stepIntro(this: Sim, dt: number, events: SimEvent[]): void {
+    this.introT += dt;
+    const p = this.player;
+    if (this.intro === 1) {
+      const lying = this.drops.some((d) => d.alive && d.kind === "lance");
+      if (!lying || this.introT > 45) {
+        // Дошёл до ящика: встаёт слева от него и переодевается.
+        const c = this.introCrate;
+        if (c && lying === false) {
+          p.x = c.x - INTRO_CRATE_DX;
+          p.y = c.y;
+        }
+        for (const d of this.drops) if (d.alive && d.kind === "lance") d.alive = false;
+        if (!this.weapons.some((w) => w.id === "lance")) this.grantGun("lance");
+        p.vx = 0;
+        p.vy = 0;
+        p.facing = Math.PI / 2;
+        p.iframes = Math.max(p.iframes, GEAR_TIME + 0.5);
+        this.intro = 4;
+        this.introT = 0;
+        events.push({ type: "sfx", name: "toss" });
+      } else if (this.introT > 9 && Math.floor(this.introT) % 8 === 1 && this.bannerT <= 0) {
+        // Напоминание, если герой не идёт к ящику.
+        this.banner = "ЯЩИК — ДАЛЬШЕ ПО ДОРОГЕ";
+        this.bannerT = 2.4;
+      }
+      return;
+    }
+    if (this.intro === 4) {
+      p.vx = 0;
+      p.vy = 0;
+      if (this.introT >= GEAR_TIME) {
+        this.intro = 2;
+        this.introT = 0;
+        this.banner = "ИМ УЖЕ НЕ НУЖНО. МНЕ — ПРИГОДИТСЯ";
+        this.bannerT = 2.4;
+        this.burst(p.x, p.y - 20, 10, 200, 190, 160, 0.5, 110);
+        this.heroDo("reload", 0.9);
+      }
+      return;
+    }
+    if (this.intro === 2 && this.introT >= 1.8) {
+      this.intro = 3;
+      this.introT = 0;
+      this.banner = "РАЦИЯ: «ЭВАКУАЦИЯ ИЗ БУНКЕРА!»";
+      this.bannerT = RADIO_TIME;
+      p.vx = 0;
+      p.vy = 0;
+      p.facing = Math.PI / 2;
+      events.push({ type: "sfx", name: "stagger" });
+      return;
+    }
+    if (this.intro === 3) {
+      p.vx = 0;
+      p.vy = 0;
+    }
+    if (this.intro === 3 && this.introT >= RADIO_TIME) {
+      this.intro = 0;
+      this.introT = 0;
+      this.stageT = 2.5; // без второй паузы на старте
+      this.spawnAcc = 0;
+      this.nextMg = Math.max(this.nextMg, 24);
+      this.nextPrize = Math.max(this.nextPrize, 20);
+      this.nextApe = Math.max(this.nextApe, this.player.time + 28);
+      this.banner = "ОНИ ИДУТ!";
+      this.bannerT = 1.8;
+      events.push({ type: "sfx", name: "zgroan", vol: 0.9, big: true });
+    }
   },
 
 

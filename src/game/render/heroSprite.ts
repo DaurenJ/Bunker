@@ -1,7 +1,8 @@
 // Герой из нарисованных кадров (бег, стойка, рывок, ранение, смерть) и оружие в руках.
 // Кадры смотрят вправо; влево герой отражается. Оружие поворачивается к цели, при выстреле — отдача и вспышка.
 import { asset, keepDecoded, type Pic } from "../asset";
-import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_FRAMES, HERO_PX, HERO_SPLIT } from "./heroArt";
+import { GUN_ART, HERO8, HERO8_PX, HERO_AIM8, HERO_CIV, HERO_FRAMES, HERO_GEAR, HERO_PX, HERO_RADIO, HERO_SPLIT } from "./heroArt";
+import { INTRO_CRATE_DY } from "../sim/shared";
 
 type GunId = keyof typeof GUN_ART;
 
@@ -9,6 +10,9 @@ let atlas: Pic | null = null;
 let atlas8: Pic | null = null;
 let atlasAim: Pic | null = null;
 let atlasSplit: Pic | null = null;
+let atlasCiv: Pic | null = null;
+let atlasGear: Pic | null = null;
+let atlasRadio: Pic | null = null;
 /** Туловище со стволом прямо вниз (к камере): прицел, выстрел со вспышкой, отдача с дымком. Формат как у HERO_SPLIT.torso. */
 let atlasDown: CanvasImageSource | null = null;
 const TORSO_DOWN = [
@@ -51,6 +55,27 @@ export function loadHeroArt(): void {
     });
   };
   imgS.src = asset("sprites/herosplit.webp");
+  const imgC = new Image();
+  imgC.onload = () => {
+    keepDecoded(imgC, (src) => {
+      atlasCiv = src;
+    });
+  };
+  imgC.src = asset("sprites/herociv.webp");
+  const imgG = new Image();
+  imgG.onload = () => {
+    keepDecoded(imgG, (src) => {
+      atlasGear = src;
+    });
+  };
+  imgG.src = asset("sprites/herogear.webp");
+  const imgR = new Image();
+  imgR.onload = () => {
+    keepDecoded(imgR, (src) => {
+      atlasRadio = src;
+    });
+  };
+  imgR.src = asset("sprites/heroradio.webp");
   const imgD = new Image();
   imgD.onload = () => {
     keepDecoded(imgD, (src) => {
@@ -661,4 +686,89 @@ function muzzleFlash(ctx: CanvasRenderingContext2D, x: number, y: number, ang: n
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+}
+
+
+/** Сектор 8 направлений → кадры листа HERO_CIV и отражение (запад — зеркально). */
+const CIV_SECT: [keyof typeof HERO_CIV, 1 | -1][] = [
+  ["E", 1], ["SE", 1], ["S", 1], ["SE", -1], ["E", -1], ["NE", -1], ["N", 1], ["NE", 1],
+];
+const civSect = new WeakMap<object, number>();
+
+/**
+ * Герой в начале игры, ещё без снаряжения: бежит или стоит, лицом по ходу.
+ * Возвращает false, если картинка ещё не загрузилась (тогда рисуется обычный герой).
+ */
+export function drawCivilianSprite(ctx: CanvasRenderingContext2D, p: Body, t: number, moving: boolean, hop: number): boolean {
+  if (!atlasCiv) return false;
+  const ang = moving ? Math.atan2(p.vy, p.vx) : p.facing;
+  // Сектор с запасом, чтобы на границе направление не мигало.
+  const raw = (((ang / (Math.PI / 4)) % 8) + 8) % 8;
+  let sect = civSect.get(p) ?? Math.round(raw) % 8;
+  const d = Math.abs(((raw - sect + 12) % 8) - 4);
+  if (d > 0.62) sect = Math.round(raw) % 8;
+  civSect.set(p, sect);
+  const [dir, flip] = CIV_SECT[sect]!;
+  const set = HERO_CIV[dir] as unknown as { idle: readonly (readonly number[])[]; run: readonly (readonly number[])[] };
+  const f = moving ? set.run[Math.floor(p.animT / 4.4) % set.run.length]! : set.idle[0]!;
+  const s = 1 / HERO8_PX;
+  const breathe = moving ? 1 : 1 + Math.sin(t * 2.4) * 0.012;
+  ctx.save();
+  ctx.translate(p.x, p.y + 6 - hop * 0.35);
+  ctx.scale(flip * s, s * breathe);
+  ctx.drawImage(atlasCiv, f[0]!, f[1]!, f[2]!, f[3]!, -f[4]!, -f[5]!, f[2]!, f[3]!);
+  ctx.restore();
+  return true;
+}
+
+
+/** Переодевание у ящика: k — от 0 до 1. В первых 4 кадрах ящик нарисован в кадре. */
+export function drawGearSprite(ctx: CanvasRenderingContext2D, p: Body, k: number): boolean {
+  if (!atlasGear) return false;
+  const list = HERO_GEAR.gear;
+  const f = list[Math.min(list.length - 1, Math.floor(Math.max(0, k) * list.length))]!;
+  const s = 1 / HERO8_PX;
+  ctx.save();
+  ctx.translate(p.x, p.y + 6);
+  ctx.scale(s, s);
+  ctx.drawImage(atlasGear, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+  ctx.restore();
+  return true;
+}
+
+/** Кадр переодевания, в котором ящик уже нарисован вместе с героем. */
+export function gearHasCrate(k: number): boolean {
+  return Math.floor(Math.max(0, k) * HERO_GEAR.gear.length) < 4;
+}
+
+/** Армейский ящик на блокпосту. x, y — точка героя рядом с ним (ящик чуть правее и ниже). */
+export function drawIntroCrate(ctx: CanvasRenderingContext2D, x: number, y: number): boolean {
+  if (!atlasGear) return false;
+  const f = HERO_GEAR.crate;
+  const s = 1 / HERO8_PX;
+  ctx.save();
+  ctx.translate(x, y + 6 + INTRO_CRATE_DY);
+  ctx.scale(s, s);
+  ctx.drawImage(atlasGear, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+  ctx.restore();
+  return true;
+}
+
+
+/** Когда сменяется кадр рации (доля от всего сообщения): достаёт → у уха → удивлён → опускает. */
+const RADIO_AT = [0, 0.12, 0.38, 0.78];
+
+/** Герой слушает рацию. k — от 0 до 1 за всё сообщение. */
+export function drawRadioSprite(ctx: CanvasRenderingContext2D, p: Body, k: number): boolean {
+  if (!atlasRadio) return false;
+  let i = 0;
+  for (let n = 0; n < RADIO_AT.length; n++) if (k >= RADIO_AT[n]!) i = n;
+  const f = HERO_RADIO[i]!;
+  const s = 1 / HERO8_PX;
+  ctx.save();
+  ctx.translate(p.x, p.y + 6);
+  ctx.scale(s, s);
+  ctx.drawImage(atlasRadio, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+  ctx.restore();
+  return true;
 }

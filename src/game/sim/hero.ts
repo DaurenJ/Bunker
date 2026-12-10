@@ -364,6 +364,38 @@ export const heroMethods = {
   },
 
 
+  /**
+   * Ульта без кнопки: герой сам прыгает и бьёт о землю, когда его зажали —
+   * вокруг много зомби и они обступили с разных сторон (бежать некуда).
+   * При малом здоровье хватает и меньшей толпы.
+   */
+  autoSlam(this: Sim, events: SimEvent[]): void {
+    if ((this.abilCd[2] ?? 1) > 0 || this.slamT > 0 || this.attract || this.heroHidden) return;
+    const p = this.player;
+    if (!this.slot0in || !p.alive || p.dying || p.away || this.ending || this.arrival || this.heli) return;
+    const hit = 200; // радиус удара (как в stepSlam)
+    const ring = 260; // откуда считаем «обступили»
+    let close = 0;
+    let sectors = 0;
+    for (const e of this.enemies) {
+      if (!e.alive || e.prize || e.hide >= 2 || e.kind === "block") continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > ring + e.r) continue;
+      // 8 направлений вокруг героя: занятое — то, куда не убежишь.
+      const k = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8) & 7;
+      sectors |= 1 << k;
+      if (d <= hit * 0.8 + e.r) close += e.boss ? 4 : e.kind === "brute" ? 2 : 1;
+    }
+    let dirs = 0;
+    for (let k = 0; k < 8; k++) if (sectors & (1 << k)) dirs++;
+    const low = p.hp < p.maxHp * 0.35;
+    const trapped = (close >= 7 && dirs >= 5) || close >= 12 || (low && close >= 4 && dirs >= 4);
+    if (trapped) this.castAbility(2, events);
+  },
+
+
   /** Ульта: идёт прыжок; при приземлении — землетрясение, косит всех вокруг (герой не задет). */
   stepSlam(this: Sim, dt: number, events: SimEvent[]): void {
     if (this.slamT <= 0) return;

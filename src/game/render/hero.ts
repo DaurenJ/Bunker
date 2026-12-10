@@ -1,6 +1,7 @@
 import type { Sim } from "../world";
 import { SLAM_AIR } from "../world";
-import { drawHeroSprite } from "./heroSprite";
+import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
+import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
 const PILOT_COLORS = ["#3d7dff", "#3dce6e", "#f0c84a", "#e24b3c"];
 import { shadow } from "./common";
@@ -1989,7 +1990,16 @@ function paintRobot(
     victory: _sim.bannerT > 0 && _sim.banner === "БОСС ПОВЕРЖЕН",
     spawnK: Math.min(1, _sim.stageT / 0.55),
   };
-  if (!drawHeroSprite(ctx, p, t, ang, moving, kick, hurt, hop, weapon, scene, muzzle)) {
+  // Начало игры: пока дробовик не подобран, герой ещё без каски, разгрузки и оружия.
+  const civilian = slot <= 0 && _sim.intro === 1 && !p.dying;
+  const gearing = slot <= 0 && _sim.intro === 4 && !p.dying;
+  if (civilian && drawCivilianSprite(ctx, p, t, moving, hop)) {
+    // нарисован
+  } else if (gearing && drawGearSprite(ctx, p, _sim.introT / GEAR_TIME)) {
+    // переодевается у ящика
+  } else if (slot <= 0 && _sim.intro === 3 && !p.dying && drawRadioSprite(ctx, p, _sim.introT / RADIO_TIME)) {
+    // слушает рацию
+  } else if (!drawHeroSprite(ctx, p, t, ang, moving, kick, hurt, hop, weapon, scene, muzzle)) {
     drawHero(ctx, p, t, ang, walkAng, moving, speed, kick, hurt, hop, muzzle, injury, held, threat);
   }
   if ((p.eat ?? 0) > 0) {

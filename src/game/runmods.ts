@@ -77,7 +77,9 @@ export function rollMod(stage: number, threat: number, rnd: () => number, prev: 
   if (stage <= 1) return null;
   const chance = threat <= 0 ? 0.55 : threat === 1 ? 0.75 : 1;
   if (rnd() > chance) return null;
-  const pool = MODS.filter((m) => m.id !== prev);
+  // На 2-м уровне — только добрые события: без ускорения, брони и двойного урона.
+  const harsh: ModId[] = ["moon", "armor", "horde", "medic", "glass"];
+  const pool = MODS.filter((m) => m.id !== prev && (stage > 2 || !harsh.includes(m.id)));
   return pool[Math.floor(rnd() * pool.length)]!.id;
 }
 

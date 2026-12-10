@@ -55,6 +55,11 @@ export const loopMethods = {
 
     let mx = actions.mx;
     let my = actions.my;
+    // Переодевается у ящика или слушает рацию — стоит на месте.
+    if (this.intro === 4 || this.intro === 3) {
+      mx = 0;
+      my = 0;
+    }
     if (this.exitWalk > 0 && p.alive && !p.dying && !p.away) {
       this.exitWalk = Math.max(0, this.exitWalk - dt);
       const gx = BUNKER_X - 16;
@@ -83,7 +88,7 @@ export const loopMethods = {
       }
       if (p.alive && !p.dying && !p.away && this.slot0in && this.steer(p, mx, my, dt, actions.dodge)) {
         this.shoveDodge(p, events);
-        events.push({ type: "sfx", name: "dash" });
+        events.push({ type: "sfx", name: "dodge" });
         this.toss(p.x, p.y, 5, 190, 184, 160);
       }
     }
@@ -96,7 +101,9 @@ export const loopMethods = {
       this.skillLeft[i] = Math.max(0, (this.skillLeft[i] ?? 0) - dt);
     }
     for (let i = 0; i < 3; i++) this.abilCd[i] = Math.max(0, (this.abilCd[i] ?? 0) - dt);
-    if ((actions.ability ?? -1) >= 0 && !this.heli) this.castAbility(actions.ability!, events);
+    // Ульта (2) больше не на кнопке — срабатывает сама, когда героя зажали.
+    if ((actions.ability ?? -1) >= 0 && actions.ability !== 2 && !this.heli) this.castAbility(actions.ability!, events);
+    this.autoSlam(events);
     this.stepSlam(dt, events);
     if (this.coop) {
       for (const ally of this.allies) {
@@ -119,7 +126,7 @@ export const loopMethods = {
         ally.dodge = false;
         if (this.steer(ally, ally.mx, ally.my, dt, dodge)) {
           this.shoveDodge(ally, events);
-          events.push({ type: "sfx", name: "dash" });
+          events.push({ type: "sfx", name: "dodge" });
         }
         if (ally.dodgeT <= 0 && ally.mx === 0 && ally.my === 0) this.standingKit(ally, dt);
         if (ally.have) {

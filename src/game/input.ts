@@ -1,7 +1,7 @@
 import type { Actions } from "./types";
 
-// Способности: E — огненное кольцо, R — удар о землю (первой способности, импульса, больше нет).
-const ABILITY_KEYS = ["", "KeyE", "KeyR"];
+// Способности: E — залп ракет. Удар о землю (ульта) срабатывает сам, без клавиши.
+const ABILITY_KEYS = ["", "KeyE", ""];
 const GAME_CODES = new Set([
   "KeyW",
   "KeyA",

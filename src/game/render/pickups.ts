@@ -1,4 +1,5 @@
-import { drawGunIcon } from "./heroSprite";
+import { drawGunIcon, drawIntroCrate, gearHasCrate } from "./heroSprite";
+import { GEAR_TIME, INTRO_CRATE_DX } from "../sim/shared";
 import { Sim } from "../world";
 import { art, drawGround } from "../sprites";
 import { glow, shadow } from "./common";
@@ -93,8 +94,15 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number) {
 
 
 export function drawDrops(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  // Армейский ящик на блокпосту: лежит на улице, пока не уехали. В кадрах переодевания он уже нарисован.
+  const crate = sim.introCrate;
+  const inFrames = sim.intro === 4 && gearHasCrate(sim.introT / GEAR_TIME);
+  let crateDrawn = false;
+  if (crate && sim.street && !inFrames) crateDrawn = drawIntroCrate(ctx, crate.x - INTRO_CRATE_DX, crate.y);
   for (const d of sim.drops) {
     if (!d.alive) continue;
+    // Дробовик лежит в ящике — отдельно его не рисуем.
+    if (crateDrawn && sim.intro === 1 && d.kind === "lance") continue;
     const bob = Math.sin(t * 5 + d.x) * 2;
     shadow(ctx, d.x, d.y, 12, 5);
     ctx.save();

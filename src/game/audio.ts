@@ -883,6 +883,65 @@ export class AudioSys {
     this.blip(this.now(), 160, 0.09, this.sfx, 0.07);
   }
 
+  /**
+   * Уклонение (кувырок): шумовой «вжух» воздуха с подъёмом и спадом тона,
+   * шорох куртки и в конце — мягкое приземление с хрустом гравия под ботинком.
+   */
+  dodge() {
+    this.unlock();
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const pitch = 0.9 + Math.random() * 0.2;
+    // Вжух: полосовой шум, частота взлетает и опадает, громкость нарастает и гаснет.
+    const air = this.noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(420 * pitch, t);
+    bp.frequency.exponentialRampToValueAtTime(2300 * pitch, t + 0.09);
+    bp.frequency.exponentialRampToValueAtTime(650 * pitch, t + 0.26);
+    const ga = ctx.createGain();
+    ga.gain.setValueAtTime(0.0001, t);
+    ga.gain.exponentialRampToValueAtTime(0.16, t + 0.06);
+    ga.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    air.connect(bp);
+    bp.connect(ga);
+    ga.connect(this.sfx);
+    air.start(t, Math.random() * 2);
+    air.stop(t + 0.3);
+    air.onended = () => {
+      air.disconnect();
+      bp.disconnect();
+      ga.disconnect();
+    };
+    // Шорох куртки: короткий высокий шум, чуть позже вжуха.
+    window.setTimeout(() => {
+      if (this.ctx === ctx) this.noiseBurst(0.07, 0.035, 4200, 2600, 0.8);
+    }, 40);
+    // Приземление: глухой толчок и хруст гравия.
+    window.setTimeout(() => {
+      if (this.ctx !== ctx || !this.sfx) return;
+      const tl = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(110, tl);
+      o.frequency.exponentialRampToValueAtTime(55, tl + 0.09);
+      g.gain.setValueAtTime(0.09, tl);
+      g.gain.exponentialRampToValueAtTime(0.001, tl + 0.1);
+      o.connect(g);
+      g.connect(this.sfx);
+      o.start(tl);
+      o.stop(tl + 0.12);
+      o.onended = () => {
+        o.disconnect();
+        g.disconnect();
+      };
+      this.noiseBurst(0.08, 0.05, 1500, 700, 0.6);
+    }, 210);
+  }
+
   stagger() {
     this.unlock();
     this.thump(96, 0.14);

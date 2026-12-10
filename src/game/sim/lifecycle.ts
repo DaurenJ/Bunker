@@ -336,7 +336,10 @@ export const lifecycleMethods = {
       this.plantScenery();
       this.plantPonds();
       for (let i = 0; i < 6; i++) this.spawnEnemy("wisp", false);
-    } else this.enterStreet(true);
+    } else {
+      this.enterStreet(true);
+      this.beginIntro();
+    }
   },
 
 

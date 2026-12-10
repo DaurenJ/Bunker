@@ -134,7 +134,7 @@ export const spawningMethods = {
       if (roll < 0.86) return "brute";
       return "crawler";
     }
-    if (rule === "fast" && bias < 0.62) return "dart";
+    if (rule === "fast" && bias < (this.street ? 0.42 : 0.62)) return "dart";
     if (rule === "fat" && bias < 0.55) return "brute";
     if (rule === "spit" && bias < 0.35) return "spitter";
     if (rule === "bomb" && bias < 0.55) return "bomber";
@@ -362,12 +362,13 @@ export const spawningMethods = {
     slot.r = spec.r * (boss ? 1.05 : at ? 0.82 : 1);
     slot.hp = spec.hp * scale * (at ? 0.55 : 1) * (band === 1 && !boss ? 1.45 : 1) * (band === 3 && !boss ? 1.2 : 1) * (band === 5 && !boss ? 1.35 : 1) * (wave >= 6 && !boss ? 1.12 + (wave - 6) * 0.06 : 1);
     slot.maxHp = slot.hp;
-    const pace = band === 1 ? 0.95 : band === 2 ? 1.22 : band === 3 ? 0.92 : band === 4 ? 1.4 : 1.05;
+    // На улице (2-я волна) темп мягче: это ещё начало игры.
+    const pace = band === 1 ? 0.95 : band === 2 ? (this.street ? 1.08 : 1.22) : band === 3 ? 0.92 : band === 4 ? 1.4 : 1.05;
     slot.speed = kind === "ape" ? spec.speed : spec.speed * (0.92 + this.rng() * 0.16) * pace * (wave >= 6 ? 1.05 : 1);
     const rule = stageDef(this.stageN).rule;
     if (kind !== "ape" && !boss) {
       if (rule === "slow") slot.speed *= 1.05;
-      if (rule === "fast") slot.speed *= 1.28;
+      if (rule === "fast") slot.speed *= this.street ? 1.1 : 1.28;
       if (rule === "fat") slot.xp = Math.round(spec.xp * 1.85);
       if (this.stageN === 10 && kind === "brute") {
         slot.hp *= 1.4;
