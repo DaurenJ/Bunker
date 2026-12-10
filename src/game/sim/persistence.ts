@@ -97,6 +97,10 @@ export const persistenceMethods = {
 
 
   restore(this: Sim, data: RunSave): void {
+    // «Продолжить»: сцена с ящиком и рацией уже была — не проигрываем её снова.
+    this.intro = 0;
+    this.introT = 0;
+    for (const d of this.drops) if (d.alive && d.kind === "lance") d.alive = false;
     for (const e of this.enemies) e.alive = false;
     for (const b of this.bullets) b.alive = false;
     for (const g of this.gems) g.alive = false;

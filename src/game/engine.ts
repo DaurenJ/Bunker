@@ -118,6 +118,7 @@ export class PulsarEngine {
           }
         } catch (err) {
           this.acc = 0;
+          this.showCrash(err);
           if (import.meta.env.DEV && !this.loggedLoopError) {
             this.loggedLoopError = true;
             console.error("[engine] tick failed", err);
@@ -129,16 +130,20 @@ export class PulsarEngine {
       this.followCam(dt, settings.reducedMotion);
       this.stepAtmosphere(now, screen !== "paused" && !this.sim.frozen);
       if (screen !== "paused") {
-        renderWorld(
-          this.ctx,
-          this.sim,
-          this.cam,
-          this.canvas.width / this.dpr,
-          this.canvas.height / this.dpr,
-          now / 1000,
-          settings.reducedMotion,
-          this.dpr,
-        );
+        try {
+          renderWorld(
+            this.ctx,
+            this.sim,
+            this.cam,
+            this.canvas.width / this.dpr,
+            this.canvas.height / this.dpr,
+            now / 1000,
+            settings.reducedMotion,
+            this.dpr,
+          );
+        } catch (err) {
+          this.showCrash(err);
+        }
       }
       if (this.fpsOn) this.drawFps(dt, tA, performance.now());
     };
@@ -502,6 +507,24 @@ export class PulsarEngine {
   }
 
   /** Вертолёт и машина: громкость по расстоянию до героя, обороты — по стадии сцены. */
+  /**
+   * Если игра упала с ошибкой, показываем её внизу экрана один раз — чтобы по скриншоту найти причину.
+   * Сама игра при этом не закрывается.
+   */
+  private crashShown = false;
+  private showCrash(err: unknown) {
+    if (this.crashShown || typeof document === "undefined") return;
+    this.crashShown = true;
+    const e = err as Error;
+    const where = (e?.stack ?? "").split("\n").slice(1, 3).map((l) => l.trim()).join(" · ");
+    const box = document.createElement("div");
+    box.textContent = `Ошибка игры (пришлите скриншот): ${e?.message ?? String(err)} · уровень ${this.sim.stageN} · ${where}`;
+    box.style.cssText =
+      "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:8px 10px;border-radius:10px;background:rgba(120,0,0,.88);color:#fff;font:12px/1.35 monospace;word-break:break-all;pointer-events:auto";
+    box.onclick = () => box.remove();
+    document.body.appendChild(box);
+  }
+
   private vehicleSound(on: boolean) {
     const sim = this.sim;
     const p = sim.player;
