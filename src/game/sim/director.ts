@@ -1,6 +1,6 @@
 import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { GEAR_TIME, INTRO_CRATE_DX, PLAYER_R, RADIO_TIME, type SimEvent } from "./shared";
+import { GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
@@ -227,25 +227,7 @@ export const directorMethods = {
     const slot = this.drops.find((d) => !d.alive);
     if (!road || !slot || this.attract) return;
     const p = this.player;
-    // Герой выходит из подъезда дома у начала главной улицы (верхний ряд домов, ближайший к дороге).
-    const top = roadAt(road, 0);
-    let home: { x: number; y: number; w: number; d: number } | null = null;
-    for (const b of this.city?.blocks ?? []) {
-      if (b.side !== 0) continue;
-      const gap = Math.abs(b.x - top.x) - b.w / 2;
-      if (gap < road.w / 2 + 10) continue; // дом не должен стоять на дороге
-      if (!home || gap < Math.abs(home.x - top.x) - home.w / 2) home = b;
-    }
-    if (home) {
-      const door = this.clampBox(home.x, home.y + home.d / 2 + 6, PLAYER_R + 8);
-      p.x = door.x;
-      p.y = door.y;
-      this.clearOfHouses(p);
-    }
-    p.vx = 0;
-    p.vy = 0;
-    p.facing = Math.PI / 2;
-    // Ящик лежит дальше по дороге, за перекрёстком: по пути игрок осваивает бег и рывок.
+    // Ближайшая к герою точка дороги — и дробовик чуть дальше по ней, посреди блокпоста.
     let s0 = 0;
     let bd = 1e9;
     for (let s = 0; s < road.len; s += 8) {
@@ -256,7 +238,7 @@ export const directorMethods = {
         s0 = s;
       }
     }
-    const c = roadAt(road, Math.min(road.len - 40, Math.max(s0 + 830, 1000)));
+    const c = roadAt(road, Math.min(road.len - 40, Math.max(s0 + 190, 340)));
     const side = road.w * -0.1;
     const spot = this.clampBox(c.x - c.ty * side, c.y + c.tx * side, 30);
     slot.alive = true;
@@ -264,40 +246,19 @@ export const directorMethods = {
     slot.x = spot.x;
     slot.y = spot.y;
     this.introCrate = { x: spot.x, y: spot.y };
-    // Пока герой идёт к ящику, вокруг тихо: первые зомби появятся после рации.
+    p.facing = Math.atan2(spot.y - p.y, spot.x - p.x);
+    // Пока герой не надел каску и не взял оружие, зомби нет: первые придут после рации.
     for (const e of this.enemies) if (e.alive && !e.boss) e.alive = false;
     this.waveSpawned = 0;
-    // Сначала герой сам делает пару шагов из подъезда.
-    this.intro = 5;
+    this.intro = 1;
+    this.banner = "БЛОКПОСТ ПУСТ. ОБЫЩИ ЯЩИК";
+    this.bannerT = 2.6;
   },
 
 
   stepIntro(this: Sim, dt: number, events: SimEvent[]): void {
     this.introT += dt;
     const p = this.player;
-    if (this.intro === 5) {
-      // Выходит из подъезда: несколько шагов вниз, управление ещё не у игрока.
-      const v = 120;
-      const to = this.clampBox(p.x, p.y + v * dt, PLAYER_R + 8);
-      p.x = to.x;
-      p.y = to.y;
-      p.vx = 0;
-      p.vy = v;
-      p.animT += dt * 16;
-      if (this.introT >= 0.7) {
-        p.vy = 0;
-        this.intro = 1;
-        this.introT = 0;
-        this.banner = "БЕЗ ОРУЖИЯ НЕ ВЫЖИТЬ. ИДИ ПО ДОРОГЕ";
-        this.bannerT = 2.6;
-      }
-      return;
-    }
-    if (this.intro === 1 && this.introT > 2.5 && this.introT - dt <= 2.5) {
-      // Подсказка про рывок, пока вокруг тихо и можно попробовать.
-      this.banner = "РЫВОК — ДВОЙНОЙ ТАП ИЛИ ПРОБЕЛ";
-      this.bannerT = 2.6;
-    }
     if (this.intro === 1) {
       const lying = this.drops.some((d) => d.alive && d.kind === "lance");
       if (!lying || this.introT > 45) {
@@ -317,9 +278,9 @@ export const directorMethods = {
         this.intro = 4;
         this.introT = 0;
         events.push({ type: "sfx", name: "toss" });
-      } else if (this.introT > 12 && Math.floor(this.introT) % 8 === 1 && this.bannerT <= 0) {
+      } else if (this.introT > 9 && Math.floor(this.introT) % 8 === 1 && this.bannerT <= 0) {
         // Напоминание, если герой не идёт к ящику.
-        this.banner = "ИДИ ПО ДОРОГЕ — ТАМ ЯЩИК";
+        this.banner = "ЯЩИК — ДАЛЬШЕ ПО ДОРОГЕ";
         this.bannerT = 2.4;
       }
       return;
@@ -346,6 +307,7 @@ export const directorMethods = {
     if (this.intro === 2 && this.introT >= 1.8) {
       this.intro = 3;
       this.introT = 0;
+      this.introHold = { x: p.x, y: p.y };
       this.banner = "РАЦИЯ: «ЭВАКУАЦИЯ ИЗ БУНКЕРА!»";
       this.bannerT = RADIO_TIME;
       p.vx = 0;
