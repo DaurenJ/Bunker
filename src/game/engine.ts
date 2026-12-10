@@ -886,10 +886,11 @@ export class PulsarEngine {
     const k = 1 - Math.exp(-dt * 3.2);
     this.lookX += (tlx - this.lookX) * k;
     this.lookY += (tly - this.lookY) * k;
-    const tx = p.x + this.lookX;
-    const ty = p.y + viewH * (this.isMobile() ? 0.1 : 0.03) + this.lookY;
+    const hold = this.sim.camHold;
+    const tx = hold ? hold.x : p.x + this.lookX;
+    const ty = hold ? hold.y + viewH * (this.isMobile() ? 0.1 : 0.03) : p.y + viewH * (this.isMobile() ? 0.1 : 0.03) + this.lookY;
     const far = Math.hypot(tx - this.cam.x, ty - this.cam.y);
-    if (!this.camInit || far > 420 || this.sim.heli || this.sim.arrival) {
+    if (!this.camInit || (far > 420 && !hold) || this.sim.heli || this.sim.arrival) {
       this.cam.x = tx;
       this.cam.y = ty;
       this.camInit = true;

@@ -6,6 +6,11 @@ import type { Sim } from "./core";
 export const loopMethods = {
 
   step(this: Sim, dt: number, actions: Actions): SimEvent[] {
+    // Кино-выезд из города: полосы во время отъезда, затемнение уходит уже в туннеле.
+    const leaving = this.ending?.stage === "leave";
+    this.cine += ((leaving ? 1 : 0) - this.cine) * Math.min(1, dt * 3);
+    if (this.cine < 0.002) this.cine = 0;
+    if (!leaving && this.fade > 0) this.fade = Math.max(0, this.fade - dt / 1.1);
     this.plantPonds();
     if (this.passives.back) delete this.passives.back;
     if (this.passives.multi) delete this.passives.multi;

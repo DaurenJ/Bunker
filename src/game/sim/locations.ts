@@ -620,8 +620,10 @@ export const locationsMethods = {
     const lane = road.w * 0.375;
     const place = (s: number) => {
       const c = roadAt(road, Math.max(0, Math.min(road.len, s)));
-      car.x = c.x - c.ty * lane;
-      car.y = c.y + c.tx * lane;
+      // За концом дороги машина едет дальше по прямой — за край экрана.
+      const over = Math.max(0, s - road.len);
+      car.x = c.x - c.ty * lane + c.tx * over;
+      car.y = c.y + c.tx * lane + c.ty * over;
       car.ang = Math.atan2(c.ty, c.tx);
     };
     e.t += dt;
@@ -716,10 +718,15 @@ export const locationsMethods = {
       p.x = car.x;
       p.y = car.y;
       p.facing = car.ang;
-      if (e.s > road.len - 180) e.out += dt;
-      if (e.out > 0.45) {
+      // У выезда камера останавливается: машина проезжает ворота и уходит вниз за экран,
+      // потом экран плавно темнеет, как в кино, — и уже туннель.
+      if (!this.camHold && e.s > road.len - 420) this.camHold = { x: car.x, y: car.y };
+      if (this.camHold) e.out += dt;
+      if (e.out > 0.55) this.fade = Math.min(1, this.fade + dt / 0.9);
+      if (this.fade >= 1) {
         this.ending = null;
         this.heroHidden = false;
+        this.camHold = null;
         car.drive = 0;
         car.heroDoor = false;
         this.startWave(3);

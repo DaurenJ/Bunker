@@ -143,5 +143,16 @@ export function renderWorld(
     ctx.fillStyle = `rgba(0,0,0,${arriveFade.toFixed(3)})`;
     ctx.fillRect(0, 0, w, h);
   }
+  // Выезд из города «как в кино»: чёрные полосы и затемнение.
+  if (sim.cine > 0) {
+    const bar = Math.round(h * 0.1 * sim.cine);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, w, bar);
+    ctx.fillRect(0, h - bar, w, bar);
+  }
+  if (sim.fade > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, sim.fade).toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
   drawPointers(ctx, sim, cam, w, h, t);
 }

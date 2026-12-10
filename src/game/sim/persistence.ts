@@ -97,6 +97,9 @@ export const persistenceMethods = {
 
 
   restore(this: Sim, data: RunSave): void {
+    this.fade = 0;
+    this.cine = 0;
+    this.camHold = null;
     // «Продолжить»: сцена с ящиком и рацией уже была — не проигрываем её снова.
     this.intro = 0;
     this.introT = 0;
