@@ -148,6 +148,8 @@ export const weaponsMethods = {
 
   stepWeapons(this: Sim, dt: number, events: SimEvent[]): void {
     if (this.ending || this.arrival || this.heli) return;
+    // Пока не нашёл ящик с оружием — стрелять нечем.
+    if (this.intro === 5 || this.intro === 1 || this.intro === 4) return;
     this.aimBayonets(dt);
     this.stabBayonets(events);
     if (this.coop) {

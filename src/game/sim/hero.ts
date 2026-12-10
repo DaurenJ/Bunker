@@ -156,6 +156,8 @@ export const heroMethods = {
     // Импульса (способность 0) больше нет: остались залп ракет и удар о землю.
     if (i === 0) return;
     if (this.attract || this.heroHidden || (this.abilCd[i] ?? 1) > 0 || this.slamT > 0) return;
+    // До ящика с оружием способностей нет.
+    if (this.intro === 5 || this.intro === 1 || this.intro === 4) return;
     const p = this.player;
     if (!this.slot0in || !p.alive || p.dying || p.away) return;
     this.abilCd[i] = this.abilityMax(i);

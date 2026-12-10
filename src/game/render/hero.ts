@@ -1991,9 +1991,9 @@ function paintRobot(
     spawnK: Math.min(1, _sim.stageT / 0.55),
   };
   // Начало игры: пока дробовик не подобран, герой ещё без каски, разгрузки и оружия.
-  const civilian = slot <= 0 && _sim.intro === 1 && !p.dying;
+  const civilian = slot <= 0 && (_sim.intro === 1 || _sim.intro === 5) && !p.dying;
   const gearing = slot <= 0 && _sim.intro === 4 && !p.dying;
-  if (civilian && drawCivilianSprite(ctx, p, t, moving, hop)) {
+  if (civilian && drawCivilianSprite(ctx, p, t, moving || _sim.intro === 5, hop)) {
     // нарисован
   } else if (gearing && drawGearSprite(ctx, p, _sim.introT / GEAR_TIME)) {
     // переодевается у ящика

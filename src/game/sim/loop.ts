@@ -56,7 +56,7 @@ export const loopMethods = {
     let mx = actions.mx;
     let my = actions.my;
     // Переодевается у ящика или слушает рацию — стоит на месте.
-    if (this.intro === 4 || this.intro === 3) {
+    if (this.intro === 4 || this.intro === 3 || this.intro === 5) {
       mx = 0;
       my = 0;
     }
@@ -86,7 +86,7 @@ export const loopMethods = {
         mx = ai.x;
         my = ai.y;
       }
-      if (p.alive && !p.dying && !p.away && this.slot0in && this.steer(p, mx, my, dt, actions.dodge)) {
+      if (p.alive && !p.dying && !p.away && this.slot0in && this.steer(p, mx, my, dt, actions.dodge && this.intro !== 3 && this.intro !== 4 && this.intro !== 5)) {
         this.shoveDodge(p, events);
         events.push({ type: "sfx", name: "dodge" });
         this.toss(p.x, p.y, 5, 190, 184, 160);
