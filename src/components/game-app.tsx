@@ -13,7 +13,6 @@ import {
 } from "@/components/overlays";
 import type { Screen } from "@/game/types";
 import { DailyOverlay } from "@/components/game/meta";
-import { freshDaily, loginOffer } from "@/game/runmods";
 import { PulsarEngine } from "@/game/engine";
 import { hydrateStore, useGameStore } from "@/game/store";
 import { bootSave, clearRun, flushCloud, loadRun } from "@/game/save";
@@ -175,22 +174,7 @@ export function GameApp() {
     setSaveStage(run?.stageN ?? null);
     setSaveThreat(run?.threat ?? 0);
   }, [screen, ready]);
-  // Первый заход в меню за день: сразу показываем награду за вход.
-  const dailyShown = useRef(false);
-  useEffect(() => {
-    if (!mounted || !ready || screen !== "menu" || dailyShown.current) return;
-    dailyShown.current = true;
-    const meta = useGameStore.getState().meta;
-    if (loginOffer(freshDaily(meta.daily, meta.threatMax))) {
-      const id = window.setTimeout(() => {
-        if (useGameStore.getState().screen === "menu") {
-          setBack("menu");
-          useGameStore.getState().setScreen("daily");
-        }
-      }, 900);
-      return () => window.clearTimeout(id);
-    }
-  }, [mounted, ready, screen]);
+  // Награда за вход больше не выскакивает сама: её забирают кнопкой «Задания» в меню (там горит точка).
 
   const sfx = {
     click: () => {
