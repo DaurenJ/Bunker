@@ -15,7 +15,7 @@ import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawDoorFront } from "./bunkerInterior";
 import { drawPlayer } from "./render/hero";
 import { drawFlameJet, drawGroundFire } from "./render/fire";
-import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks, drawConvoyCar, drawConvoyGround, convoyBurntReady } from "./render/effects";
+import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks, drawConvoyCar, drawTaskMark, drawConvoyGround, convoyBurntReady } from "./render/effects";
 
 export { type Cam, CAM_SPAN } from "./render/common";
 export { drawCinema } from "./render/ground";
@@ -80,6 +80,7 @@ export function renderWorld(
   drawRMarks(ctx, sim, t);
   drawEnemies(ctx, sim, t);
   drawConvoyCar(ctx, sim, t);
+  drawTaskMark(ctx, sim, t);
   drawEnemyBullets(ctx, sim);
   drawFriendBullets(ctx, sim, t);
   drawTurrets(ctx, sim);

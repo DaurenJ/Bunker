@@ -95,7 +95,12 @@ export const objectiveMethods = {
 
   objectiveText(this: Sim): string {
     if (this.convoy) return this.convoyText();
-    if (this.tunnel && this.tunnelHold > 0) return this.tunnelGuard ? `Мотор заводится: ${Math.ceil(this.tunnelHold)} с` : "Вернись к машине!";
+    if (this.tunnel && this.tunnelHold > 0) {
+      const pct = Math.round(this.tunnelFix * 100);
+      if (this.tunnelFuel === 1) return this.tunnelFix > 0 ? `Сливаешь бензин: ${pct}%` : "Слей бензин из машины внизу";
+      return this.tunnelFix > 0 ? `Заливаешь бензин: ${pct}%` : "Неси бензин к своей машине";
+    }
+    if (this.street && this.parkFix >= 0 && this.parkFix < 1) return this.parkFix > 0 ? `Меняешь колесо: ${Math.round(this.parkFix * 100)}%` : "Машина на парковке — поменяй колесо";
     if (!this.objKind || this.phase !== "wave") return "";
     if (this.objDone) return "Задание выполнено";
     if (this.objKind === "kills" || this.objKind === "any" || this.objKind === "remains") return `Задание: ${this.objName} ${this.objProg}/${this.objGoal}`;

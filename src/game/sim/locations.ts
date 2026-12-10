@@ -7,6 +7,9 @@ import type { Sim } from "./core";
 import { CONVOY_Y0 } from "./convoy";
 
 // Локации: бункер, улица, город, побег на машине, тоннель
+/** Полоса машины героя в городе (доля ширины дороги; минус — сторона парковки). */
+const GETAWAY_LANE = -0.375;
+
 export const locationsMethods = {
 
   /** deep — зомби: в туннеле им можно стоять ниже въезда, они оттуда приходят. */
@@ -430,13 +433,26 @@ export const locationsMethods = {
       const car = this.city.props[this.city.getaway];
       const main = this.city.roads[this.city.main];
       if (car && main) {
-        const c = roadAt(main, Math.min(main.len * 0.12, 180));
-        const lane = main.w * 0.375;
+        // Машина героя стоит на парковке в центре города (у дороги), с пробитым колесом.
+        const lot = this.city.lot;
+        let sPark = 0;
+        let bd = 1e9;
+        for (let s = 0; s < main.len; s += 8) {
+          const c = roadAt(main, s);
+          const d = Math.hypot(c.x - lot.x, c.y - lot.y);
+          if (d < bd) {
+            bd = d;
+            sPark = s;
+          }
+        }
+        const c = roadAt(main, sPark);
+        const lane = main.w * GETAWAY_LANE;
         car.x = c.x - c.ty * lane;
         car.y = c.y + c.tx * lane;
         car.ang = Math.atan2(c.ty, c.tx);
         car.drive = 0;
       }
+      this.parkFix = -1;
       for (const g of this.city.gates) g.open = 0;
     }
     this.buildStreetWalls();
@@ -617,7 +633,7 @@ export const locationsMethods = {
     const road = city.roads[city.main];
     if (!car || !road) return;
     const p = this.player;
-    const lane = road.w * 0.375;
+    const lane = road.w * GETAWAY_LANE;
     const place = (s: number) => {
       const c = roadAt(road, Math.max(0, Math.min(road.len, s)));
       // За концом дороги машина едет дальше по прямой — за край экрана.

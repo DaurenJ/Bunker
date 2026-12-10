@@ -1,10 +1,15 @@
 import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, type SimEvent } from "./shared";
+import { GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
 // Директор волн: темп, подсказки, сюжетные реплики
+/** Сколько секунд менять колесо, сливать и заливать бензин. */
+const PARK_FIX_TIME = 4;
+const SIPHON_TIME = 3;
+const POUR_TIME = 1.6;
+
 export const directorMethods = {
 
   stepDirector(this: Sim, dt: number, events: SimEvent[]): void {
@@ -148,6 +153,11 @@ export const directorMethods = {
       this.stepTunnelHold(dt, events);
       return;
     }
+    // Город: меняем колесо у машины на парковке, пока лезут зомби.
+    if (this.street && this.parkFix >= 0 && this.parkFix < 1 && !this.ending) {
+      this.stepParkFix(dt, events);
+      return;
+    }
     if (this.waveSpawned >= this.waveBudget && this.fieldClear()) {
       for (const e of this.enemies) if (e.alive && e.bits === 1) e.alive = false;
       if (this.street) {
@@ -155,6 +165,11 @@ export const directorMethods = {
           // Передышка перед второй волной: лечение и сброс способностей, как между остальными уровнями.
           this.restoreCrew();
           this.startWave(2);
+          return;
+        }
+        // Перед отъездом машину надо починить: пробито колесо.
+        if (!this.ending && this.parkFix < 0) {
+          this.startParkFix(events);
           return;
         }
         if (!this.ending) this.startGetaway();
@@ -354,13 +369,70 @@ export const directorMethods = {
   },
 
 
-  /** Туннель зачищен, но мотор глохнет: держаться, пока машина заводится. Зомби лезут с обоих концов. */
+  /** Город зачищен, но у машины на парковке пробито колесо: надо дойти и поменять, отбиваясь. */
+  startParkFix(this: Sim, events: SimEvent[]): void {
+    this.parkFix = 0;
+    this.spawnAcc = 0;
+    this.banner = "МАШИНА НА ПАРКОВКЕ — ПОМЕНЯЙ КОЛЕСО";
+    this.bannerT = 2.6;
+    events.push({ type: "sfx", name: "stagger" });
+  },
+
+
+  stepParkFix(this: Sim, dt: number, events: SimEvent[]): void {
+    const city = this.city;
+    const car = city && city.getaway >= 0 ? city.props[city.getaway] : null;
+    const p = this.player;
+    if (!car) {
+      this.parkFix = 1;
+      return;
+    }
+    const near = p.alive && !p.dying && Math.hypot(p.x - car.x, p.y - car.y) < 100;
+    if (near) {
+      this.parkFix = Math.min(1, this.parkFix + dt / PARK_FIX_TIME);
+      if (this.rng() < dt * 8) this.burst(p.x + Math.cos(p.facing) * 16, p.y + Math.sin(p.facing) * 16, 2, 200, 180, 140, 0.22, 60);
+    } else this.parkFix = Math.max(0, this.parkFix - dt * 0.05);
+    this.task = { x: car.x, y: car.y, prog: this.parkFix, carry: false };
+    if (this.parkFix >= 1) {
+      this.task = null;
+      this.banner = "КОЛЕСО НА МЕСТЕ — ПОЕХАЛИ!";
+      this.bannerT = 1.8;
+      events.push({ type: "sfx", name: "levelup" });
+      this.startGetaway();
+      return;
+    }
+    // Зомби тянутся к машине, пока герой возится с колесом.
+    this.spawnAcc += dt;
+    while (this.spawnAcc >= 1.15) {
+      this.spawnAcc -= 1.15;
+      if (this.aliveEnemies() >= 14) break;
+      this.spawnEnemy(this.rng() < 0.6 ? "dart" : "wisp", false);
+    }
+  },
+
+
+  /** Туннель зачищен, но бензин на нуле: слить у брошенной машины внизу и залить в свою. Зомби лезут снизу. */
   startTunnelHold(this: Sim, events: SimEvent[]): void {
-    const max = 26;
-    this.tunnelHold = max;
-    this.tunnelHoldMax = max;
+    const car = this.tunnelCar;
+    const cy = car ? car.y : 0;
+    // Брошенная машина ниже нашей, не у самого въезда.
+    let best = -1;
+    let bd = 1e9;
+    for (const [i, c] of TUNNEL_PARKED.entries()) {
+      if (c.y < cy + 260) continue;
+      const d = Math.abs(c.y - (cy + 460));
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    this.tunnelDonor = best;
+    this.tunnelFuel = best >= 0 ? 1 : 2;
+    this.tunnelFix = 0;
+    this.tunnelHold = 1;
+    this.tunnelHoldMax = 1;
     this.tunnelRushT = 9;
-    this.banner = "МОТОР ЗАГЛОХ — ПРИКРОЙ МАШИНУ!";
+    this.banner = best >= 0 ? "БЕНЗИН НА НУЛЕ! СЛЕЙ У МАШИНЫ ВНИЗУ" : "БЕНЗИН НА НУЛЕ!";
     this.bannerT = 2.6;
     this.kick(2, 3);
     this.spawnAcc = 0;
@@ -369,21 +441,38 @@ export const directorMethods = {
 
 
   stepTunnelHold(this: Sim, dt: number, events: SimEvent[]): void {
-    // Мотор заводится, только пока герой прикрывает машину.
     const car = this.tunnelCar;
     const p = this.player;
-    this.tunnelGuard = !car || Math.hypot(p.x - car.x, p.y - car.y) < 170;
-    if (this.tunnelGuard) this.tunnelHold = Math.max(0, this.tunnelHold - dt);
-    if (this.tunnelHold === 0) {
-      // Машина завелась — остальные зомби не успевают.
-      this.banner = "МАШИНА ЗАВЕЛАСЬ!";
-      this.bannerT = 1.8;
-      events.push({ type: "sfx", name: "levelup" });
-      this.beginTunnelLeave();
-      return;
+    const donor = this.tunnelDonor >= 0 ? TUNNEL_PARKED[this.tunnelDonor] : null;
+    const at = this.tunnelFuel === 1 && donor ? { x: donor.x, y: donor.y } : car ? { x: car.x, y: car.y } : { x: p.x, y: p.y };
+    const near = p.alive && !p.dying && Math.hypot(p.x - at.x, p.y - at.y) < 105;
+    this.tunnelGuard = near;
+    if (near) {
+      this.tunnelFix = Math.min(1, this.tunnelFix + dt / (this.tunnelFuel === 1 ? SIPHON_TIME : POUR_TIME));
+      if (this.rng() < dt * 8) this.burst(p.x + Math.cos(p.facing) * 16, p.y + Math.sin(p.facing) * 16, 2, 120, 110, 90, 0.22, 60);
     }
-    // Ровный поток с обоих концов, ближе к концу — гуще.
-    const k = 1 - this.tunnelHold / this.tunnelHoldMax;
+    this.task = { x: at.x, y: at.y, prog: this.tunnelFix, carry: this.tunnelFuel === 2 };
+    if (this.tunnelFix >= 1) {
+      if (this.tunnelFuel === 1) {
+        this.tunnelFuel = 2;
+        this.tunnelFix = 0;
+        this.banner = "НЕСИ БЕНЗИН К СВОЕЙ МАШИНЕ";
+        this.bannerT = 2;
+        events.push({ type: "sfx", name: "pickup" });
+      } else {
+        // Заправили — машина заводится, остальные зомби не успевают.
+        this.tunnelFuel = 0;
+        this.tunnelHold = 0;
+        this.task = null;
+        this.banner = "ЗАПРАВИЛИ — ПОЕХАЛИ!";
+        this.bannerT = 1.8;
+        events.push({ type: "sfx", name: "levelup" });
+        this.beginTunnelLeave();
+        return;
+      }
+    }
+    // Ровный поток снизу, к концу — гуще.
+    const k = Math.min(1, (this.tunnelFuel - 1 + this.tunnelFix) / 2);
     const rate = 0.85 - k * 0.35;
     this.spawnAcc += dt;
     while (this.spawnAcc >= rate) {
@@ -391,7 +480,7 @@ export const directorMethods = {
       if (this.aliveEnemies() >= Math.min(this.enemyCap, 26)) break;
       this.tunnelSpawn(this.pickKind(this.stageT));
     }
-    // Прорыв: пачка бегунов с выезда, за спиной у героя.
+    // Прорыв: пачка бегунов с въезда.
     this.tunnelRushT -= dt;
     if (this.tunnelRushT <= 0) {
       this.tunnelRushT = 8.5;

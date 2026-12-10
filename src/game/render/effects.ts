@@ -938,3 +938,52 @@ export function drawConvoyCar(ctx: CanvasRenderingContext2D, sim: Sim, t: number
   }
   ctx.restore();
 }
+
+
+/**
+ * Что делать руками (колесо в городе, бензин в туннеле): стрелка над целью, пока не начали,
+ * кольцо прогресса, канистра в руках; у машины на парковке — спущенное колесо.
+ */
+export function drawTaskMark(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const city = sim.city;
+  if (sim.street && city && city.getaway >= 0 && sim.parkFix < 1 && !sim.ending) {
+    const car = city.props[city.getaway];
+    if (car) {
+      // Спущенное колесо: тёмная «лепёшка» у заднего колеса со стороны дороги.
+      const bx = car.x - Math.cos(car.ang) * 30 - Math.sin(car.ang) * 22;
+      const by = car.y - Math.sin(car.ang) * 30 * 0.55 + Math.cos(car.ang) * 22 * 0.55;
+      ctx.fillStyle = "rgba(20,18,16,0.8)";
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 6, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const task = sim.task;
+  if (!task) return;
+  const bob = Math.sin(t * 6) * 3;
+  const y = task.y - 74;
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "rgba(10,8,6,0.7)";
+  ctx.beginPath();
+  ctx.arc(task.x, y, 15, 0, Math.PI * 2);
+  ctx.stroke();
+  if (task.prog > 0) {
+    ctx.strokeStyle = "#ffc247";
+    ctx.beginPath();
+    ctx.arc(task.x, y, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, task.prog));
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#ffc247";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(task.x - 9, y - 7 + bob);
+    ctx.lineTo(task.x + 9, y - 7 + bob);
+    ctx.lineTo(task.x, y + 6 + bob);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+  }
+  ctx.restore();
+  if (task.carry) drawJerrycan(ctx, sim.player.x + 14, sim.player.y + 4, 0.7);
+}

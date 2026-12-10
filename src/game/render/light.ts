@@ -202,9 +202,11 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
   const bottom = 110;
   // Цели за краем экрана: боссы, призовые зомби и канистра с бензином в поле.
   const can = sim.convoy?.can;
-  const marks: { x: number; y: number; r: number; boss: boolean; can?: boolean }[] = [];
+  const marks: { x: number; y: number; r: number; boss: boolean; can?: boolean; task?: boolean }[] = [];
   for (const e of sim.enemies) if (e.alive && (e.boss || e.prize)) marks.push({ x: e.x, y: e.y, r: e.r, boss: e.boss });
   if (can) marks.push({ x: can.x, y: can.y - 14, r: 16, boss: false, can: true });
+  // Задание руками (колесо в городе, бензин в туннеле): указатель на цель за краем экрана.
+  if (sim.task) marks.push({ x: sim.task.x, y: sim.task.y, r: 30, boss: false, can: sim.tunnel, task: true });
   for (const e of marks) {
     const sx = w / 2 + (e.x - cam.x) * cam.zoom;
     const sy = h / 2 + (e.y - cam.y) * cam.zoom;
@@ -256,7 +258,7 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
-    const label = e.boss ? "☠" : e.can ? "⛽" : "★";
+    const label = e.boss ? "☠" : e.can ? "⛽" : e.task ? "!" : "★";
     const lx = px - dx * 26;
     const ly = py - dy * 26;
     ctx.strokeText(label, lx, ly);

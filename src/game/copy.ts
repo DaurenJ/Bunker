@@ -173,6 +173,13 @@ const LIVE_EN: Record<string, string> = {
   "ЗАДАНИЕ ВЫПОЛНЕНО": "OBJECTIVE COMPLETE",
   "МОТОР ЗАГЛОХ — ПРИКРОЙ МАШИНУ!": "ENGINE STALLED — GUARD THE CAR!",
   "БЕНЗИН КОНЧИЛСЯ! НАЙДИ КАНИСТРУ": "OUT OF FUEL! FIND A JERRYCAN",
+  "МАШИНА НА ПАРКОВКЕ — ПОМЕНЯЙ КОЛЕСО": "THE CAR IS IN THE PARKING LOT — CHANGE THE TIRE",
+  "Машина на парковке — поменяй колесо": "The car is in the parking lot — change the tire",
+  "БЕНЗИН НА НУЛЕ! СЛЕЙ У МАШИНЫ ВНИЗУ": "NO FUEL! SIPHON IT FROM THE CAR BELOW",
+  "БЕНЗИН НА НУЛЕ!": "NO FUEL!",
+  "НЕСИ БЕНЗИН К СВОЕЙ МАШИНЕ": "BRING THE FUEL TO YOUR CAR",
+  "Слей бензин из машины внизу": "Siphon fuel from the car below",
+  "Неси бензин к своей машине": "Bring the fuel to your car",
   "НЕСИ КАНИСТРУ К МАШИНЕ": "BRING THE JERRYCAN TO THE CAR",
   "ЗАПРАВИЛИ — ПОЕХАЛИ!": "REFUELED — LET'S GO!",
   "ПРОБИТО КОЛЕСО! МЕНЯЙ ЕГО У МАШИНЫ": "FLAT TIRE! CHANGE IT AT THE CAR",
@@ -215,6 +222,8 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (hit) return hit;
   const fuel = /^Заливаешь бензин: (\d+)%$/.exec(text);
   if (fuel) return `Refueling: ${fuel[1]}%`;
+  const siphon = /^Сливаешь бензин: (\d+)%$/.exec(text);
+  if (siphon) return `Siphoning fuel: ${siphon[1]}%`;
   const tire = /^Меняешь колесо: (\d+)%$/.exec(text);
   if (tire) return `Changing the tire: ${tire[1]}%`;
   const eng = /^Мотор заводится: (\d+) с$/.exec(text);
