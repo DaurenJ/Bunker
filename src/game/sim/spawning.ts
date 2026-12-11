@@ -399,7 +399,10 @@ export const spawningMethods = {
     slot.prize = 0;
     // Зомби-солдаты бродят по улицам города (бывший гарнизон блокпоста).
     slot.bridge = false;
-    slot.army = !boss && this.street && (kind === "wisp" || kind === "brute") && this.rng() < 0.18;
+    // Зомби-солдаты везде (город, туннель, остров с военным комплексом, бункер): треть обычных и бегуний —
+    // в каске и разгрузке, чтобы толпа не была одинаковой.
+    const armyChance = kind === "wisp" ? 0.32 : kind === "dart" ? 0.38 : kind === "brute" && this.street ? 0.18 : 0;
+    slot.army = !boss && this.rng() < armyChance;
     slot.mark = 0;
     slot.seen = 0;
     slot.poke = 0;

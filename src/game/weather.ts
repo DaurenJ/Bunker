@@ -8,6 +8,46 @@ export type Weather = { rain: number; fog: number; wind: number; storm: number }
 
 import { asset } from "./asset";
 
+/**
+ * Чайки для острова. Есть картинка sprites/gull.webp (как у вороны: 2 ряда по 4 кадра, клюв вправо) — берём её;
+ * пока нет — кадры вороны, перекрашенные в белый с серой спинкой и тёмными кончиками крыльев.
+ * Считаются один раз, когда загрузилась ворона.
+ */
+let gullImg: HTMLCanvasElement | null = null;
+let gullArt: HTMLImageElement | null = null;
+let gullStarted = false;
+function gull(): HTMLCanvasElement | HTMLImageElement | null {
+  if (!gullStarted && typeof Image !== "undefined") {
+    gullStarted = true;
+    const im = new Image();
+    im.onload = () => (gullArt = im);
+    im.src = asset("sprites/gull.webp");
+  }
+  if (gullArt) return gullArt;
+  if (gullImg || !crowImg || typeof document === "undefined") return gullImg;
+  const c = document.createElement("canvas");
+  c.width = crowImg.width;
+  c.height = crowImg.height;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.drawImage(crowImg, 0, 0);
+  // Тело белое: заливаем силуэт.
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "#f4f3ee";
+  g.fillRect(0, 0, c.width, c.height);
+  // Тени и перья с оригинала — слабо, чтобы читался рисунок крыльев.
+  g.globalCompositeOperation = "multiply";
+  g.globalAlpha = 0.2;
+  g.drawImage(crowImg, 0, 0);
+  // Тёмный контур и кончики крыльев: края силуэта, сдвинутые копии.
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "destination-over";
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) g.drawImage(crowImg, dx, dy);
+  // Жёлтый клюв: справа у головы в каждом кадре не вычислить — оставляем без него.
+  gullImg = c;
+  return c;
+}
+
 /** Вороны: 2 ряда по 4 кадра (взмахи, парение), клюв вправо. */
 let crowImg: HTMLImageElement | null = null;
 let crowStarted = false;
@@ -121,6 +161,8 @@ export function drawWeather(
   zoom: number,
   t: number,
   reduced: boolean,
+  /** На острове вместо ворон — чайки. */
+  island = false,
 ) {
   const calm = reduced ? 0.5 : 1;
 
@@ -194,7 +236,7 @@ export function drawWeather(
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Птицы днём, пока ясно: вороны (картинка), машут крыльями и парят; без картинки — чёрточки.
+  // Птицы днём, пока ясно: вороны (на острове — чайки), машут крыльями и парят; без картинки — чёрточки.
   const dayK = Math.max(0, 1 - light * 2.4) * Math.max(0, 1 - wx.rain * 2) * Math.max(0, 1 - wx.fog * 1.4);
   if (dayK > 0.05) {
     loadCrow();
@@ -224,7 +266,7 @@ export function drawWeather(
         ctx.globalAlpha = Math.min(1, dayK * 1.4);
         ctx.translate(bx, by);
         if (dir < 0) ctx.scale(-1, 1);
-        ctx.drawImage(crowImg, sx, sy, cell, cell, -size / 2, -size / 2, size, size);
+        ctx.drawImage((island && gull()) || crowImg, sx, sy, cell, cell, -size / 2, -size / 2, size, size);
         ctx.restore();
         continue;
       }

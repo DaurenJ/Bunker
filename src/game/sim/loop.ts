@@ -195,6 +195,7 @@ export const loopMethods = {
     this.stepFloaters(dt);
     this.stepZone(dt, events);
     this.stepStory(dt, events);
+    this.stepPops(dt);
     this.bannerT = Math.max(0, this.bannerT - dt);
     if (this.bannerT <= 0) this.banner = "";
     this.warnT = Math.max(0, this.warnT - dt);

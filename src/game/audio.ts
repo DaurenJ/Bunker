@@ -1034,6 +1034,41 @@ export class AudioSys {
     this.noiseBurst(0.07, 0.05, 820, 180, 0.32);
   }
 
+  /** Мультяшное «пиу-у»: зомби улетает звёздочкой — свисток вверх с пружинкой. */
+  boing() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("boing", 0.18)) return;
+    const t = this.now();
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(320, t);
+    o.frequency.exponentialRampToValueAtTime(1500, t + 0.45);
+    // Дрожание, как у пружины.
+    const lfo = this.ctx.createOscillator();
+    const lg = this.ctx.createGain();
+    lfo.frequency.value = 22;
+    lg.gain.value = 40;
+    lfo.connect(lg);
+    lg.connect(o.frequency);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + 0.6);
+    lfo.stop(t + 0.6);
+    o.onended = () => {
+      o.disconnect();
+      lfo.disconnect();
+      lg.disconnect();
+      g.disconnect();
+    };
+    this.blip(t + 0.5, 1800, 0.12, this.sfx, 0.035);
+  }
+
   wind() {
     this.unlock();
     const t = this.now();

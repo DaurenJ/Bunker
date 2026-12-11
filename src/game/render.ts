@@ -9,6 +9,7 @@ import { drawField } from "./render/field";
 import { drawGirl } from "./render/girlArt";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawFinds } from "./render/storyArt";
+import { drawPops } from "./render/comic";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
 import { drawCovers } from "./render/props";
@@ -115,6 +116,7 @@ export function renderWorld(
   drawBolts(ctx, sim);
   drawParticles(ctx, sim);
   drawFloaters(ctx, sim);
+  drawPops(ctx, sim);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Экранные слои — плавные градиенты, растянутые на весь экран: простого сглаживания хватает.
@@ -135,7 +137,7 @@ export function renderWorld(
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
-  else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced);
+  else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced, !sim.indoors && !sim.ship);
   drawGrade(ctx, sim, cam, w, h, t, reduced);
   drawScreenFx(ctx, sim, w, h, t, reduced);
   // Приезд на поле: пока земля готовится — чёрный экран, потом мягко проявляется.

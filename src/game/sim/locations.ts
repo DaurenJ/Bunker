@@ -86,6 +86,8 @@ export const locationsMethods = {
     if (!this.bunkerWait) {
       this.bunkerWait = true;
       this.fixT = 0;
+      // Знакомство с Верой: она выходит чинить дверь.
+      this.storyEvent("door");
     }
     const near = this.player.y > TUNNEL_B - 110 && Math.abs(this.player.x) < 72;
     if (!near) return;

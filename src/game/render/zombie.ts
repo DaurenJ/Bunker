@@ -2,7 +2,7 @@ import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
-import { drawZombie1, drawZombie1Corpse, drawZombiePile, zombieArtFor } from "./zombieArt";
+import { drawZombie1, drawZombie1Corpse, drawZombieFrame, drawZombiePile, zombieArtFor } from "./zombieArt";
 
 /** Боссы с нарисованными кадрами (остальные пока рисуются кодом). */
 const BOSS_ART = new Set(["howler", "elite", "titan", "hydra", "core"]);
@@ -2268,6 +2268,45 @@ function easeOut(u: number) {
 
 /** Одно тело. Всё считается по возрасту: падение, подскок, судороги, отлетевшая голова, таяние. */
 function drawCorpse(ctx: Ctx, c: CorpseView, t: number, lod: number) {
+  // Улетает звёздочкой: по дуге от героя, кувыркаясь и уменьшаясь, в конце — искорка.
+  if (c.fly && zombieArtFor(c.kind)) {
+    const u = c.age / c.life;
+    const dx = Math.cos(c.dir);
+    const dy = Math.sin(c.dir);
+    const dist = c.age * 520;
+    const up = Math.sin(Math.min(1, u * 1.1) * Math.PI) * 140 + u * 120;
+    const x = c.x + dx * dist;
+    const y = c.y + dy * dist * 0.6 - up;
+    const sc = Math.max(0.05, 1 - u * 0.9);
+    if (u < 0.82) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(c.age * 15 * (dx < 0 ? -1 : 1));
+      ctx.scale(sc, sc);
+      ctx.translate(-x, -y);
+      drawZombieFrame(ctx, c.kind, "hurt", 0, x, y + c.r, c.r, dx < 0);
+      ctx.restore();
+    }
+    if (u > 0.72) {
+      // Искорка «дзынь» там, где он скрылся.
+      const k = Math.min(1, (u - 0.72) / 0.28);
+      const s = 14 * Math.sin(k * Math.PI);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(k * 2);
+      ctx.fillStyle = "#fff6c0";
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const r = i % 2 === 0 ? s : s * 0.32;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
   if ((!c.boss || BOSS_ART.has(c.kind)) && zombieArtFor(c.kind)) {
     // лужа под телом — как у остальных; у тающих (уровни с останками) розовая, у золотого золотая
     const pu = easeOut(clamp01(c.age / 1.0));
