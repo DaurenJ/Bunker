@@ -403,6 +403,18 @@ export const spawningMethods = {
     // в каске и разгрузке, чтобы толпа не была одинаковой.
     const armyChance = kind === "wisp" ? 0.32 : kind === "dart" ? 0.38 : kind === "brute" && this.street ? 0.18 : 0;
     slot.army = !boss && this.rng() < armyChance;
+    // Смешные облики у обычных зомби и бегуний; толстяк иногда с уточкой-кругом.
+    slot.look = undefined;
+    if (!boss && !slot.army) {
+      const r = this.rng();
+      if (kind === "wisp" || kind === "dart") {
+        if (r < 0.2) slot.look = "guy";
+        else if (r < 0.28) slot.look = "tourist";
+        else if (r < 0.36) slot.look = "office";
+        else if (r < 0.43) slot.look = "chicken";
+        else if (r < 0.48) slot.look = "duck";
+      } else if (kind === "brute" && r < 0.25) slot.look = "duck";
+    }
     slot.mark = 0;
     slot.seen = 0;
     slot.poke = 0;

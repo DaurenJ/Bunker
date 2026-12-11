@@ -1537,6 +1537,7 @@ function drawBlock(
 type ZombieView = {
   /** Зомби-солдат: рисуется своими кадрами. */
   army?: boolean;
+  look?: string;
   x: number;
   y: number;
   vx: number;
@@ -1647,7 +1648,7 @@ export function drawZombie(ctx: CanvasRenderingContext2D, e: ZombieView, t: numb
   const jaw = (cyc < 0.62 ? cyc / 0.62 : Math.max(0, 1 - (cyc - 0.62) / 0.12)) * near;
   // Обычный зомби — нарисованными кадрами.
   // Нарисованные виды; из боссов — Крикунья и солдат-вожак.
-  const art = e.army && zombieArtFor("army") ? "army" : e.kind;
+  const art = e.look && zombieArtFor(e.look) ? e.look : e.army && zombieArtFor("army") ? "army" : e.kind;
   if ((!e.boss || BOSS_ART.has(e.kind)) && !e.prize && zombieArtFor(art) && drawZombie1(ctx, art, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, r: e.r, speed: pace, flash: e.flash, phase: e.phase, bite: e.bite ?? 0, hide: e.hide ?? 0, burn: e.burn, mark: e.mark, cd: e.cd }, t, px, py, near)) return;
   const cy0 = e.y - lift * 0.3;
 
