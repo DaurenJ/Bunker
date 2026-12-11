@@ -17,9 +17,12 @@ await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.ene
 await page.waitForTimeout(800);
 console.log("PUSH", await page.evaluate(() => { const s = window.__engine.sim; return JSON.stringify({ x: Math.round(s.player.x), y: Math.round(s.player.y), walls: s.covers.filter((c) => c.prop === -20).length }); }));
 // зомби с севера идут к герою, стоящему южнее бункера
-await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; p.x = 0; p.y = 110; for (let i = 0; i < 5; i++) s.spawnEnemy("wisp", false, { x: -60 + i * 30, y: -200 }); window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 0; p.y = 110; }, 30); });
-await page.waitForTimeout(2500); await shot(0);
-console.log("ZOMBIES", await page.evaluate(() => JSON.stringify(window.__engine.sim.enemies.filter((e) => e.alive).map((e) => [Math.round(e.x), Math.round(e.y)]))));
+await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; p.x = 0; p.y = 110; window.__ids = []; for (let i = 0; i < 5; i++) { const e = s.spawnEnemy("wisp", false, { x: -60 + i * 30, y: -200 }); if (e) window.__ids.push(e.gid); } window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 0; p.y = 110; }, 30); });
+for (let k = 0; k < 4; k++) {
+  await page.waitForTimeout(1500);
+  console.log("ZOMBIES", await page.evaluate(() => JSON.stringify(window.__engine.sim.enemies.filter((e) => e.alive && window.__ids.includes(e.gid)).map((e) => [Math.round(e.x), Math.round(e.y)]))));
+}
+await shot(0);
 await page.evaluate(() => { clearInterval(window.__hold); const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; window.__hold = setInterval(() => { const p = s.player; p.hp = p.maxHp; p.x = -680; p.y = -100; }, 30); });
 await page.waitForTimeout(1500); await shot(1);
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
