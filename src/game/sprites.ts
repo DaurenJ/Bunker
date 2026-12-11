@@ -10,6 +10,7 @@ import { loadSmallArt } from "./city/smallArt";
 import { loadGirlArt } from "./render/girlArt";
 import { loadGunnerArt } from "./render/gunnerArt";
 import { loadFieldArt } from "./render/fieldArt";
+import { loadShoreArt } from "./render/shoreArt";
 import { loadZombieArt } from "./render/zombieArt";
 import { loadHeli, loadHeroCar, loadTunnelPile, loadWrecks } from "./render/heroCar";
 import { loadFireArt } from "./render/fire";
@@ -67,6 +68,7 @@ export function loadArt() {
   loadGirlArt();
   loadGunnerArt();
   loadFieldArt();
+  loadShoreArt();
   loadZombieArt();
   pending = (async () => {
     const [grass, coin, sack, bullet] = await Promise.all([
