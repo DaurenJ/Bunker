@@ -648,7 +648,7 @@ export function paintTurret(
   // Ствол смотрит вбок — механик сидит сбоку за куполом, лицом к цели (свои кадры: покой и стрельба).
   const side = gunner && Math.abs(fx) > 0.72;
   const sideFrame = kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : Math.floor(t * 2) % 2;
-  if (gunner && !up && !side) (gunner && !up) seatAt("front", hx - fx * 3 * gs, hy - 5 * gs);
+  if (gunner && !up && !side) seatAt("front", hx - fx * 3 * gs, hy - 5 * gs);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
