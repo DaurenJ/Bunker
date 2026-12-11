@@ -122,11 +122,9 @@ export function MainMenu({
   sfx: Sfx;
 }) {
   const meta = useGameStore((s) => s.meta);
-  const patch = useGameStore((s) => s.patchSettings);
   const lang = meta.settings.lang;
   const ru = lang === "ru";
   const dailyBadge = useDailyBadge();
-  const rec = meta.records[Math.min(meta.threat, meta.threatMax)];
   const canBuy = PERKS.some((p) => perkLv(meta.perks, p.id) < p.max && meta.tokens >= perkCostFor(p.id, perkLv(meta.perks, p.id)));
   const click = (f: () => void) => () => {
     sfx.click?.();
@@ -144,14 +142,10 @@ export function MainMenu({
               {fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
             </button>
           ) : null}
-          <button type="button" className="glass icon-btn font-cond text-sm font-bold uppercase" onClick={click(() => patch({ lang: ru ? "en" : "ru" }))}>
-            {ru ? "EN" : "RU"}
-          </button>
         </div>
       </div>
 
       <div className="relative my-auto flex flex-col items-center py-6 text-center short:py-1">
-        <div className="rise-in font-cond text-xs uppercase tracking-[0.5em] text-accent sm:text-sm">{ru ? "Выживание · 12 уровней" : "Survival · 12 stages"}</div>
         <h1 className="title-fire rise-in mt-2 font-display text-[44px] uppercase leading-[0.95] sm:text-7xl short:mt-0 short:text-[40px]" style={{ animationDelay: "60ms" }}>
           {ru ? (
             <>
@@ -166,9 +160,6 @@ export function MainMenu({
             </>
           )}
         </h1>
-        <p className="rise-in mt-3 max-w-sm text-sm text-muted sm:text-base short:hidden" style={{ animationDelay: "120ms" }}>
-          {t("tagline", lang)}
-        </p>
 
         <div className="rise-in mt-8 flex w-full max-w-xs flex-col gap-3 short:mt-3 short:gap-2" style={{ animationDelay: "180ms" }}>
           {saveStage ? (
@@ -201,7 +192,7 @@ export function MainMenu({
             {ru ? "Улучшения" : "Upgrades"}
             {canBuy ? <span className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-accent-2 shadow-[0_0_10px_#ffc247] pulse-soft" /> : null}
           </button>
-          <div className={cn("grid gap-2", onStory ? "grid-cols-5" : "grid-cols-4")}>
+          <div className="grid grid-cols-3 gap-2">
             <button type="button" className={cn("btn-ghost relative !h-12 !px-0 flex-col !gap-0.5 !text-[10px]", dailyBadge ? "border-accent-2/60" : "")} onClick={click(onDaily)}>
               <CalendarCheck className="size-4" />
               {ru ? "Задания" : "Daily"}
@@ -211,16 +202,6 @@ export function MainMenu({
               <Trophy className="size-4" />
               {ru ? "Награды" : "Awards"}
             </button>
-            <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onHowTo)}>
-              <BookOpen className="size-4" />
-              {ru ? "Как играть" : "How to"}
-            </button>
-            {onStory ? (
-              <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onStory)}>
-                <Film className="size-4" />
-                {ru ? "История" : "Story"}
-              </button>
-            ) : null}
             <button type="button" className="btn-ghost !h-12 !px-0 flex-col !gap-0.5 !text-[10px]" onClick={click(onSettings)}>
               <Cog className="size-4" />
               {ru ? "Опции" : "Options"}
@@ -228,22 +209,6 @@ export function MainMenu({
           </div>
         </div>
       </div>
-
-      {/* Рекорды */}
-      <div className="rise-in relative mx-auto grid w-full max-w-md grid-cols-3 gap-2 short:hidden" style={{ animationDelay: "260ms" }}>
-        <MiniStat label={ru ? "Рекорд" : "Best"} value={(rec?.score ?? 0).toLocaleString()} />
-        <MiniStat label={ru ? "Дальше всех" : "Furthest"} value={`${Math.max(1, rec?.stage ?? 1)}/${SHOWN_STAGES}`} />
-        <MiniStat label={ru ? "Убито" : "Killed"} value={meta.life.kills.toLocaleString()} />
-      </div>
-    </div>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="glass rounded-xl px-2 py-2 text-center">
-      <div className="truncate font-cond text-[10px] uppercase tracking-[0.12em] text-muted sm:tracking-[0.16em]">{label}</div>
-      <div className="mt-0.5 font-display text-base tabular-nums text-fg sm:text-lg">{value}</div>
     </div>
   );
 }
@@ -435,7 +400,7 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
 
 /* ───────────────────────── Настройки ───────────────────────── */
 
-export function SettingsOverlay({ onBack }: { onBack: () => void }) {
+export function SettingsOverlay({ onBack, onHowTo, onStory }: { onBack: () => void; onHowTo?: () => void; onStory?: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const settings = useGameStore((s) => s.meta.settings);
   const patch = useGameStore((s) => s.patchSettings);
@@ -465,6 +430,23 @@ export function SettingsOverlay({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       </div>
+      {/* «Как играть» и «История» переехали сюда из главного меню. */}
+      {onHowTo || onStory ? (
+        <div className="mt-3 grid w-full grid-cols-2 gap-2">
+          {onHowTo ? (
+            <button type="button" className="btn-ghost !h-11 w-full !text-xs" onClick={onHowTo}>
+              <BookOpen className="size-4" />
+              {lang === "ru" ? "Как играть" : "How to play"}
+            </button>
+          ) : null}
+          {onStory ? (
+            <button type="button" className="btn-ghost !h-11 w-full !text-xs" onClick={onStory}>
+              <Film className="size-4" />
+              {lang === "ru" ? "История" : "Story"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <BackButton onClick={onBack} lang={lang} />
     </Panel>
   );

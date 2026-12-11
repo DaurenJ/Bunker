@@ -45,11 +45,13 @@ export const heroMethods = {
     }
     // Здание бункера — сплошное: обойти можно, пройти и простреливать насквозь — нет, за ним можно спрятаться.
     // Невидимые круги по основанию нарисованного здания (≈ 190×120 на земле).
-    // Слева у двери (x ≈ −48) передний ряд не ставим: туда герой заходит внутрь.
-    const wallAt = (x: number, y: number) =>
-      this.covers.push({ alive: true, x: BUNKER_X + x, y: BUNKER_Y + y, r: 26, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid: true, prop: -20 });
+    // Дверь (слева, x ≈ −48) — тоже стена, пока закрыта: открывается только когда герой заходит внутрь
+    // (locations.ts, ride «door» убирает её круги, prop −21).
+    const wallAt = (x: number, y: number, prop = -20) =>
+      this.covers.push({ alive: true, x: BUNKER_X + x, y: BUNKER_Y + y, r: 26, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid: true, prop });
     for (const y of [-54, -20]) for (const x of [-66, -33, 0, 33, 66]) wallAt(x, y);
     for (const x of [12, 44, 72]) wallAt(x, 12);
+    for (const x of [-72, -44, -18]) wallAt(x, 12, -21);
     // Укрытия кольцом не должны торчать из здания.
     for (const c of this.covers) if (!c.wall && Math.abs(c.x - BUNKER_X) < 110 && c.y > BUNKER_Y - 90 && c.y < BUNKER_Y + 60) c.alive = false;
     this.placeTrees();
