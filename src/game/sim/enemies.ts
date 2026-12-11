@@ -1,5 +1,5 @@
 import { stageDef } from "../stages";
-import { clampDisk, BUNKER_B, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
+import { clampDisk, BUNKER_B, BUNKER_X, BUNKER_Y, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 
 // Поведение и движение врагов (stepEnemies)
@@ -41,6 +41,20 @@ export const enemiesMethods = {
       if (car && toCar) {
         ax = car.x + Math.max(-14, Math.min(14, e.x - car.x));
         ay = car.y + Math.max(-34, Math.min(34, e.y - car.y));
+      }
+      // Здание бункера в поле — стена: если оно на пути к цели, обходят его сбоку, а не упираются.
+      if (hunt && !this.indoors && !this.ship && e.kind !== "ape" && Math.abs(e.x - BUNKER_X) < 220 && Math.abs(e.y - BUNKER_Y) < 220) {
+        let blocked = false;
+        for (let k = 1; k <= 6 && !blocked; k++) {
+          const sx = e.x + ((ax - e.x) * k) / 6 - BUNKER_X;
+          const sy = e.y + ((ay - e.y) * k) / 6 - BUNKER_Y;
+          if (Math.abs(sx) < 104 && sy > -96 && sy < 46) blocked = true;
+        }
+        if (blocked) {
+          const side = e.x + ax - 2 * BUNKER_X >= 0 ? 1 : -1;
+          ax = BUNKER_X + side * 140;
+          ay = e.y + (ay > e.y ? 24 : -24);
+        }
       }
       let fx = ax - e.x;
       let fy = ay - e.y;
