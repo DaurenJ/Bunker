@@ -115,7 +115,7 @@ export const lootMethods = {
   },
 
 
-  stepDrops(this: Sim, events: SimEvent[]): void {
+  stepDrops(this: Sim, events: SimEvent[], dt = 1 / 60): void {
     const bodies = this.coop ? [this.player, ...this.allies] : [this.player];
     for (const d of this.drops) {
       if (!d.alive) continue;
@@ -130,7 +130,14 @@ export const lootMethods = {
       for (const p of bodies) {
         if (!p.alive || p.dying || p.away) continue;
         if (this.coop && "connected" in p && !p.connected) continue;
-        if (Math.hypot(d.x - p.x, d.y - p.y) < 28) {
+        // Оружие подбирается рядом, наступать точно не нужно; вблизи само подлетает к герою.
+        const dd = Math.hypot(d.x - p.x, d.y - p.y);
+        if (dd < 130 && dd > 1 && !this.tunnel) {
+          const step = Math.min(dd, 320 * dt);
+          d.x += ((p.x - d.x) / dd) * step;
+          d.y += ((p.y - d.y) / dd) * step;
+        }
+        if (dd < 64) {
           d.alive = false;
           this.grantGun(d.kind);
           events.push({ type: "sfx", name: "pickup" });
@@ -282,15 +289,17 @@ export const lootMethods = {
       if (g.heart) {
         if (p === this.player) {
           const hero = this.player;
-          const close = d < 40 && hero.alive && !hero.dying && hero.hp < hero.maxHp - 0.4;
+          // Аптечка: рядом (не надо наступать и стоять) — подлетает и сразу лечит. Полное здоровье — лежит дальше.
+          const want = hero.alive && !hero.dying && hero.hp < hero.maxHp - 0.4;
+          if (want && d < 130 && d > 1) {
+            const step = Math.min(d, 340 * dt);
+            g.x += (dx / d) * step;
+            g.y += (dy / d) * step;
+          }
+          const close = d < 56 && want;
           if (close) {
-            if (hero.meal !== 2) hero.eat = 0.5;
-            hero.meal = 2;
-            hero.eat -= dt;
-            hero.vx *= 0.12;
-            hero.vy *= 0.12;
-            hero.facing = Math.atan2(g.y - hero.y, g.x - hero.x);
-            if (hero.eat <= 0) {
+            hero.eat = 0;
+            {
               g.alive = false;
               // Аптечка — ровно одно целое сердечко (треть запаса здоровья).
               const gain = Math.min(hero.maxHp / 3, Math.max(0, hero.maxHp - hero.hp));

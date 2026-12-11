@@ -190,7 +190,7 @@ export const loopMethods = {
     this.stepBullets(dt, events);
     this.stirScenery(dt, true);
     this.stepGems(dt, events);
-    this.stepDrops(events);
+    this.stepDrops(events, dt);
     this.stepParticles(dt);
     this.stepFloaters(dt);
     this.stepZone(dt, events);
