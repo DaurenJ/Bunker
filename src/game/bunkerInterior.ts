@@ -1,4 +1,5 @@
 // Интерьер бункера: комнаты, мебель, лампы, следы зомби, выходная дверь и друг.
+import { drawCell, LAB } from "./render/storyArt";
 // Только рисование. Размеры подогнаны под стены из world.ts (внешняя стена на ±500 / -620 / 600,
 // внутренние на x=-190, x=210 и y=-250, проёмы в них — на (−190,30), (210,140), (0,−250) и (0,600)).
 
@@ -1562,6 +1563,8 @@ export function drawBunkerInside(
   loot?: { ration: boolean; crate: boolean; gunL?: boolean; gunR?: boolean },
   /** Расстояние от механика до ближайшего зомби. */
   danger = 1e9,
+  /** Глубины бункера (6-й уровень): следы неудачной эвакуации и лаборатория. */
+  lab = false,
 ) {
   const { l, r, t: top, b } = box;
   // Готовые куски закрывают весь экран сами (в них же тёмная подложка) — заливка нужна только без них.
@@ -1577,6 +1580,7 @@ export function drawBunkerInside(
     if (vis(view, lx - 10, ly - 10, 20, 20)) lamp(ctx, lx, ly, t, i);
   });
 
+  if (lab) labProps(ctx, t, view);
   drawDoor(ctx, b, fix, t, view);
   // Ящик с инструментами механика у двери (за ней, чтобы она стояла впереди).
   if (vis(view, -200, b - 160, 80, 70)) drawItem(ctx, "toolbox", -172, b - 122, 40);
@@ -1585,6 +1589,57 @@ export function drawBunkerInside(
   if (loot?.crate) ammoCrate(ctx, 292, 4);
   if (loot?.gunL) floorGun(ctx, -460, -500);
   if (loot?.gunR) floorGun(ctx, 460, -500);
+}
+
+/**
+ * Следы эвакуации и лаборатории (6-й уровень): капсулы, носилки, чемоданы у шлюза, терминал, перевёрнутый стол.
+ * [картинка, x, y (низ), ширина, зеркально]. Капсула «01» — разбитая, пустая.
+ */
+const LAB_PROPS: [number, number, number, number, boolean][] = [
+  [0, 300, -180, 46, false],
+  [1, 350, -180, 46, false],
+  [1, 400, -180, 46, false],
+  [6, 455, -150, 40, false],
+  [4, 300, 330, 64, false],
+  [5, 420, 300, 62, true],
+  [2, 40, 520, 64, false],
+  [3, -90, 545, 56, false],
+  [3, 110, 560, 50, true],
+  [2, -400, 330, 60, true],
+];
+
+function labProps(ctx: Ctx, t: number, view?: View) {
+  for (const [k, x, y, w, flip] of LAB_PROPS) {
+    if (!vis(view, x - w, y - w * 2.2, w * 2, w * 2.4)) continue;
+    // Тень под предметом.
+    ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 2, w * 0.45, w * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawCell(ctx, "lab", LAB[k]!, x, y, w, flip);
+  }
+  // Табличка «01» над разбитой капсулой и мигающий свет терминала.
+  const [cx, cy] = [LAB_PROPS[0]![1], LAB_PROPS[0]![2]];
+  if (vis(view, cx - 30, cy - 120, 60, 40)) {
+    ctx.save();
+    ctx.font = "700 11px Roboto, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255, 210, 90, 0.9)";
+    ctx.fillText("01", cx, cy - 98);
+    ctx.restore();
+  }
+  const [tx, ty] = [LAB_PROPS[4]![1], LAB_PROPS[4]![2]];
+  if (vis(view, tx - 60, ty - 90, 120, 100)) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const a = 0.18 + 0.12 * Math.sin(t * 5);
+    const g = ctx.createRadialGradient(tx, ty - 50, 4, tx, ty - 50, 60);
+    g.addColorStop(0, `rgba(90, 255, 140, ${a.toFixed(3)})`);
+    g.addColorStop(1, "rgba(90, 255, 140, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(tx - 60, ty - 110, 120, 120);
+    ctx.restore();
+  }
 }
 
 /** Лампы на потолке: x, y и радиус светлого пятна на полу. */

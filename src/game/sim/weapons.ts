@@ -543,6 +543,8 @@ export const weaponsMethods = {
       }
       const stats = this.turretStats(t.level);
       if (t.rise < 1) continue;
+      // Перегрев или разбита Сгустком — молчит.
+      if (this.gunJam > 0 || this.turretDown) continue;
       const best = this.closest(t.x, t.y, stats.range, true);
       if (!best) continue;
       t.ang = Math.atan2(best.y - t.y, best.x - t.x);

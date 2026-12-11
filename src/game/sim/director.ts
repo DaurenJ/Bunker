@@ -75,6 +75,7 @@ export const directorMethods = {
 
     if (this.phase === "boss") {
       if (!this.bossAlive) {
+        this.storyBossDown();
         if (this.stageN >= STAGE_COUNT) {
           this.cleared = true;
           this.finishGrade();
@@ -332,8 +333,7 @@ export const directorMethods = {
       this.intro = 3;
       this.introT = 0;
       this.introHold = { x: p.x, y: p.y };
-      this.banner = "РАЦИЯ: «ЭВАКУАЦИЯ ИЗ БУНКЕРА!»";
-      this.bannerT = RADIO_TIME;
+      this.storyEvent("radio1");
       p.vx = 0;
       p.vy = 0;
       p.facing = Math.PI / 2;
@@ -361,6 +361,7 @@ export const directorMethods = {
         first.army = true;
         this.clearOfHouses(first);
       }
+      this.storyEvent("soldier");
       events.push({ type: "sfx", name: "zgroan", vol: 0.9, big: true });
     }
   },
@@ -444,6 +445,7 @@ export const directorMethods = {
     this.bridgeDown = true;
     this.bridgeT = 0;
     this.task = null;
+    this.storyEvent("bridge");
     const cy = (BRIDGE_GAP0 + BRIDGE_GAP1) / 2;
     for (let i = 0; i < 3; i++) {
       const y = BRIDGE_GAP0 + ((i + 0.5) / 3) * (BRIDGE_GAP1 - BRIDGE_GAP0);
@@ -477,6 +479,7 @@ export const directorMethods = {
     this.spawnAcc = 0;
     this.banner = "МАШИНА НА ПАРКОВКЕ — ПОМЕНЯЙ КОЛЕСО";
     this.bannerT = 2.6;
+    this.storyEvent("park");
     events.push({ type: "sfx", name: "stagger" });
   },
 
@@ -515,6 +518,7 @@ export const directorMethods = {
 
   /** Туннель зачищен, но бензин на нуле: слить у брошенной машины внизу и залить в свою. Зомби лезут снизу. */
   startTunnelHold(this: Sim, events: SimEvent[]): void {
+    this.storyEvent("siphon");
     const car = this.tunnelCar;
     const cy = car ? car.y : 0;
     // Брошенная машина ниже нашей, не у самого въезда.
