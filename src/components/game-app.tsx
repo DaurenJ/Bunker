@@ -271,7 +271,13 @@ export function GameApp() {
           {screen === "perks" ? <PerksOverlay sfx={sfx} onBack={() => go(back)} /> : null}
           {screen === "daily" ? <DailyOverlay sfx={sfx} onBack={() => go(back)} /> : null}
           {screen === "howto" ? <HowToOverlay coarse={coarse} onBack={() => go(back)} /> : null}
-          {screen === "settings" ? <SettingsOverlay onBack={() => go(back)} /> : null}
+          {screen === "settings" ? (
+            <SettingsOverlay
+              onBack={() => go(back)}
+              onHowTo={back === "menu" ? () => go("howto", "menu") : undefined}
+              onStory={back === "menu" ? () => withStory(() => go("menu"), true) : undefined}
+            />
+          ) : null}
           {(screen === "paused" || screen === "menu") && achieveOpen ? (
             <AchievementsOverlay
               onBack={() => {

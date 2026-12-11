@@ -986,6 +986,8 @@ export const locationsMethods = {
         }
       }
     } else if (ride.stage === "door") {
+      // Дверь открылась: её стена больше не мешает зайти.
+      for (const c of this.covers) if (c.prop === -21) c.alive = false;
       const tx = BUNKER_X - 48;
       const ty = BUNKER_Y + 22;
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
