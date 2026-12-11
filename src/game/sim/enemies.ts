@@ -64,6 +64,27 @@ export const enemiesMethods = {
       const dist = Math.hypot(fx, fy) || 1;
       fx /= dist;
       fy /= dist;
+      // Упёрся (в здание, ящик, дерево) и почти не двигается — немного идёт боком, чтобы обойти.
+      if (!e.boss && hunt && !this.street && e.lx !== undefined && e.ly !== undefined && dist > 70 && e.gag <= 0) {
+        const moved = Math.hypot(e.x - e.lx, e.y - e.ly);
+        if (moved < e.speed * dt * 0.25) e.stuckT = (e.stuckT ?? 0) + dt;
+        else e.stuckT = Math.max(0, (e.stuckT ?? 0) - dt * 2);
+        if ((e.stuckT ?? 0) > 0.45 && !(e.slip && e.slip > 0)) {
+          e.slip = 0.8;
+          e.stuckT = 0;
+        }
+      }
+      e.lx = e.x;
+      e.ly = e.y;
+      if (e.slip && e.slip > 0) {
+        e.slip -= dt;
+        const s = e.gid % 2 === 0 ? 1 : -1;
+        const nx = fx * 0.35 - fy * s;
+        const ny = fy * 0.35 + fx * s;
+        const nl = Math.hypot(nx, ny) || 1;
+        fx = nx / nl;
+        fy = ny / nl;
+      }
 
       let tx = fx * e.speed;
       let ty = fy * e.speed;
