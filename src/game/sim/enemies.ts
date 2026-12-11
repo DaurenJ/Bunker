@@ -223,7 +223,8 @@ export const enemiesMethods = {
         }
       } else if (e.kind === "howler" && e.boss) {
         const cycle = e.phase % 7;
-        const cloaked = cycle > 4.6;
+        // Невидимым не кусает (enemies: canScratch); вблизи героя проявляется — удар должен быть виден.
+        const cloaked = cycle > 4.6 && dist > e.r + PLAYER_R + 60;
         e.hide = cloaked ? 1 : 0;
         if (cloaked) {
           tx = fx * e.speed * 2.1;
@@ -580,7 +581,7 @@ export const enemiesMethods = {
 
       if (e.bite > 0) e.bite = Math.max(0, e.bite - dt);
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
-      const canScratch = touching && !e.prize && e.hide < 2 && e.bite <= 0 && !(e.kind === "ape" && e.phase >= 1);
+      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.kind === "ape" && e.phase >= 1);
       if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);

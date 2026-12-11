@@ -374,6 +374,9 @@ export class Sim {
   /** Мультяшные надписи над убитыми (sim/comic.ts). */
   pops: Pop[] = [];
 
+  /** Откуда прилетел последний удар по герою (красное кольцо, render/comic.ts). */
+  hurtFrom: { x: number; y: number; t: number } | null = null;
+
   /** Пулемёт перегрелся (8-й уровень): сколько ещё молчит. */
   gunJam = 0;
 

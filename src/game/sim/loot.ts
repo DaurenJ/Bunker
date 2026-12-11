@@ -35,7 +35,12 @@ export const lootMethods = {
       if (fromX != null && fromY != null && Math.hypot(fromX - body.x, fromY - body.y) > 1) {
         this.hurtMarks.push({ a: Math.atan2(fromY - body.y, fromX - body.x), t: 0.9 });
         if (this.hurtMarks.length > 4) this.hurtMarks.shift();
+        // Кто ударил — красное кольцо на месте удара: чтобы урон никогда не был «непонятно откуда».
+        this.hurtFrom = { x: fromX, y: fromY, t: 0.7 };
+        for (const e of this.enemies) if (e.alive && Math.hypot(e.x - fromX, e.y - fromY) < 4) e.flash = Math.max(e.flash, 0.3);
       }
+      // Над героем — «АЙ!» и минус сердце.
+      this.pops.push({ x: body.x, y: body.y - 70, t: 0, text: this.lang === "en" ? "OUCH! −♥" : "АЙ! −♥", hue: 5, rot: (this.rng() - 0.5) * 0.3, big: false });
     }
     // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
     body.iframes = body === this.player ? HURT_IFRAMES : 0.95;
