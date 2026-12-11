@@ -1746,7 +1746,8 @@ function bakeRooms(tx: number, ty: number, q: number, walls: number): HTMLCanvas
 
 function floorGun(ctx: Ctx, x: number, y: number) {
   ctx.save();
-  if (itemShadow(ctx, x, y + 8, 24) && drawRot(ctx, "rifle", x, y, 56, -0.35)) {
+  // Лежит пулемёт (его и даёт): картинка пулемёта, а не автомата.
+  if (itemShadow(ctx, x, y + 8, 24) && drawRot(ctx, "mg", x, y, 60, -0.35)) {
     ctx.restore();
     return;
   }
@@ -1773,7 +1774,7 @@ function itemShadow(ctx: Ctx, x: number, y: number, rx: number): boolean {
   return true;
 }
 
-function drawRot(ctx: Ctx, n: "rifle", x: number, y: number, w: number, a: number): boolean {
+function drawRot(ctx: Ctx, n: "rifle" | "mg", x: number, y: number, w: number, a: number): boolean {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
