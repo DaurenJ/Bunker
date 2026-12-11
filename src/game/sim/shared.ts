@@ -124,6 +124,8 @@ export type Enemy = {
   kind: EnemyKind;
   /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
   army?: boolean;
+  /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy. */
+  look?: string;
   /** Идёт по мосту на остров (пока за берегом — не прижимается к краю острова). */
   bridge?: boolean;
   x: number;
