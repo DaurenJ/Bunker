@@ -168,23 +168,11 @@ const LevelBadge = memo(function LevelBadge({ level, xp }: { level: number; xp: 
 const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
   const hud = useGameStore(useShallow((s) => ({ phase: s.hud.phase, left: s.hud.left, stage: s.hud.stage, stageName: s.hud.stageName, threat: s.hud.threat, goal: s.hud.goal, car: s.hud.car })));
   const ru = lang === "ru";
-  const boss = hud.phase === "boss" || hud.phase === "warn";
-  const total = Math.max(1, hud.left + 0);
-  const maxRef = useRef({ stage: 0, max: 1 });
-  if (maxRef.current.stage !== hud.stage || hud.left > maxRef.current.max) maxRef.current = { stage: hud.stage, max: Math.max(1, hud.left) };
-  const prog = hud.phase === "wave" && hud.left > 0 ? 1 - total / Math.max(1, maxRef.current.max) : boss ? 1 : 1;
+  // Полосы прогресса уровня нет — остаются задание и событие уровня.
   // Машина на поле — в левом углу под счётом (CarDock), центр экрана свободен.
   if (hud.car) return null;
   return (
     <div className="flex min-w-0 flex-col items-center">
-      {hud.phase === "wave" && hud.left > 0 ? (
-        <div className="mt-1.5 flex w-28 items-center gap-1.5 sm:w-36">
-          <div className="bar-track h-1.5 flex-1 rounded-full">
-            <div className="bar-fill rounded-full" style={{ width: `${Math.max(0, Math.min(1, prog)) * 100}%`, background: "linear-gradient(90deg,#ff6a2a,#ffc247)" }} />
-          </div>
-          <span className="font-mono text-[10px] tabular-nums text-muted text-stroke">{hud.left}</span>
-        </div>
-      ) : null}
       {hud.phase === "warn" ? (
         <div className="mt-1.5 font-cond text-xs font-bold uppercase tracking-[0.2em] text-danger pulse-soft text-stroke">{ru ? "Босс близко" : "Boss incoming"}</div>
       ) : null}
