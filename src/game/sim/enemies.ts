@@ -52,8 +52,9 @@ export const enemiesMethods = {
         }
         if (blocked) {
           const side = e.x + ax - 2 * BUNKER_X >= 0 ? 1 : -1;
+          // Идут к углу здания с той стороны, где цель: вдоль стены, а потом уже к ней.
           ax = BUNKER_X + side * 140;
-          ay = e.y + (ay > e.y ? 24 : -24);
+          ay = BUNKER_Y + (ay > e.y ? 80 : -130);
         }
       }
       let fx = ax - e.x;
