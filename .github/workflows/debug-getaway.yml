@@ -1,0 +1,21 @@
+# Временная проверка (ветка debug-getaway): проходит город в браузере и пишет ошибки в лог.
+name: Debug getaway freeze
+on:
+  push:
+    branches: [debug-getaway2]
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:playables
+      - run: |
+          npx vite preview --config playables/vite.config.ts > preview.log 2>&1 &
+          sleep 6
+          node scripts/repro-getaway.mjs

@@ -73,6 +73,8 @@ export function GameApp() {
       if (canvas && !engineRef.current) {
         const engine = new PulsarEngine(canvas);
         engineRef.current = engine;
+        (window as any).__engine = engine;
+        (window as any).__store = useGameStore;
         engine.applySettings();
         const y = yt();
         if (y?.system) {
