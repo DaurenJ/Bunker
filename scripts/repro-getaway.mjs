@@ -9,7 +9,7 @@ await page.evaluate(() => { localStorage.setItem("bunker.prologue", "1"); });
 await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
-await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(6); });
+await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(7); });
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 60 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.waitForTimeout(3000);
 console.log(await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.convoy = null; s.placeTurret(1); const t = s.turrets.find((q) => q.alive); return JSON.stringify({ t: t && [t.x, t.y], gunner: s.turretGunner(), indoors: s.indoors }); }));
