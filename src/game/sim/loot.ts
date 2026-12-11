@@ -4,6 +4,9 @@ import type { Sim } from "./core";
 import type { WeaponId } from "../types";
 
 // Урон герою, добыча, кристаллы
+/** Сколько секунд герой мигает и неуязвим после удара. */
+const HURT_IFRAMES = 2;
+
 export const lootMethods = {
 
   hurtPlayer(this: Sim, dmg: number, events: SimEvent[], fromX?: number, fromY?: number): void {
@@ -35,7 +38,7 @@ export const lootMethods = {
       }
     }
     // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
-    body.iframes = body === this.player ? 1.4 : 0.95;
+    body.iframes = body === this.player ? HURT_IFRAMES : 0.95;
     body.hurtT = 0.42;
     this.burst(body.x, body.y, 8, 240, 220, 200, 0.28, 120);
     events.push({ type: "sfx", name: "hurt", big: body === this.player && body.hp <= body.maxHp / 3 + 1e-6 });

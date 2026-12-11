@@ -555,8 +555,8 @@ export const enemiesMethods = {
           e.ky -= fy * 160;
         }
         if (hunt.iframes <= 0) {
+          // Неуязвимость после удара не урезаем: герой мигает ~2 с и за это время не получает новый урон.
           this.hurtBody(hunt, e.dmg * (e.boss ? 1 : 0.7), events, e.x, e.y);
-          hunt.iframes = Math.min(hunt.iframes, e.boss ? 0.7 : 0.36);
         }
       }
       if (e.kind === "ape" && e.phase < 1 && touching && !this.bladeTouches(e)) {
