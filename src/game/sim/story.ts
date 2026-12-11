@@ -104,15 +104,21 @@ export const STORY: Record<string, Cue[]> = {
 
 /** Находки на земле: что, на каком этапе, через сколько секунд боя появляется и что о ней сказано. */
 const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; en: string }[] = [
-  { stage: 1, at: 6, icon: ITEM.tag, id: "f1", ru: "Жетон: «Ряд. Соколов». На обороте: «Маша, я вернусь к субботе».", en: "A dog tag: \"Pvt. Sokolov\". On the back: \"Masha, I'll be back by Saturday\"." },
-  { stage: 2, at: 8, icon: ITEM.phone, id: "f2", ru: "Телефон на капоте. 14 пропущенных от «Мама».", en: "A phone on a car hood. 14 missed calls from \"Mom\"." },
-  { stage: 2, at: 30, icon: ITEM.backpack, id: "f2b", ru: "Детский рюкзак у разбитого автобуса колонны.", en: "A child's backpack by the convoy's wrecked bus." },
-  { stage: 4, at: 18, icon: ITEM.paper, id: "f4", ru: "Табличка: «Опытное поле НИИ. Посторонним вход воспрещён».", en: "A sign: \"Institute test field. No unauthorized entry\"." },
-  { stage: 5, at: 14, icon: ITEM.paper, id: "f5", ru: "Список эвакуации: 40 фамилий, 31 вычеркнута. Последняя — «В. Лаптева», не вычеркнута.", en: "Evacuation list: 40 names, 31 crossed out. The last one, \"V. Lapteva\", isn't." },
-  { stage: 6, at: 12, icon: ITEM.paper, id: "f6", ru: "Журнал охраны: «День 2. Объект 01 проявил активность. Сектор Б закрыт. День 3. Сектор Б не отвечает».", en: "Security log: \"Day 2. Object 01 showed activity. Sector B sealed. Day 3. Sector B not responding\"." },
-  { stage: 7, at: 34, icon: ITEM.photo, id: "f7", ru: "Фото семьи на берегу. Подпись: «Сухая коса, лето».", en: "A family photo on a beach. Caption: \"Dry Spit, summer\"." },
-  { stage: 9, at: 16, icon: ITEM.paper, id: "f9", ru: "Размытый лист из лаборатории: «…образец 01 реагирует на совокупную массу носителей…»", en: "A rain-smeared lab sheet: \"…sample 01 responds to the combined mass of carriers…\"" },
-  { stage: 10, at: 20, icon: ITEM.photo, id: "f10", ru: "Фото персонала НИИ у капсулы «01». Одно лицо зачёркнуто.", en: "A photo of the institute staff by capsule \"01\". One face is scratched out." },
+  { stage: 1, at: 6, icon: ITEM.tag, id: "f1", ru: "Жетон: «Ряд. Соколов». На обороте: «Если я зомби — не обижайся, я кусаюсь не со зла».", en: "A dog tag: \"Pvt. Sokolov\". On the back: \"If I'm a zombie, no hard feelings, I bite with love\"." },
+  { stage: 1, at: 40, icon: ITEM.paper, id: "j1", ru: "Список дел: 1) Купить хлеб. 2) Пережить апокалипсис. 3) Хлеб!!!", en: "To-do: 1) Buy bread. 2) Survive the apocalypse. 3) BREAD!!!" },
+  { stage: 2, at: 8, icon: ITEM.phone, id: "f2", ru: "Телефон. Последнее сообщение: «Мам, зомби — это флешмоб, не переживай». Прочитано.", en: "A phone. Last message: \"Mom, the zombies are a flash mob, don't worry\". Seen." },
+  { stage: 2, at: 30, icon: ITEM.backpack, id: "f2b", ru: "Рюкзак. Внутри бутерброд и записка: «Не есть! Это для зомби, чтобы отстали».", en: "A backpack. Inside: a sandwich and a note: \"Don't eat! It's for the zombies, so they leave me alone\"." },
+  { stage: 2, at: 52, icon: ITEM.paper, id: "j2", ru: "Объявление: «Сдаётся квартира. Соседи тихие, иногда стучат в дверь. Ночью. Головой».", en: "Ad: \"Flat for rent. Quiet neighbours, sometimes knock on the door. At night. With their heads\"." },
+  { stage: 4, at: 18, icon: ITEM.paper, id: "f4", ru: "Табличка: «Опытное поле НИИ. Зомби не кормить — они на диете из учёных».", en: "A sign: \"Institute test field. Do not feed the zombies — they're on a scientist diet\"." },
+  { stage: 4, at: 44, icon: ITEM.backpack, id: "j4", ru: "Рюкзак туриста: шесть банок тушёнки и путеводитель «Остров Кречет: отдых без забот».", en: "A tourist's backpack: six cans of stew and a guidebook \"Krechet Island: a carefree getaway\"." },
+  { stage: 5, at: 14, icon: ITEM.paper, id: "f5", ru: "Список эвакуации: 40 фамилий, 31 вычеркнута. Напротив одной: «опоздал — кормил кота». Последняя, «В. Лаптева», не вычеркнута.", en: "Evacuation list: 40 names, 31 crossed out. Next to one: \"late — was feeding the cat\". The last, \"V. Lapteva\", isn't crossed out." },
+  { stage: 5, at: 40, icon: ITEM.medkit, id: "j5", ru: "Аптечка. Внутри один пластырь с динозавриками. От укуса не поможет. Зато красиво.", en: "A first-aid kit. Inside: one dinosaur band-aid. Won't help with a bite. Looks great though." },
+  { stage: 6, at: 12, icon: ITEM.paper, id: "f6", ru: "Журнал охраны: «День 2. Объект 01 проявил активность. День 3. Сектор Б не отвечает. День 4. Кто-то съел мой обед. Подозреваю объект 01».", en: "Security log: \"Day 2. Object 01 showed activity. Day 3. Sector B not responding. Day 4. Someone ate my lunch. I suspect Object 01\"." },
+  { stage: 7, at: 34, icon: ITEM.photo, id: "f7", ru: "Фото семьи на пляже. Папа в кадре уже зеленоватый. Подпись: «Сухая коса. Папа просто обгорел».", en: "A family beach photo. Dad already looks a bit green. Caption: \"Dry Spit. Dad just got sunburnt\"." },
+  { stage: 8, at: 25, icon: ITEM.tag, id: "j8", ru: "Бейдж: «Лучший сотрудник месяца». Владелец бейджа теперь лучший зомби месяца.", en: "A badge: \"Employee of the Month\". Its owner is now Zombie of the Month." },
+  { stage: 9, at: 16, icon: ITEM.paper, id: "f9", ru: "Размытый лист из лаборатории: «…образец 01 реагирует на совокупную массу носителей… P.S. Кто взял мой степлер?»", en: "A rain-smeared lab sheet: \"…sample 01 responds to the combined mass of carriers… P.S. Who took my stapler?\"" },
+  { stage: 10, at: 20, icon: ITEM.photo, id: "f10", ru: "Фото персонала НИИ у капсулы «01». Одно лицо зачёркнуто, подпись: «не мыл за собой кружку».", en: "A photo of the institute staff by capsule \"01\". One face is scratched out: \"never washed his mug\"." },
+  { stage: 11, at: 15, icon: ITEM.phone, id: "j11", ru: "Телефон зомби. 300 непрочитанных в чате «Мозги на ужин». Последнее: «Кто идёт к бункеру? Там вкусно».", en: "A zombie's phone. 300 unread in the chat \"Brains for dinner\". Latest: \"Who's going to the bunker? Smells tasty\"." },
 ];
 
 const DUR_MIN = 2.6;

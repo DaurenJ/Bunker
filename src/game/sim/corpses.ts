@@ -46,6 +46,9 @@ export const corpsesMethods = {
     // голова отлетает у каждого четвёртого, но не у тяжёлых и не у боссов
     const heavy = e.kind === "brute" || e.kind === "elite" || e.kind === "crawler";
     slot.head = !e.boss && !heavy && !slot.melt && this.rng() < 0.28;
+    // Каждый седьмой улетает звёздочкой — кувыркаясь по дуге за край экрана.
+    slot.fly = !e.boss && !slot.melt && !slot.head && e.kind !== "block" && this.rng() < 0.15;
+    if (slot.fly) slot.life = 1.25;
   },
 
 

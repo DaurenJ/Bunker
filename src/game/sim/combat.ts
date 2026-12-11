@@ -175,6 +175,7 @@ export const combatMethods = {
     const crumb = e.kind === "ape" ? [160, 110, 70] : (crumbs[e.skin] ?? crumbs[0]);
     this.toss(e.x, e.y, e.boss ? 8 : 5, crumb[0], crumb[1], crumb[2]);
     this.leaveCorpse(e);
+    this.comicKill(e, events);
     this.leaveRemains(e);
     if (e.boss) {
       this.bossAlive = false;
