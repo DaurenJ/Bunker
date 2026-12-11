@@ -12,6 +12,8 @@ const DOOR_FIX_TIME = 4.4;
 
 /** Полоса машины героя в городе (доля ширины дороги; минус — сторона парковки). */
 const GETAWAY_LANE = -0.375;
+/** Сколько длится финал после взлёта вертолёта (рассвет + терминал). */
+export const FINALE_TIME = 10;
 
 export const locationsMethods = {
 
@@ -110,6 +112,7 @@ export const locationsMethods = {
   /** Вертолёт забирает героя. Пока корабля нет (SHIP_READY), на этом игра и заканчивается. */
   beginHeli(this: Sim): void {
     if (this.heli) return;
+    this.storyEvent("finale");
     for (const e of this.enemies) e.alive = false;
     const p = this.player;
     this.heroHidden = false;
@@ -240,8 +243,11 @@ export const locationsMethods = {
       p.y = h.y;
       p.facing = -Math.PI / 2;
       // Пока корабль не готов, игра заканчивается победой: герой улетел.
+      // Финал: рассвет, затем экран терминала (HUD, hud.finale) — и только потом итоги.
       if (h.t > 1.7 && !SHIP_READY) {
-        if (!this.cleared) {
+        if (this.finaleT < 0) this.finaleT = 0;
+        this.finaleT += dt;
+        if ((this.finaleT >= FINALE_TIME || this.attract) && !this.cleared) {
           this.cleared = true;
           this.finishGrade();
           this.frozen = true;

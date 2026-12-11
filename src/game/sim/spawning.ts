@@ -27,12 +27,8 @@ export const spawningMethods = {
       }
     }
     if (this.attract || this.indoors) return;
-    if (this.zonePhase === "idle") {
-      if (this.phase === "boss" || this.phase === "clear") return;
-      this.nextZone -= dt;
-      if (this.nextZone <= 0) this.beginZone(events);
-      return;
-    }
+    // Остров больше не сжимается: зона сама не начинается (если сжатие осталось из старого сохранения — доиграет и раскроется).
+    if (this.zonePhase === "idle") return;
     const shrinkTo = 0.4;
     if (this.zonePhase === "shrink") {
       this.zoneAnim = Math.min(1, this.zoneAnim + dt / 2.5);

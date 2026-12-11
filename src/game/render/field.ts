@@ -56,6 +56,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
       { x0: cam.x - halfW - 80, y0: cam.y - halfH - 80, x1: cam.x + halfW + 80, y1: cam.y + halfH + 80 },
       { ration: sim.ration, crate: sim.crate, gunL: sim.gunL, gunR: sim.gunR },
       friendDanger(sim),
+      sim.stageN === 6,
     );
     return;
   }

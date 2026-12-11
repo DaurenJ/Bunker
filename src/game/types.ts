@@ -83,6 +83,10 @@ export type HudSnapshot = {
   nudge: boolean;
   /** Карточка оценки только что пройденного этапа. */
   grade: import("./sim/shared").StageGrade | null;
+  /** Сюжетная реплика внизу экрана: кто, текст, картинка находки, id (для анимации появления). */
+  /** Финал: секунды после взлёта вертолёта (null — не идёт). */
+  finale: number | null;
+  line: { who: import("./sim/story").StoryWho; text: string; icon?: number; id: string } | null;
 };
 
 export type RunStats = {

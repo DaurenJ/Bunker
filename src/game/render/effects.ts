@@ -3,6 +3,7 @@ import { Sim, SLAM_AIR, QUAKE_LIFE } from "../world";
 import { paintTurret } from "../bunker";
 import { nearView } from "./light";
 import { asset } from "../asset";
+import { drawCell, drawVeraWrench, FORT } from "./storyArt";
 
 // Огонь, лампа, турели, клинки, частицы, числа
 /** Предупреждения об ударах босса (красные круги и полосы) убраны — ничего не рисуем. */
@@ -43,12 +44,53 @@ export function drawLamp(ctx: CanvasRenderingContext2D, sim: Sim) {
 }
 
 
+/** Вера без турели (бой со Сгустком): стоит у остова, замахивается ключом на тех, кто подошёл. */
+export function drawVeraFight(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  if (!sim.turretDown || !sim.turretGunner()) return;
+  const v = sim.vera;
+  if (!nearView(sim, v.x, v.y)) return;
+  const frame = v.swing > 0 ? 2 + Math.min(3, Math.floor((1 - v.swing / 0.45) * 4)) : Math.floor(t * 1.6) % 2;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(v.x, v.y, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  drawVeraWrench(ctx, frame, v.x, v.y, v.face < 0);
+}
+
+/**
+ * Укрепления вокруг бункера (обороне с 7-го уровня): мешки и заборы. На 9–10-м южная половина размыта
+ * кислотным дождём, в бою со Сгустком (турель разбита) — порвано всё.
+ */
+const FORTS: [number, number, number, boolean][] = [
+  // [картинка: 0 мешки / 2 забор, x, y, зеркально]
+  [0, -175, -120, false],
+  [2, 0, -205, false],
+  [0, 175, -120, true],
+  [2, -230, 40, true],
+  [2, 230, 40, false],
+  [0, -150, 170, false],
+  [0, 150, 170, true],
+];
+export function drawForts(ctx: CanvasRenderingContext2D, sim: Sim) {
+  if (sim.indoors || sim.stageN < 7 || sim.stageN > 11 || sim.heli) return;
+  for (const [k, x, y, flip] of FORTS) {
+    if (!nearView(sim, x, y)) continue;
+    const broken = (sim.turretDown && sim.turretGunner()) || (sim.stageN >= 9 && y > 0);
+    drawCell(ctx, "fort", FORT[broken ? k + 1 : k], x, y, k === 2 ? 80 : 74, flip);
+  }
+}
+
 export function drawTurrets(ctx: CanvasRenderingContext2D, sim: Sim) {
   const now = performance.now() / 1000;
   // После бункера (в поле) за турелью сидит механик.
   const gunner = sim.turretGunner();
   for (const tr of sim.turrets) {
     if (!tr.alive || !nearView(sim, tr.x, tr.y)) continue;
+    // Сгусток разбил турель: дымящийся остов, Вера рядом с гаечным ключом.
+    if (sim.turretDown && gunner) {
+      drawCell(ctx, "fort", FORT[4], tr.x, tr.y + 26, 70);
+      continue;
+    }
     paintTurret(ctx, tr.x, tr.y, tr.r, tr.ang, tr.level, 1 + Math.floor(tr.level / 2), tr.rise, tr.kick, tr.hurt, tr.hp / Math.max(1, tr.maxHp), now, gunner);
   }
 }

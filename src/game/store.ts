@@ -39,6 +39,8 @@ const EMPTY_HUD: HudSnapshot = {
   car: null,
   nudge: false,
   grade: null,
+  line: null,
+  finale: null,
 };
 
 type GameStore = {

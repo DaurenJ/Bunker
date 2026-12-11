@@ -8,6 +8,7 @@ import { drawGrade, drawPointers, drawScreenFx, drawVignette } from "./render/li
 import { drawField } from "./render/field";
 import { drawGirl } from "./render/girlArt";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
+import { drawFinds } from "./render/storyArt";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
 import { drawCovers } from "./render/props";
@@ -15,7 +16,7 @@ import { drawBunkerWallsFront } from "./render/wallArt";
 import { drawDoorFront } from "./bunkerInterior";
 import { drawPlayer } from "./render/hero";
 import { drawFlameJet, drawGroundFire } from "./render/fire";
-import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks, drawConvoyCar, drawTaskMark, drawConvoyGround, convoyBurntReady } from "./render/effects";
+import { drawTele, drawLamp, drawTurrets, drawOrbit, drawParticles, drawFloaters, drawBolts, drawQuakeGround, drawQuakeWave, drawHurtMarks, drawMissiles, drawRMarks, drawConvoyCar, drawTaskMark, drawConvoyGround, convoyBurntReady, drawForts, drawVeraFight } from "./render/effects";
 
 export { type Cam, CAM_SPAN } from "./render/common";
 export { drawCinema } from "./render/ground";
@@ -77,6 +78,8 @@ export function renderWorld(
   drawWells(ctx, sim, t);
   drawGems(ctx, sim, t);
   drawDrops(ctx, sim, t);
+  drawFinds(ctx, sim, t);
+  drawForts(ctx, sim);
   drawRMarks(ctx, sim, t);
   drawEnemies(ctx, sim, t);
   drawConvoyCar(ctx, sim, t);
@@ -84,6 +87,7 @@ export function renderWorld(
   drawEnemyBullets(ctx, sim);
   drawFriendBullets(ctx, sim, t);
   drawTurrets(ctx, sim);
+  drawVeraFight(ctx, sim, t);
   drawTele(ctx, sim);
   drawOrbit(ctx, sim, t, 0);
   // Струя вверх по экрану — за героем.

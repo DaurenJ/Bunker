@@ -27,6 +27,7 @@ export const wavesMethods = {
     this.tunnelFuel = 0;
     this.task = null;
     this.convoy = null;
+    this.storyStage();
     this.waveBudget = Math.round(waveBudget(n) * this.runMul().budget);
     this.waveSpawned = 0;
     this.spawnAcc = n === 1 ? 0.5 : 0.62;
@@ -150,6 +151,7 @@ export const wavesMethods = {
     this.bossName = name;
     this.banner = name;
     this.bannerT = 2.4;
+    this.storyBossIn();
     this.stageT = 0;
     if (this.stageN === 7) {
       // Вожак на 7-м: меньше и слабее, чем был в финале.

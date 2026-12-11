@@ -49,12 +49,13 @@ import type { CorpsesApi } from "./corpses";
 import type { StyleApi } from "./style";
 import { styleMethods } from "./style";
 import { convoyMethods, type Convoy, type ConvoyApi } from "./convoy";
+import { storyMethods, type StoryApi, type StoryLine } from "./story";
 
 // Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
 // Слияние класса и интерфейса с одним именем — сознательное: так TypeScript знает о методах,
 // которые подключаются к Sim.prototype из соседних файлов (см. Object.assign в конце файла).
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi, ConvoyApi {}
+export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi, ConvoyApi, StoryApi {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sim {
@@ -358,6 +359,33 @@ export class Sim {
 
   banner = "";
 
+  /** Сюжет (sim/story.ts): реплика на экране, очередь, что уже прозвучало, часы этапа, находки на земле. */
+  line: StoryLine | null = null;
+
+  lineQ: StoryLine[] = [];
+
+  said = new Set<string>();
+
+  storyClock = 0;
+
+  storyDone = 0;
+
+  /** Пулемёт перегрелся (8-й уровень): сколько ещё молчит. */
+  gunJam = 0;
+
+  /** Сгусток разбил турель (11-й уровень); через сколько разобьёт. */
+  turretDown = false;
+
+  turretBreakT = -1;
+
+  /** Финал после взлёта вертолёта: секунды (−1 — ещё нет). */
+  finaleT = -1;
+
+  /** Вера без турели: где стоит, замах ключом. */
+  vera = { x: 0, y: 0, swing: 0, cd: 0, face: 1 };
+
+  finds: { x: number; y: number; icon: number; id: string; ru: string; en: string; t: number }[] = [];
+
   bannerT = 0;
 
   zoneR = 1;
@@ -556,4 +584,4 @@ export class Sim {
   }
 }
 
-Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods, convoyMethods);
+Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods, convoyMethods, storyMethods);

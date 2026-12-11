@@ -618,25 +618,6 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
     add(type, Math.cos(a) * rad, Math.sin(a) * rad, a + Math.PI / 2 + (r() - 0.5) * 0.9, wear(type));
   }
 
-  // Аварийная полоса: путь машины-спасения от въезда до выезда расчищен, чтобы в финале она ехала по улице, а не сквозь пробку.
-  if (getaway >= 0) {
-    const car = props[getaway]!;
-    const lane = main.w * 0.375;
-    const path: P[] = [];
-    for (let s = 150; s < main.len; s += 16) {
-      const c = roadAt(main, s);
-      path.push([c.x - c.ty * lane, c.y + c.tx * lane]);
-    }
-    const near = (x: number, y: number, rad: number) => {
-      for (const q of path) if (Math.hypot(q[0] - x, q[1] - y) < rad + 40) return true;
-      return false;
-    };
-    const keep = props.filter((p) => p === car || !(p.solids.length ? p.solids.some((s) => near(s.x, s.y, s.r)) : near(p.x, p.y, 6)));
-    props.length = 0;
-    props.push(...keep);
-    getaway = props.indexOf(car);
-  }
-
   // Концы улиц: у выезда пара брошенных машин сбоку (полоса свободна), остальные перекрыты завалами.
   for (const g of gates) {
     const inward = g.side === 0 ? [0, 1] : g.side === 1 ? [0, -1] : g.side === 2 ? [1, 0] : [-1, 0];
@@ -926,6 +907,25 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       if (!inside(x, y, 50)) continue;
       add("post", x, y, 0, { dmg: 0, size: w, hue: img, solids: [] }, true);
     }
+  }
+
+  // Аварийная полоса (в самом конце, после всех машин и мусора): путь машины-спасения по всей главной улице расчищен, чтобы в финале она ехала по улице, а не сквозь пробку.
+  if (getaway >= 0) {
+    const car = props[getaway]!;
+    const lane = main.w * -0.375; // та же полоса, что GETAWAY_LANE в sim/locations.ts
+    const path: P[] = [];
+    for (let s = 0; s <= main.len; s += 16) {
+      const c = roadAt(main, s);
+      path.push([c.x - c.ty * lane, c.y + c.tx * lane]);
+    }
+    const near = (x: number, y: number, rad: number) => {
+      for (const q of path) if (Math.hypot(q[0] - x, q[1] - y) < rad + 40) return true;
+      return false;
+    };
+    const keep = props.filter((p) => p === car || !(p.solids.length ? p.solids.some((s) => near(s.x, s.y, s.r)) : near(p.x, p.y, 6)));
+    props.length = 0;
+    props.push(...keep);
+    getaway = props.indexOf(car);
   }
 
   return { seed, gen, roads, props, decals, blocks, crossings, lot, hw, hh, gates, walls, getaway, main: 0 };

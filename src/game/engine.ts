@@ -850,6 +850,8 @@ export class PulsarEngine {
       nudge: !this.taught && this.sim.stageN <= 1 && this.mode === "play" && phase === "wave",
       pending: this.sim.offers.size > 0 && this.sim.offers.has(slot),
       grade: this.sim.gradeT > 0 ? this.sim.gradeShow : null,
+      finale: this.sim.finaleT >= 0 ? this.sim.finaleT : null,
+      line: this.sim.line ? { who: this.sim.line.who, text: lang === "ru" ? this.sim.line.ru : this.sim.line.en, icon: this.sim.line.icon, id: this.sim.line.id } : null,
     });
   }
 

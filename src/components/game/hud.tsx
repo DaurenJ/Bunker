@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { CarFront, Flag, Pause, Skull } from "lucide-react";
 import { useGameStore } from "@/game/store";
+import { asset } from "@/game/asset";
 import { t, WEAPON_COPY, type Lang } from "@/game/copy";
 import { cn } from "@/lib/utils";
 import { TokenIcon, UpgradeGlyph } from "./icons";
@@ -89,6 +90,8 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
       {screen !== "levelup" ? (
         <>
           <Banner />
+          <Caption />
+          <Finale />
           <ModReveal />
         </>
       ) : null}
@@ -232,6 +235,80 @@ const BossBar = memo(function BossBar({ lang }: { lang: Lang }) {
           <div className="bar-ticks" style={{ backgroundSize: "25% 100%" }} />
         </div>
       </div>
+    </div>
+  );
+});
+
+// Сюжетная реплика: портрет (Вера, рация) или картинка находки + текст. Внизу экрана, не мешает бою.
+const ITEM_CELLS = [[0, 97], [99, 95], [196, 98], [296, 70], [368, 110], [480, 103], [585, 110], [697, 98]] as const;
+const PORTRAIT: Record<string, string> = {
+  vera: asset("sprites/story/portrait-vera.webp"),
+  veraSmile: asset("sprites/story/portrait-vera-smile.webp"),
+  radio: asset("sprites/story/portrait-radio.webp"),
+};
+const ITEMS_SRC = asset("sprites/story/story-items.webp");
+
+const Caption = memo(function Caption() {
+  const line = useGameStore((s) => s.hud.line);
+  if (!line) return null;
+  const term = line.who === "term";
+  const hero = line.who === "hero";
+  const cell = line.icon !== undefined ? ITEM_CELLS[line.icon] : undefined;
+  const k = 44 / 110;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-[12%] flex justify-center px-3">
+      <div
+        key={line.id}
+        className={cn(
+          "banner-in flex max-w-md items-center gap-2.5 rounded-xl border px-2.5 py-2 shadow-lg backdrop-blur-sm",
+          term ? "border-emerald-500/40 bg-black/85" : "border-white/10 bg-black/65",
+        )}
+      >
+        {cell ? (
+          <div
+            className="h-11 shrink-0"
+            style={{ width: cell[1] * k, backgroundImage: `url(${ITEMS_SRC})`, backgroundSize: `${797 * k}px ${110 * k}px`, backgroundPosition: `-${cell[0] * k}px 0` }}
+          />
+        ) : PORTRAIT[line.who] ? (
+          <img src={PORTRAIT[line.who]} alt="" className="h-11 w-auto shrink-0 rounded-md" draggable={false} />
+        ) : null}
+        <p
+          className={cn(
+            "text-[13px] leading-snug sm:text-sm",
+            term ? "font-mono uppercase tracking-wide text-emerald-300" : hero ? "italic text-white/80" : line.who === "radio" ? "text-amber-100" : "text-white",
+          )}
+        >
+          {line.text}
+        </p>
+      </div>
+    </div>
+  );
+});
+
+// Финал после взлёта вертолёта: рассвет, затемнение, экран терминала бункера.
+const TERM_LINES = {
+  ru: ["ЭВАКУАЦИЯ: ЗАВЕРШЕНА", "ОБЪЕКТ № 01 — СТАТУС: НЕ ОБНАРУЖЕН"],
+  en: ["EVACUATION: COMPLETE", "OBJECT No. 01 — STATUS: NOT FOUND"],
+};
+const Finale = memo(function Finale() {
+  const f = useGameStore((s) => s.hud.finale);
+  const lang = useGameStore((s) => s.meta.settings.lang);
+  if (f === null) return null;
+  const dawn = Math.min(0.6, f / 3.5 * 0.6);
+  const black = Math.max(0, Math.min(1, (f - 3.6) / 0.9));
+  const typed = (txt: string, start: number) => txt.slice(0, Math.max(0, Math.floor((f - start) * 28)));
+  const [a, b] = TERM_LINES[lang === "ru" ? "ru" : "en"];
+  const cursor = Math.floor(f * 2.2) % 2 === 0;
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-0" style={{ opacity: dawn, background: "linear-gradient(to top, rgba(255,150,80,0.9), rgba(255,200,150,0.45) 45%, rgba(170,190,255,0.15))" }} />
+      <div className="absolute inset-0 bg-black" style={{ opacity: black }} />
+      {f > 4.6 ? (
+        <div className="absolute inset-0 flex flex-col items-start justify-center gap-3 px-8 font-mono text-sm uppercase tracking-wide text-emerald-300 sm:text-base">
+          <p>{"> "}{typed(a!, 4.8)}{f < 6.4 && cursor ? "▌" : ""}</p>
+          {f > 6.4 ? <p className="text-emerald-200">{"> "}{typed(b!, 6.6)}{cursor ? "▌" : ""}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 });

@@ -8,11 +8,11 @@ const STEP_MS = 5600;
 
 const TEXT = {
   ru: [
-    "Город пал за одну ночь. По телевизору — только шум.",
+    "Город пал за одну ночь. Последнее, что успели показать: военная колонна идёт к мосту на остров Кречет.",
     "Утром я дошёл до блокпоста на окраине. Солдат там уже не было.",
   ],
   en: [
-    "The city fell in one night. Nothing on TV but static.",
+    "The city fell in one night. The last thing on TV: a military convoy heading for the bridge to Krechet Island.",
     "By morning I reached the checkpoint on the outskirts. The soldiers were gone.",
   ],
 };
