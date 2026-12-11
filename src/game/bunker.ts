@@ -499,7 +499,8 @@ export function paintTurret(
   t: number,
   gunner = false,
 ) {
-  const s = 0.8 + Math.min(1, r / 21) * 0.5;
+  // С механиком турель крупнее: за маленьким куполом она смотрелась бы игрушечной.
+  const s = Math.max(gunner ? 1.35 : 0, 0.8 + Math.min(1, r / 21) * 0.5);
   const out = rise < 1;
   ctx.save();
   if (out) {
@@ -610,18 +611,44 @@ export function paintTurret(
   const shake = rec * Math.sin(t * 61) * 0.7 * s;
   const breath = rec > 0 ? 0 : Math.sin(t * 2.2) * 0.5 * s;
   const lean = Math.max(-0.16, Math.min(0.16, fx * 0.14)) * (up ? -1 : 1);
+  // Механик в росте героя: сидя ≈ 65 единиц, туловище с головой как у героя (стоящий герой ≈ 64). gs — масштаб её смещений.
+  const GK = 1.45;
+  const gs = GK / 0.78;
   const seatAt = (view: "front" | "back" | "side", x: number, y: number, frame = seat) => {
+    // Тень под табуретом.
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 15 * gs, 5 * gs, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.save();
-    ctx.translate(x - fx * 2.4 * rec * s + shake, y - fy * 1.8 * rec * s + breath);
+    ctx.translate(x - fx * 2.4 * rec * gs + shake, y - fy * 1.8 * rec * gs + breath);
     ctx.rotate(view === "side" ? lean * 0.5 : lean);
-    drawGunner(ctx, view, frame, 0, 0, 0.78 * s, view === "side" ? fx < 0 : fx < -0.25);
+    drawGunner(ctx, view, frame, 0, 0, GK, view === "side" ? fx < 0 : fx < -0.25);
     ctx.restore();
+  };
+  // Гильзы при стрельбе: вылетают вбок от ствола, кувыркаясь, и падают.
+  const shells = () => {
+    if (!gunner || rec <= 0) return;
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 5 + i / 3) % 1;
+      const side = fx >= 0 ? -1 : 1;
+      const px = hx + (-fy * 8 + side * (6 + ph * 22)) * s;
+      const py = hy - 4 * s - Math.sin(ph * Math.PI) * 16 * s + ph * 10 * s;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ph * 14 + i);
+      ctx.globalAlpha = 1 - ph * 0.6;
+      ctx.fillStyle = "#3a2a10";
+      ctx.fillRect(-2.6, -1.4, 5.2, 2.8);
+      ctx.fillStyle = "#e7b54a";
+      ctx.fillRect(-2, -0.8, 4, 1.6);
+      ctx.restore();
+    }
   };
   // Ствол смотрит вбок — механик сидит сбоку за куполом, лицом к цели (свои кадры: покой и стрельба).
   const side = gunner && Math.abs(fx) > 0.72;
   const sideFrame = kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : Math.floor(t * 2) % 2;
-  if (side) seatAt("side", hx - fx * 17 * s, hy + 9 * s, sideFrame);
-  else if (gunner && !up) seatAt("front", hx - fx * 3 * s, hy - 5 * s);
+  if (gunner && !up && !side) seatAt("front", hx - fx * 3 * gs, hy - 5 * gs);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
@@ -654,7 +681,10 @@ export function paintTurret(
   ctx.fill();
 
   if (!behind) barrels();
-  if (gunner && up && !side) seatAt("back", hx - fx * 4 * s, hy + 15 * s);
+  if (gunner && up && !side) seatAt("back", hx - fx * 4 * gs, hy + 15 * gs);
+  // Сбоку — сидит у задней части купола, держит ручки, перед ним (ближе к нам).
+  if (side) seatAt("side", hx - fx * 15 * gs, hy + 6 * gs, sideFrame);
+  shells();
 
   // Удар по турели: белая вспышка.
   if (hurt > 0) {
