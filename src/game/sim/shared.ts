@@ -490,14 +490,14 @@ export const KIND: Record<
   { hp: number; speed: number; r: number; dmg: number; xp: number; rgb: [number, number, number] }
 > = {
   wisp: { hp: 18, speed: 78, r: 13, dmg: 6, xp: 2, rgb: [110, 128, 86] },
-  dart: { hp: 12, speed: 158, r: 10, dmg: 6, xp: 2, rgb: [132, 96, 70] },
+  dart: { hp: 12, speed: 130, r: 10, dmg: 6, xp: 2, rgb: [132, 96, 70] },
   brute: { hp: 64, speed: 46, r: 24, dmg: 12, xp: 6, rgb: [92, 102, 72] },
   splitter: { hp: 30, speed: 82, r: 16, dmg: 8, xp: 4, rgb: [120, 108, 78] },
   spitter: { hp: 26, speed: 56, r: 14, dmg: 7, xp: 4, rgb: [108, 92, 70] },
-  swarm: { hp: 8, speed: 142, r: 8, dmg: 4, xp: 1, rgb: [140, 124, 88] },
+  swarm: { hp: 8, speed: 118, r: 8, dmg: 4, xp: 1, rgb: [140, 124, 88] },
   elite: { hp: 130, speed: 70, r: 22, dmg: 12, xp: 14, rgb: [86, 90, 64] },
   crawler: { hp: 78, speed: 34, r: 18, dmg: 11, xp: 5, rgb: [70, 88, 62] },
-  bomber: { hp: 20, speed: 132, r: 13, dmg: 8, xp: 5, rgb: [196, 72, 42] },
+  bomber: { hp: 20, speed: 112, r: 13, dmg: 8, xp: 5, rgb: [196, 72, 42] },
   howler: { hp: 40, speed: 62, r: 16, dmg: 8, xp: 6, rgb: [150, 140, 110] },
   titan: { hp: 1100, speed: 32, r: 56, dmg: 18, xp: 90, rgb: [78, 70, 52] },
   hydra: { hp: 980, speed: 48, r: 44, dmg: 14, xp: 80, rgb: [96, 78, 56] },

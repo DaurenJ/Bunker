@@ -375,7 +375,7 @@ export const spawningMethods = {
         slot.maxHp = slot.hp;
         slot.speed *= 0.82;
       }
-      if (this.stageN === 8 && kind === "dart") slot.speed *= 1.22;
+      if (this.stageN === 8 && kind === "dart") slot.speed *= 1.12;
       if (rule === "elite") {
         slot.hp *= 1.28;
         slot.maxHp = slot.hp;
@@ -478,7 +478,7 @@ export const spawningMethods = {
       slot.r = 7;
       slot.hp = 8;
       slot.maxHp = 8;
-      slot.speed = 148;
+      slot.speed = 124;
       slot.dmg = 4;
       slot.xp = 1;
       slot.boss = false;
@@ -491,6 +491,8 @@ export const spawningMethods = {
       slot.maxHp = slot.hp;
       slot.dmg *= rm.dmg;
       if (!boss && slot.kind !== "ape") slot.speed *= rm.speed;
+      // Быстрые зомби не быстрее предела: иначе от них не увернуться.
+      if (!boss && slot.kind !== "ape") slot.speed = Math.min(slot.speed, 172);
     }
     if (!loose && !boss && kind !== "ape" && !this.attract && this.phase === "wave") this.waveSpawned += 1;
     return slot;
