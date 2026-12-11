@@ -5,7 +5,7 @@
 import { cot } from "./bunkerInterior";
 import { fieldObj } from "./render/fieldArt";
 import { BUNKER_MOUNT_Y } from "./sim/shared";
-import { drawGunner } from "./render/gunnerArt";
+import { drawGunner, drawTurretGunner, turretGunnerReady } from "./render/gunnerArt";
 
 export { drawBunkerInside } from "./bunkerInterior";
 
@@ -509,6 +509,27 @@ export function paintTurret(
     ctx.rect(x - 90, y - 140, 180, 140 + 8);
     ctx.clip();
   }
+  // Механик с пулемётом одной картинкой: основание, пулемёт и она сама — из листа, анимация покоя и стрельбы.
+  if (gunner && turretGunnerReady()) {
+    const dropG = (1 - rise) * 60;
+    const fire = kick > 0.15;
+    const frame = fire ? 2 + (Math.floor(t * 14) % 4) : Math.floor(t * 1.6) % 2;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + dropG + 4, 28, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const shake = fire ? Math.sin(t * 61) * 0.6 : 0;
+    drawTurretGunner(ctx, ang, frame, x + shake, y + dropG);
+    if (hurt > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.5, hurt * 2.4).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y + dropG, 26, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    paintTurretHp(ctx, x, y - 70, hpFrac, rise);
+    return;
+  }
   const drop = (1 - rise) * 26 * s;
   const cy = y + drop;
   const lift = 15 * s;
@@ -695,17 +716,19 @@ export function paintTurret(
   }
   ctx.restore();
 
-  // Полоска прочности над турелью, когда она повреждена.
-  if (hpFrac < 0.995 && rise >= 1) {
-    const bw = 30;
-    const by = y - lift - 22 * s;
-    ctx.fillStyle = "rgba(10, 14, 18, 0.75)";
-    ctx.beginPath();
-    ctx.roundRect(x - bw / 2 - 1.5, by - 1.5, bw + 3, 7, 3);
-    ctx.fill();
-    ctx.fillStyle = hpFrac > 0.5 ? "#58e07a" : hpFrac > 0.25 ? "#ffb84a" : "#ff5a4a";
-    ctx.beginPath();
-    ctx.roundRect(x - bw / 2, by, Math.max(2, bw * hpFrac), 4, 2);
-    ctx.fill();
-  }
+  paintTurretHp(ctx, x, y - lift - 22 * s, hpFrac, rise);
+}
+
+/** Полоска прочности над турелью, когда она повреждена; by — её верх. */
+function paintTurretHp(ctx: Ctx, x: number, by: number, hpFrac: number, rise: number) {
+  if (hpFrac >= 0.995 || rise < 1) return;
+  const bw = 30;
+  ctx.fillStyle = "rgba(10, 14, 18, 0.75)";
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2 - 1.5, by - 1.5, bw + 3, 7, 3);
+  ctx.fill();
+  ctx.fillStyle = hpFrac > 0.5 ? "#58e07a" : hpFrac > 0.25 ? "#ffb84a" : "#ff5a4a";
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2, by, Math.max(2, bw * hpFrac), 4, 2);
+  ctx.fill();
 }
