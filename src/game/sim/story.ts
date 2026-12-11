@@ -18,7 +18,6 @@ const L = (id: string, who: StoryWho, ru: string, en: string, icon?: number): Cu
 
 /** Реплики в начале этапа (по порядку). */
 const STAGE_START: Record<number, Cue[]> = {
-  6: [L("s6a", "vera", "Здесь была эвакуация. Не все дошли до шлюза.", "There was an evacuation here. Not everyone made it to the airlock.")],
   7: [L("s7a", "vera", "Маяк на сорока процентах. Сигнал есть, но рваный.", "Beacon at forty percent. There's a signal, but it's patchy.")],
   8: [L("s8a", "radio", "«Борт-12 — Кречету. Вылет на рассвете, если будет устойчивый сигнал»", "\"Bird-12 to Krechet. We fly at dawn if the signal holds steady\"")],
   9: [L("s9a", "vera", "Это не просто дождь. Из комплекса что-то утекло в воду.", "This isn't just rain. Something leaked from the complex into the water.")],
@@ -33,9 +32,8 @@ const STAGE_START: Record<number, Cue[]> = {
 
 /** Реплики через N секунд боя на этапе. */
 const STAGE_TIMED: Record<number, { at: number; cue: Cue }[]> = {
-  5: [{ at: 22, cue: L("e5d", "vera", "Ещё минута. Не подпускай их ко мне.", "One more minute. Don't let them near me.") }],
   4: [{ at: 10, cue: L("s4a", "hero", "Эти другие. Кожа серая, будто они такие уже давно…", "These ones are different. Grey skin, like they've been like this for a while…") }],
-  6: [{ at: 24, cue: L("s6b", "hero", "Капсула пустая. На табличке — «01».", "The capsule's empty. The plate says \"01\".") }, { at: 28, cue: L("s6c", "vera", "Не знаю, что в ней было. И знать не хочу.", "I don't know what was in it. And I don't want to.") }],
+  6: [{ at: 14, cue: L("s6a", "hero", "Здесь была эвакуация. Не все дошли до шлюза.", "There was an evacuation here. Not everyone made it to the airlock.") }, { at: 24, cue: L("s6b", "hero", "Капсула пустая. На табличке — «01».", "The capsule's empty. The plate says \"01\".") }],
   7: [{ at: 22, cue: L("s7b", "radio", "«…слышу маяк Кречета. Это рыбаки с Сухой косы, нас шестеро. Ответьте…»", "\"…we hear the Krechet beacon. Fishermen from Dry Spit, six of us. Please respond…\"") }],
   9: [{ at: 26, cue: L("s9b", "radio", "«…Сухая коса… они вышли из воды…»", "\"…Dry Spit… they came out of the water…\"") }],
 };
@@ -45,7 +43,7 @@ const BOSS_IN: Record<number, Cue[]> = {
   2: [L("b2", "hero", "Их трое… Они срослись?", "Three of them… Are they fused together?")],
   3: [L("b3", "hero", "Заслон. Их тут бросили держать дорогу.", "A roadblock. They were left here to hold the road.")],
   4: [L("b4", "hero", "Этот тут давно. Раньше, чем в городе…", "This one's been here a long time. Longer than the city…")],
-  5: [L("b5", "vera", "Это Колесов. Он был с нами в последней группе.", "That's Kolesov. He was with us in the last group.")],
+  5: [L("b5", "hero", "На нём костюм реакторного отсека. Он из бункера.", "He's in a reactor-section suit. He's from the bunker.")],
   6: [L("b6", "hero", "У него бейдж сектора Б. Как на пропуске из туннеля.", "He's wearing a Sector B badge. Like the pass from the tunnel.")],
   9: [L("b9", "vera", "Она их рожает? Нет… собирает.", "Is she birthing them? No… gathering them.")],
   11: [L("b11a", "vera", "Господи… они все здесь.", "God… they're all here."), L("b11b", "radio", "«Кречет, мы в пяти минутах»", "\"Krechet, we're five minutes out\"")],
@@ -55,12 +53,10 @@ const BOSS_IN: Record<number, Cue[]> = {
 const BOSS_DOWN: Record<number, Cue[]> = {
   1: [L("d1", "item", "Планшет командира. Маршрут: через город, туннель и мост — к бункеру 7.", "The commander's tablet. The route: through the city, the tunnel and the bridge — to Bunker 7.", ITEM.map), L("d1b", "hero", "Значит, через город.", "Through the city, then.")],
   2: [L("d2", "hero", "До шести утра. Успею.", "Until six. I'll make it.")],
-  5: [L("d5", "vera", "Заходи. Но если начнёшь кашлять — выйдешь обратно.", "Get in. But if you start coughing, you're going back out.")],
+  5: [L("d5", "hero", "Ворота заперты изнутри. Значит, там кто-то есть.", "The gate's locked from inside. Someone's in there.")],
   6: [
     L("d6a", "term", "РАДИОМАЯК: ОТКЛЮЧЁН. ЭВАКУАЦИЯ: ОЖИДАНИЕ СИГНАЛА", "RADIO BEACON: OFFLINE. EVACUATION: AWAITING SIGNAL"),
-    L("d6b", "vera", "Маяк на крыше. Без него вертолёт нас не найдёт. Мне нужно время — и кто-то, кто не даст меня сожрать.", "The beacon's on the roof. Without it the chopper won't find us. I need time — and someone to keep me from getting eaten."),
-    L("d6c", "hero", "Я здесь.", "I'm here."),
-    L("d6d", "veraSmile", "Вера. Пошли на крышу.", "Vera. Let's go to the roof."),
+    L("d6b", "hero", "Маяк отключён. Без него вертолёт сюда не прилетит.", "The beacon's offline. Without it no chopper is coming."),
   ],
   7: [L("d7a", "vera", "Они на звук идут. На маяк.", "They follow the sound. The beacon."), L("d7b", "veraSmile", "Ты неплохо держишься. Для гражданского.", "You're holding up well. For a civilian.")],
   8: [L("d8", "hero", "Дотянуть до рассвета.", "Just hold on till dawn.")],
@@ -89,6 +85,9 @@ export const STORY: Record<string, Cue[]> = {
     L("e5a", "vera", "Стой где стоишь. Укушен?", "Stay where you are. Bitten?"),
     L("e5b", "hero", "Нет.", "No."),
     L("e5c", "vera", "Все так говорят. Держи их подальше от двери, я чиню.", "That's what they all say. Keep them away from the door, I'm fixing it."),
+    L("e5e", "vera", "Маяк на крыше — я его починю. Мне нужно время и кто-то, кто не даст меня сожрать.", "The beacon's on the roof — I'll fix it. I need time, and someone to keep me from getting eaten."),
+    L("e5f", "hero", "Я здесь.", "I'm here."),
+    L("e5g", "veraSmile", "Вера. Пошли на крышу.", "Vera. Let's go to the roof."),
   ],
   overheat: [L("e8a", "vera", "Ствол перегрелся! Прикрой меня!", "The barrel's overheated! Cover me!")],
   cooled: [L("e8b", "veraSmile", "Спасибо. Серьёзно.", "Thanks. I mean it.")],
@@ -146,7 +145,6 @@ export const storyMethods = {
     this.turretBreakT = -1;
     this.finds = [];
     this.say(STAGE_START[this.stageN]);
-    if (this.stageN === 5) this.say(STORY.door!.slice(0, 3));
   },
 
   storyBossIn(this: Sim): void {
