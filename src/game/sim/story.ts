@@ -203,8 +203,9 @@ export const storyMethods = {
         const t = gun ?? this.turrets.find((q) => q.alive);
         const tx = t ? t.x : 0;
         const ty = t ? t.y : -64;
-        this.vera.x = tx + 46;
-        this.vera.y = ty + 70;
+        // Спрыгнула с крыши: стоит на земле справа перед бункером.
+        this.vera.x = tx + 100;
+        this.vera.y = ty + 150;
         this.burst(tx, ty - 10, 26, 255, 160, 60, 0.9, 200);
         this.kick(1.6, 2.4);
         events.push({ type: "sfx", name: "explode" });

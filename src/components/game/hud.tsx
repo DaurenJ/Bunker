@@ -256,7 +256,7 @@ const Caption = memo(function Caption() {
   const cell = line.icon !== undefined ? ITEM_CELLS[line.icon] : undefined;
   const k = 44 / 110;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[12%] flex justify-center px-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-[12%] z-40 flex justify-center px-3">
       <div
         key={line.id}
         className={cn(
@@ -300,7 +300,7 @@ const Finale = memo(function Finale() {
   const [a, b] = TERM_LINES[lang === "ru" ? "ru" : "en"];
   const cursor = Math.floor(f * 2.2) % 2 === 0;
   return (
-    <div className="pointer-events-none absolute inset-0">
+    <div className="pointer-events-none absolute inset-0 z-50">
       <div className="absolute inset-0" style={{ opacity: dawn, background: "linear-gradient(to top, rgba(255,150,80,0.9), rgba(255,200,150,0.45) 45%, rgba(170,190,255,0.15))" }} />
       <div className="absolute inset-0 bg-black" style={{ opacity: black }} />
       {f > 4.6 ? (
