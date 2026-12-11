@@ -124,6 +124,11 @@ export type Enemy = {
   kind: EnemyKind;
   /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
   army?: boolean;
+  /** Застрял (упёрся в стену/ящик): сколько секунд, и сколько ещё обходит боком. */
+  stuckT?: number;
+  slip?: number;
+  lx?: number;
+  ly?: number;
   /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy. */
   look?: string;
   /** Идёт по мосту на остров (пока за берегом — не прижимается к краю острова). */
@@ -521,7 +526,7 @@ export const TURRET_REBUILD = 16;
 
 /** Кинотеатр: центр площадки и границы экрана (рамка + запас на столбы). */
 export const CINEMA_X = -680;
-export const CINEMA_Y = 460;
+export const CINEMA_Y = -260;
 export const SCREEN_HALF = 288;
 export const SCREEN_TOP = 364;
 export const SCREEN_BOTTOM = 30;

@@ -1,7 +1,7 @@
 import { HERO, SKILL_CD } from "../upgrades";
 import { perkMul } from "../perks";
 import { modDef, threatDef } from "../runmods";
-import { inCinemaZone, ABILITY_CD, SLAM_AIR, SALVO_TIME, SALVO_N, SALVO_GAP, SALVO_R, RMARK_MAX, RMARK_TIME, type SimEvent } from "./shared";
+import { BUNKER_X, BUNKER_Y, inCinemaZone, ABILITY_CD, SLAM_AIR, SALVO_TIME, SALVO_N, SALVO_GAP, SALVO_R, RMARK_MAX, RMARK_TIME, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Герой: настройка, прокачка, навыки
@@ -43,6 +43,15 @@ export const heroMethods = {
         });
       }
     }
+    // Здание бункера — сплошное: обойти можно, пройти и простреливать насквозь — нет, за ним можно спрятаться.
+    // Невидимые круги по основанию нарисованного здания (≈ 190×120 на земле).
+    // Слева у двери (x ≈ −48) передний ряд не ставим: туда герой заходит внутрь.
+    const wallAt = (x: number, y: number) =>
+      this.covers.push({ alive: true, x: BUNKER_X + x, y: BUNKER_Y + y, r: 26, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid: true, prop: -20 });
+    for (const y of [-54, -20]) for (const x of [-66, -33, 0, 33, 66]) wallAt(x, y);
+    for (const x of [12, 44, 72]) wallAt(x, 12);
+    // Укрытия кольцом не должны торчать из здания.
+    for (const c of this.covers) if (!c.wall && Math.abs(c.x - BUNKER_X) < 110 && c.y > BUNKER_Y - 90 && c.y < BUNKER_Y + 60) c.alive = false;
     this.placeTrees();
     this.clearPondShore();
   },

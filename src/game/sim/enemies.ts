@@ -1,5 +1,5 @@
 import { stageDef } from "../stages";
-import { clampDisk, BUNKER_B, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
+import { clampDisk, BUNKER_B, BUNKER_X, BUNKER_Y, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 
 // Поведение и движение врагов (stepEnemies)
@@ -42,11 +42,50 @@ export const enemiesMethods = {
         ax = car.x + Math.max(-14, Math.min(14, e.x - car.x));
         ay = car.y + Math.max(-34, Math.min(34, e.y - car.y));
       }
+      // Здание бункера в поле — стена: если оно на пути к цели, обходят его сбоку, а не упираются.
+      if (hunt && !this.indoors && !this.ship && e.kind !== "ape" && Math.abs(e.x - BUNKER_X) < 220 && Math.abs(e.y - BUNKER_Y) < 220) {
+        let blocked = false;
+        for (let k = 1; k <= 6 && !blocked; k++) {
+          const sx = e.x + ((ax - e.x) * k) / 6 - BUNKER_X;
+          const sy = e.y + ((ay - e.y) * k) / 6 - BUNKER_Y;
+          if (Math.abs(sx) < 104 && sy > -96 && sy < 46) blocked = true;
+        }
+        if (blocked) {
+          const side = e.x + ax - 2 * BUNKER_X >= 0 ? 1 : -1;
+          // Идут к углу здания с той стороны, где цель: вдоль стены, а потом уже к ней.
+          // Над или под зданием — сначала вбок, вдоль стены; сбоку — к углу со стороны цели.
+          const goS = ay > e.y;
+          ax = BUNKER_X + side * 145;
+          ay = Math.abs(e.x - BUNKER_X) < 125 ? e.y : BUNKER_Y + (goS ? 80 : -130);
+        }
+      }
       let fx = ax - e.x;
       let fy = ay - e.y;
       const dist = Math.hypot(fx, fy) || 1;
       fx /= dist;
       fy /= dist;
+      // Упёрся (в здание, ящик, дерево) и за полсекунды почти не сдвинулся — немного идёт боком, чтобы обойти.
+      if (!e.boss && hunt && !this.street && Math.hypot(hunt.x - e.x, hunt.y - e.y) > 70 && e.gag <= 0) {
+        e.stuckT = (e.stuckT ?? 0) + dt;
+        if (e.lx === undefined || e.ly === undefined) {
+          e.lx = e.x;
+          e.ly = e.y;
+        } else if (e.stuckT >= 0.5) {
+          if (Math.hypot(e.x - e.lx, e.y - e.ly) < e.speed * 0.5 * 0.3 && !(e.slip && e.slip > 0)) e.slip = 0.9;
+          e.stuckT = 0;
+          e.lx = e.x;
+          e.ly = e.y;
+        }
+      }
+      if (e.slip && e.slip > 0) {
+        e.slip -= dt;
+        const s = e.gid % 2 === 0 ? 1 : -1;
+        const nx = fx * 0.35 - fy * s;
+        const ny = fy * 0.35 + fx * s;
+        const nl = Math.hypot(nx, ny) || 1;
+        fx = nx / nl;
+        fy = ny / nl;
+      }
 
       let tx = fx * e.speed;
       let ty = fy * e.speed;
@@ -84,8 +123,9 @@ export const enemiesMethods = {
       } else if (e.kind === "hydra" && e.boss) {
         const beat = Math.floor(e.phase / 1.15);
         const dash = beat % 3 === 2;
-        tx = fx * e.speed * (dash ? 3.1 : 0.85);
-        ty = fy * e.speed * (dash ? 3.1 : 0.85);
+        const dashK = this.stageN === 8 ? 2.5 : 3.1;
+        tx = fx * e.speed * (dash ? dashK : 0.85);
+        ty = fy * e.speed * (dash ? dashK : 0.85);
         if (dash && beat !== Math.floor((e.phase - dt) / 1.15)) {
           this.ringBurst(e.x, e.y, 36);
           this.fan(e, fx, fy, 6, 1.15, 280);
