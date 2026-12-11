@@ -34,7 +34,7 @@ console.log("S8", await ev(() => JSON.stringify({ jam: window.__engine.sim.gunJa
 // 11: турель разбита, Вера с ключом
 await ev(() => { const s = window.__engine.sim; s.startWave(11); s.arrival = null; s.convoy = null; s.placeTurret(1); s.lineQ = []; s.line = null; s.turretBreakT = 0.3; });
 await hold(pin, [90, 80], 1500);
-await ev(() => { const s = window.__engine.sim; const v = s.vera; s.spawnEnemy("walker", false, { x: v.x + 40, y: v.y }); });
+await ev(() => { const s = window.__engine.sim; const v = s.vera; s.spawnEnemy(s.pickKind(5), false, { x: v.x + 40, y: v.y }); });
 for (let k = 0; k < 10; k++) { await ev(() => { const s = window.__engine.sim; const p = s.player; p.x = 90; p.y = 80; p.hp = p.maxHp; }); await page.waitForTimeout(80); }
 await shot(n++);
 console.log("S11", await ev(() => JSON.stringify({ down: window.__engine.sim.turretDown, vera: window.__engine.sim.vera, line: window.__engine.sim.line && window.__engine.sim.line.id })));
