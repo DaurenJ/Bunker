@@ -124,6 +124,8 @@ export type Enemy = {
   kind: EnemyKind;
   /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
   army?: boolean;
+  /** Обезьяна уже предупредила о себе звуком. */
+  warned?: boolean;
   /** Застрял (упёрся в стену/ящик): сколько секунд, и сколько ещё обходит боком. */
   stuckT?: number;
   slip?: number;
@@ -487,7 +489,7 @@ export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
   | { type: "sfx"; name: "boss"; cry?: string }
   | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
-  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" }
   | { type: "levelup"; slot: number; cards: DraftCard[] }
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }

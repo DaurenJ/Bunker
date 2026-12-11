@@ -415,7 +415,13 @@ export const enemiesMethods = {
         if (near) this.arm(e, e.cd, 0.38);
       } else if (e.kind === "ape") {
         const flee = e.phase >= 1;
-        const spd = flee ? 540 : 460;
+        // Бежит к герою заметно медленнее, чем раньше (460), чтобы успеть среагировать; удирает быстро.
+        const spd = flee ? 480 : 290;
+        // Приближается — своё уханье, заранее: слышно, что обезьяна идёт.
+        if (!flee && !e.warned && dist < 620) {
+          e.warned = true;
+          events.push({ type: "sfx", name: "apeComing" });
+        }
         tx = (flee ? -fx : fx) * spd;
         ty = (flee ? -fy : fy) * spd;
         if (flee && (dist > 980 || e.cd <= 0)) e.alive = false;

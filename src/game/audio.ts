@@ -560,6 +560,52 @@ export class AudioSys {
     this.noiseBurst(0.16, 0.08, 1400, 300, 0.5);
   }
 
+  /** Обезьяна приближается: «у-у-у — А-А!» — нарастающее уханье с визгом в конце, отдельно от крика при краже. */
+  apeComing() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("apeComing", 1.2)) return;
+    const t0 = this.now();
+    // Четыре «у-у» всё выше и громче, потом визг.
+    for (let i = 0; i < 4; i++) {
+      const t = t0 + i * 0.14;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      const f = 300 + i * 70;
+      o.frequency.setValueAtTime(f * 0.8, t);
+      o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.09);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.05 + i * 0.02, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g);
+      g.connect(this.sfx);
+      o.start(t);
+      o.stop(t + 0.14);
+      o.onended = () => {
+        o.disconnect();
+        g.disconnect();
+      };
+    }
+    const ts = t0 + 0.6;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(900, ts);
+    o.frequency.exponentialRampToValueAtTime(1500, ts + 0.12);
+    o.frequency.exponentialRampToValueAtTime(700, ts + 0.32);
+    g.gain.setValueAtTime(0, ts);
+    g.gain.linearRampToValueAtTime(0.06, ts + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, ts + 0.34);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(ts);
+    o.stop(ts + 0.36);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
   apeYell() {
     const t = this.now();
     const f = 680 + Math.random() * 420;
