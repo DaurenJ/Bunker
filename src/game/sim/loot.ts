@@ -50,7 +50,25 @@ export const lootMethods = {
   },
 
 
-  dropGems(this: Sim, x: number, y: number, val: number): void {
+  /** Очки опыта с убитых больше не падают на землю: засчитываются сразу (в stepGems, xpBank). */
+  dropGems(this: Sim, _x: number, _y: number, val: number): void {
+    this.xpBank += val;
+  },
+
+  /** Иногда с убитого падает оружие — прямо на месте, если на земле ещё нет другого. */
+  dropGunAt(this: Sim, x: number, y: number): void {
+    if (this.tunnel || this.drops.some((d) => d.alive)) return;
+    const slot = this.drops.find((d) => !d.alive);
+    if (!slot) return;
+    const spot = this.offScreen(x, y);
+    slot.alive = true;
+    slot.kind = this.pickGun();
+    slot.x = spot.x;
+    slot.y = spot.y;
+  },
+
+  /** Старые «кристаллы» опыта на земле (оставлены для совместимости, сейчас не вызываются). */
+  scatterGems(this: Sim, x: number, y: number, val: number): void {
     const n = Math.min(4, 1 + Math.floor(val / 4));
     for (let i = 0; i < n; i++) {
       const g = this.gems.find((s) => !s.alive);
@@ -273,6 +291,11 @@ export const lootMethods = {
 
 
   stepGems(this: Sim, dt: number, events: SimEvent[]): void {
+    if (this.xpBank > 0) {
+      const v = this.xpBank;
+      this.xpBank = 0;
+      this.addXp(v, events, 0);
+    }
     for (const g of this.gems) {
       if (!g.alive) continue;
       g.age += dt;
