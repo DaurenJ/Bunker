@@ -585,3 +585,81 @@ export function drawRim(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: n
   }
   ctx.restore();
 }
+
+
+/**
+ * Остров: вокруг вода (светлее у берега, темнее вдали) с бегущими волнами,
+ * у кромки — песок, мокрая полоса и пена. Берег не двигается (радиус арены), камни — на мелководье.
+ */
+export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
+  const rim = rimFor(r);
+  ctx.save();
+  // Вода.
+  const deep = ctx.createRadialGradient(0, 0, r * 0.82, 0, 0, r + 1100);
+  deep.addColorStop(0, "#3f9db1");
+  deep.addColorStop(0.18, "#2f86a0");
+  deep.addColorStop(0.5, "#22668a");
+  deep.addColorStop(1, "#173f63");
+  ctx.fillStyle = deep;
+  ctx.fill(rim.outside, "evenodd");
+  // Волны: контуры острова чуть больше, бегут от берега и гаснут.
+  ctx.lineJoin = "round";
+  ctx.setLineDash([46, 34]);
+  for (let i = 0; i < 4; i++) {
+    const k = (t * 0.12 + i / 4) % 1;
+    const sc = 1.015 + k * 0.11;
+    ctx.save();
+    ctx.scale(sc, sc);
+    ctx.lineDashOffset = -t * 22 * (i % 2 ? 1 : -1);
+    ctx.strokeStyle = `rgba(220, 245, 255, ${(0.32 * (1 - k)).toFixed(3)})`;
+    ctx.lineWidth = 3 / sc;
+    ctx.stroke(rim.edge);
+    ctx.restore();
+  }
+  ctx.setLineDash([]);
+  // Песок и мокрая полоса — только со стороны суши.
+  ctx.save();
+  ctx.clip(rim.edge);
+  ctx.strokeStyle = "rgba(222, 202, 146, 0.95)";
+  ctx.lineWidth = 78;
+  ctx.stroke(rim.edge);
+  ctx.strokeStyle = "rgba(238, 222, 172, 0.6)";
+  ctx.lineWidth = 46;
+  ctx.stroke(rim.edge);
+  ctx.strokeStyle = "rgba(150, 128, 86, 0.75)";
+  ctx.lineWidth = 16;
+  ctx.stroke(rim.edge);
+  ctx.restore();
+  // Пена у самой кромки: дышит и бежит.
+  ctx.strokeStyle = `rgba(250, 254, 255, ${(0.7 + Math.sin(t * 1.7) * 0.15).toFixed(3)})`;
+  ctx.lineWidth = 5;
+  ctx.stroke(rim.edge);
+  ctx.save();
+  const sw = 1.006 + (Math.sin(t * 1.3) * 0.5 + 0.5) * 0.008;
+  ctx.scale(sw, sw);
+  ctx.setLineDash([18, 26]);
+  ctx.lineDashOffset = t * 14;
+  ctx.strokeStyle = "rgba(240, 252, 255, 0.55)";
+  ctx.lineWidth = 3 / sw;
+  ctx.stroke(rim.edge);
+  ctx.restore();
+  // Камни на мелководье (из старой каймы — только камни).
+  for (let i = 0; i < 150; i++) {
+    if (hash1(i + 50) >= 0.58 || i % 2) continue;
+    const x = rim.items[i * 3]! * 1.02;
+    const y = rim.items[i * 3 + 1]! * 1.02;
+    if (!nearView(sim, x, y)) continue;
+    const sz = 0.6 + hash1(i + 90) * 0.7;
+    ctx.fillStyle = "rgba(230, 248, 255, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6 * sz, 20 * sz, 6 * sz, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (!drawFieldObj(ctx, "rocks", x, y + 6 * sz, 26 * sz, 0, false, i % 4 === 0)) {
+      ctx.fillStyle = "#5d5a55";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 13 * sz, 8 * sz, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}

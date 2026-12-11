@@ -101,6 +101,9 @@ export const persistenceMethods = {
     this.cine = 0;
     this.task = null;
     this.parkFix = -1;
+    this.bridgePhase = 0;
+    // Мост рушат на уровне с машиной — дальше по игре его уже нет.
+    this.bridgeDown = (data.stageN ?? 1) > 4;
     this.tunnelFuel = 0;
     this.camHold = null;
     // «Продолжить»: сцена с ящиком и рацией уже была — не проигрываем её снова.

@@ -1,10 +1,14 @@
 import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, type SimEvent } from "./shared";
+import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
 // Директор волн: темп, подсказки, сюжетные реплики
+/** Сколько секунд закладывать заряд под мост и сколько горит фитиль. */
+const BRIDGE_PLANT_TIME = 2.6;
+const BRIDGE_FUSE = 2.2;
+
 /** Сколько секунд менять колесо, сливать и заливать бензин. */
 const PARK_FIX_TIME = 4;
 const SIPHON_TIME = 3;
@@ -151,6 +155,11 @@ export const directorMethods = {
     }
     if (this.tunnel && this.tunnelHold > 0) {
       this.stepTunnelHold(dt, events);
+      return;
+    }
+    // Остров: взрываем мост, по которому идут зомби.
+    if (this.bridgePhase > 0) {
+      this.stepBridge(dt, events);
       return;
     }
     // Город: меняем колесо у машины на парковке, пока лезут зомби.
@@ -366,6 +375,99 @@ export const directorMethods = {
 
   waveTitle(n: number): string {
     return stageDef(n).name.ru;
+  },
+
+
+  /** Приехали на остров: по мосту следом идут зомби — заложить заряд у моста и обрушить его. */
+  startBridge(this: Sim, events: SimEvent[]): void {
+    this.bridgePhase = 1;
+    this.bridgeFix = 0;
+    this.bridgeFuse = 0;
+    this.spawnAcc = 0;
+    this.banner = "ЗОМБИ ИДУТ ПО МОСТУ — ВЗОРВИ ЕГО!";
+    this.bannerT = 2.6;
+    events.push({ type: "sfx", name: "zgroan", vol: 0.9, big: true });
+    // Первая пачка уже на мосту.
+    for (let i = 0; i < 4; i++) this.bridgeZombie(BRIDGE_Y0 + 260 + i * 70);
+  },
+
+
+  /** Зомби на мосту (идёт к острову). */
+  bridgeZombie(this: Sim, y: number): void {
+    const kind = this.rng() < 0.3 ? "dart" : this.rng() < 0.15 ? "brute" : "wisp";
+    const e = this.spawnEnemy(kind, false);
+    if (!e) return;
+    e.x = BRIDGE_X + (this.rng() - 0.5) * BRIDGE_HW * 1.2;
+    e.y = y;
+    e.bridge = true;
+  },
+
+
+  stepBridge(this: Sim, dt: number, events: SimEvent[]): void {
+    const p = this.player;
+    const at = { x: BRIDGE_X, y: BRIDGE_Y0 - 10 };
+    if (this.bridgePhase === 1) {
+      const near = p.alive && !p.dying && Math.hypot(p.x - at.x, p.y - at.y) < 110;
+      if (near) this.bridgeFix = Math.min(1, this.bridgeFix + dt / BRIDGE_PLANT_TIME);
+      this.task = { x: at.x, y: at.y, prog: this.bridgeFix, carry: false };
+      if (this.bridgeFix >= 1) {
+        this.bridgePhase = 2;
+        this.bridgeFuse = BRIDGE_FUSE;
+        this.task = null;
+        this.banner = "ЗАРЯД ЗАЛОЖЕН — ОТХОДИ!";
+        this.bannerT = 2;
+        events.push({ type: "sfx", name: "toss" });
+      }
+    } else {
+      this.bridgeFuse -= dt;
+      // Искры фитиля у основания моста.
+      if (this.rng() < dt * 30) this.burst(at.x + (this.rng() - 0.5) * 30, at.y + 40, 1, 255, 200, 90, 0.25, 80);
+      if (this.bridgeFuse <= 0) {
+        this.collapseBridge(events);
+        return;
+      }
+    }
+    // Поток по мосту, а по острову уже бродят свои.
+    this.spawnAcc += dt;
+    while (this.spawnAcc >= 0.75) {
+      this.spawnAcc -= 0.75;
+      if (this.aliveEnemies() >= 18) break;
+      if (this.rng() < 0.75) this.bridgeZombie(BRIDGE_Y0 + 700 + this.rng() * 200);
+      else this.spawnEnemy(this.rng() < 0.5 ? "wisp" : "dart", false);
+    }
+  },
+
+
+  /** Взрыв: пролёт моста рушится в воду вместе с зомби на нём. Дальше машина едет к бункеру. */
+  collapseBridge(this: Sim, events: SimEvent[]): void {
+    this.bridgePhase = 0;
+    this.bridgeDown = true;
+    this.bridgeT = 0;
+    this.task = null;
+    const cy = (BRIDGE_GAP0 + BRIDGE_GAP1) / 2;
+    for (let i = 0; i < 3; i++) {
+      const y = BRIDGE_GAP0 + ((i + 0.5) / 3) * (BRIDGE_GAP1 - BRIDGE_GAP0);
+      this.burst(BRIDGE_X, y, 22, 255, 150, 60, 0.8, 240);
+      this.burst(BRIDGE_X, y, 12, 70, 64, 58, 1, 150);
+      this.missileBooms.push({ x: BRIDGE_X + (i - 1) * 30, y, t: -i * 0.12 });
+    }
+    this.addGlow(BRIDGE_X, cy, 260, 1);
+    this.kick(5, 6);
+    this.flash = Math.min(0.5, this.flash + 0.3);
+    // Все, кто был на мосту, падают в воду; у самого берега — отбрасывает.
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (e.bridge || e.y > BRIDGE_Y0 + 20) {
+        e.alive = false;
+        continue;
+      }
+      if (Math.hypot(e.x - BRIDGE_X, e.y - BRIDGE_Y0) < 180) this.hurtEnemy(e, 999, BRIDGE_X, BRIDGE_Y0 + 60, events, false);
+    }
+    this.banner = "МОСТ ОБРУШЕН!";
+    this.bannerT = 2.2;
+    events.push({ type: "sfx", name: "explode" });
+    events.push({ type: "sfx", name: "explode", vol: 0.8, big: true });
+    this.startConvoy();
   },
 
 

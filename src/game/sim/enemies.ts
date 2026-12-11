@@ -1,5 +1,5 @@
 import { stageDef } from "../stages";
-import { clampDisk, BUNKER_B, PLAYER_R, CULL_R, type Enemy, type SimEvent } from "./shared";
+import { clampDisk, BUNKER_B, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 
 // Поведение и движение врагов (stepEnemies)
@@ -492,6 +492,10 @@ export const enemiesMethods = {
         const c = this.clampBox(e.x, e.y, e.r + 6, true);
         e.x = c.x;
         e.y = c.y;
+      } else if (e.bridge && !this.bridgeDown) {
+        // На мосту: держится настила, к острову идёт вдоль моста.
+        e.x = Math.max(BRIDGE_X - BRIDGE_HW + e.r, Math.min(BRIDGE_X + BRIDGE_HW - e.r, e.x));
+        if (e.y < BRIDGE_Y0 - 30) e.bridge = false;
       } else if (e.bits === 1 && this.zoneR > 0.92) {
         const ed = Math.hypot(e.x, e.y) || 1;
         const minR = this.edgeR(e.x, e.y) + 22;
@@ -594,6 +598,14 @@ export const enemiesMethods = {
     }
     for (const e of near) {
       if (e.bits === 1 || e.atk === 6) continue;
+      // Идёт по мосту: держится настила, на берегу — дальше как все.
+      if (e.bridge) {
+        if (e.y < BRIDGE_Y0 - 30 || this.bridgeDown) e.bridge = false;
+        else {
+          e.x = Math.max(BRIDGE_X - BRIDGE_HW + e.r, Math.min(BRIDGE_X + BRIDGE_HW - e.r, e.x));
+          continue;
+        }
+      }
       const held = clampDisk(e.x, e.y, e.r + 2, this.arenaR());
       e.x = held.x;
       e.y = held.y;

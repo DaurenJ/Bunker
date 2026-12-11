@@ -20,6 +20,14 @@ export function clampDisk(x: number, y: number, pad: number, radius = ARENA) {
   return { x: x * k, y: y * k };
 }
 export const ARENA = 1600;
+/** Мост на остров (с юга): ось x, полуширина настила, где начинается у берега и куда уходит. */
+export const BRIDGE_X = 0;
+export const BRIDGE_HW = 64;
+export const BRIDGE_Y0 = Math.round(ARENA * arenaShape(Math.PI / 2)) - 34;
+export const BRIDGE_Y1 = BRIDGE_Y0 + 2400;
+/** Где обрушится пролёт (от и до). */
+export const BRIDGE_GAP0 = BRIDGE_Y0 + 60;
+export const BRIDGE_GAP1 = BRIDGE_Y0 + 400;
 /** Прямоугольный бункер первой волны. Юг — единственная дверь. */
 export const BUNKER_L = -520;
 export const BUNKER_R = 520;
@@ -116,6 +124,8 @@ export type Enemy = {
   kind: EnemyKind;
   /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
   army?: boolean;
+  /** Идёт по мосту на остров (пока за берегом — не прижимается к краю острова). */
+  bridge?: boolean;
   x: number;
   y: number;
   vx: number;

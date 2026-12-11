@@ -6,7 +6,8 @@ import { type Cam } from "./common";
 import { fieldPattern } from "./fieldArt";
 import { drawShip, drawTunnel } from "./scene";
 import { nearView } from "./light";
-import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawRim, fillOutsideZone } from "./ground";
+import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawShore, fillOutsideZone } from "./ground";
+import { drawBridge } from "./bridge";
 
 // Основной слой поля
 export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: number, h: number, zoom: number, dpr = 1) {
@@ -117,7 +118,9 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     });
   }
   drawScenery(ctx, sim);
-  drawRim(ctx, sim, ARENA * sim.zoneR, nowS);
+  // Поле — остров: вокруг вода, с юга мост (на уровне с машиной его взрывают).
+  drawShore(ctx, sim, ARENA, nowS);
+  drawBridge(ctx, sim, ft, fb, nowS);
   if (sim.zoneR < 0.995) {
     const r = ARENA * sim.zoneR;
     fillOutsideZone(ctx, r, "rgba(168, 32, 22, 0.34)");

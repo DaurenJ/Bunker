@@ -2,7 +2,7 @@ import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
 import { SPEC } from "../city/model";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 import { CONVOY_Y0 } from "./convoy";
 
@@ -354,10 +354,14 @@ export const locationsMethods = {
     this.arrival = { stage: "drive", t: 0, v: 120, where: "convoy" };
     this.groundWait = 1;
     this.convoy = null;
-    this.tunnelCar = { x: BUNKER_X, y: CONVOY_Y0 + 170, ang: -Math.PI / 2 };
+    // Машина въезжает на остров по мосту с юга.
+    this.bridgeDown = false;
+    this.bridgePhase = 0;
+    this.bridgeT = 0;
+    this.tunnelCar = { x: BRIDGE_X, y: BRIDGE_Y0 + 620, ang: -Math.PI / 2 };
     this.heroHidden = true;
-    this.player.x = BUNKER_X;
-    this.player.y = CONVOY_Y0 + 170;
+    this.player.x = BRIDGE_X;
+    this.player.y = BRIDGE_Y0 + 620;
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.facing = -Math.PI / 2;
@@ -956,7 +960,9 @@ export const locationsMethods = {
           p.vx = 0;
           p.vy = 0;
           p.facing = -Math.PI / 2;
-          this.startConvoy();
+          // Сначала — мост: по нему за машиной идут зомби, его надо взорвать.
+          if (!this.bridgeDown) this.startBridge(events);
+          else this.startConvoy();
         } else {
           this.arrival = null;
           this.heroHidden = false;

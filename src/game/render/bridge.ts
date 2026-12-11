@@ -1,0 +1,195 @@
+// Мост на остров (с юга): каменные опоры в воде, асфальтовый настил, перила.
+// После взрыва средний пролёт обрушен: рваные края, арматура, обломки тонут, по воде круги.
+import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, BRIDGE_Y1 } from "../sim/shared";
+import type { Sim } from "../world";
+
+const OUT = "#1d1a17";
+
+function hash(i: number) {
+  const n = Math.sin(i * 91.17 + 7.3) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+/** Рваный край настила: зубцы поперёк моста. dir = +1 — обломан снизу, -1 — сверху. */
+function jagged(ctx: CanvasRenderingContext2D, y: number, dir: number, seed: number) {
+  const n = 7;
+  for (let i = n; i >= 0; i--) {
+    const x = BRIDGE_X - BRIDGE_HW + (i / n) * BRIDGE_HW * 2;
+    ctx.lineTo(x, y + dir * (hash(seed + i) * 26 - 4));
+  }
+}
+
+/** Отрезок настила от y0 до y1; ends: обломан ли сверху/снизу. */
+function deck(ctx: CanvasRenderingContext2D, y0: number, y1: number, brokeTop: boolean, brokeBottom: boolean) {
+  const l = BRIDGE_X - BRIDGE_HW;
+  const r = BRIDGE_X + BRIDGE_HW;
+  const shape = () => {
+    ctx.beginPath();
+    if (brokeTop) {
+      ctx.moveTo(l, y0);
+      for (let i = 0; i <= 7; i++) ctx.lineTo(l + (i / 7) * BRIDGE_HW * 2, y0 - (hash(31 + i) * 26 - 4));
+    } else {
+      ctx.moveTo(l, y0);
+      ctx.lineTo(r, y0);
+    }
+    if (brokeBottom) {
+      ctx.lineTo(r, y1);
+      jagged(ctx, y1, 1, 57);
+    } else {
+      ctx.lineTo(r, y1);
+      ctx.lineTo(l, y1);
+    }
+    ctx.closePath();
+  };
+  // Тень на воде.
+  ctx.save();
+  ctx.translate(16, 10);
+  shape();
+  ctx.fillStyle = "rgba(8, 28, 44, 0.35)";
+  ctx.fill();
+  ctx.restore();
+  // Борт настила (толщина) и сам настил.
+  ctx.save();
+  ctx.translate(0, 9);
+  shape();
+  ctx.fillStyle = "#5e5953";
+  ctx.fill();
+  ctx.restore();
+  shape();
+  ctx.fillStyle = "#4b4a4c";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+  ctx.save();
+  shape();
+  ctx.clip();
+  // Бордюры, разметка и трещины.
+  ctx.fillStyle = "#8b857c";
+  ctx.fillRect(l, y0 - 40, 10, y1 - y0 + 80);
+  ctx.fillRect(r - 10, y0 - 40, 10, y1 - y0 + 80);
+  ctx.fillStyle = "rgba(230, 196, 92, 0.85)";
+  for (let y = Math.ceil((y0 - 40) / 70) * 70; y < y1 + 40; y += 70) ctx.fillRect(BRIDGE_X - 3, y, 6, 34);
+  ctx.strokeStyle = "rgba(25, 24, 26, 0.45)";
+  ctx.lineWidth = 1.6;
+  for (let y = Math.ceil(y0 / 150) * 150; y < y1; y += 150) {
+    const sx = BRIDGE_X - BRIDGE_HW * 0.6 + hash(y) * BRIDGE_HW;
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.lineTo(sx + 12, y + 18);
+    ctx.lineTo(sx + 4, y + 34);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Перила: столбики и поручень по обе стороны.
+  for (const side of [-1, 1]) {
+    const x = BRIDGE_X + side * (BRIDGE_HW - 4);
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y0 + (brokeTop ? 14 : 0));
+    ctx.lineTo(x, y1 - (brokeBottom ? 14 : 0));
+    ctx.stroke();
+    ctx.strokeStyle = "#a59a8a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    for (let y = Math.ceil(y0 / 42) * 42; y < y1 - 6; y += 42) {
+      ctx.fillStyle = OUT;
+      ctx.fillRect(x - 4, y - 9, 8, 13);
+      ctx.fillStyle = "#c2b6a3";
+      ctx.fillRect(x - 2.5, y - 8, 5, 10);
+    }
+  }
+  // Торчащая арматура на обломанных краях.
+  ctx.strokeStyle = "#3b2f27";
+  ctx.lineWidth = 2;
+  const rebar = (y: number, dir: number, seed: number) => {
+    for (let i = 0; i < 5; i++) {
+      const x = BRIDGE_X - BRIDGE_HW + 14 + i * ((BRIDGE_HW * 2 - 28) / 4);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (hash(seed + i) - 0.5) * 14, y + dir * (16 + hash(seed + i + 9) * 18));
+      ctx.stroke();
+    }
+  };
+  if (brokeTop) rebar(y0, -1, 77);
+  if (brokeBottom) rebar(y1 + 6, 1, 99);
+}
+
+/** Опора моста: камень в воде с бурунчиком. */
+function pillar(ctx: CanvasRenderingContext2D, y: number, t: number) {
+  ctx.fillStyle = "rgba(230, 248, 255, 0.4)";
+  ctx.beginPath();
+  ctx.ellipse(BRIDGE_X, y + 22, BRIDGE_HW * 0.62 + Math.sin(t * 2 + y) * 3, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = OUT;
+  ctx.fillRect(BRIDGE_X - BRIDGE_HW * 0.46 - 3, y - 4, BRIDGE_HW * 0.92 + 6, 30);
+  ctx.fillStyle = "#77706a";
+  ctx.fillRect(BRIDGE_X - BRIDGE_HW * 0.46, y - 2, BRIDGE_HW * 0.92, 25);
+}
+
+export function drawBridge(ctx: CanvasRenderingContext2D, sim: Sim, top: number, bottom: number, t: number) {
+  if (sim.indoors || sim.street || sim.tunnel || sim.ship) return;
+  if (bottom < BRIDGE_Y0 - 60) return;
+  const y0 = BRIDGE_Y0 - 30;
+  const from = Math.max(y0, top - 60);
+  const to = Math.min(BRIDGE_Y1, bottom + 60);
+  if (to <= from) return;
+  const down = sim.bridgeDown || sim.stageN > 4;
+  ctx.save();
+  // Опоры под настилом (у обрушенного пролёта — тоже, они устояли).
+  for (let y = BRIDGE_Y0 + 120; y < BRIDGE_Y1; y += 260) if (y > from - 40 && y < to + 40) pillar(ctx, y, t);
+  if (!down) {
+    deck(ctx, from, to, false, false);
+  } else {
+    if (from < BRIDGE_GAP0) deck(ctx, from, Math.min(to, BRIDGE_GAP0), false, true);
+    if (to > BRIDGE_GAP1) deck(ctx, Math.max(from, BRIDGE_GAP1), to, true, false);
+    // Обломки в воде: в первые секунды ярче и выше, потом уходят под воду.
+    const k = sim.bridgeDown ? Math.min(1, sim.bridgeT / 3) : 1;
+    for (let i = 0; i < 9; i++) {
+      const x = BRIDGE_X + (hash(i + 3) - 0.5) * BRIDGE_HW * 2.6;
+      const y = BRIDGE_GAP0 + 30 + hash(i + 11) * (BRIDGE_GAP1 - BRIDGE_GAP0 - 60);
+      const w = 26 + hash(i + 19) * 34;
+      const h = 14 + hash(i + 23) * 16;
+      ctx.save();
+      ctx.translate(x, y + k * 6);
+      ctx.rotate((hash(i + 29) - 0.5) * 1.4);
+      ctx.globalAlpha = 1 - k * 0.45;
+      ctx.fillStyle = OUT;
+      ctx.fillRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
+      ctx.fillStyle = i % 3 ? "#57565a" : "#77706a";
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(230, 248, 255, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + h * 0.5 + 4, w * 0.7, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Круги по воде сразу после обрушения.
+    if (sim.bridgeDown && sim.bridgeT < 3) {
+      for (let i = 0; i < 5; i++) {
+        const y = BRIDGE_GAP0 + 40 + i * 60;
+        const p = (sim.bridgeT * 0.8 + i * 0.13) % 1;
+        ctx.strokeStyle = `rgba(240, 252, 255, ${((1 - p) * 0.7 * (1 - sim.bridgeT / 3)).toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(BRIDGE_X + (hash(i) - 0.5) * 60, y, 20 + p * 90, 8 + p * 30, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+  // Заряд под мостом: мигает, пока горит фитиль.
+  if (sim.bridgePhase === 2) {
+    const blink = Math.sin(t * (10 + (2.2 - sim.bridgeFuse) * 8)) > 0;
+    ctx.fillStyle = OUT;
+    ctx.fillRect(BRIDGE_X - 13, BRIDGE_Y0 + 24, 26, 16);
+    ctx.fillStyle = "#b0402c";
+    ctx.fillRect(BRIDGE_X - 11, BRIDGE_Y0 + 26, 22, 12);
+    ctx.fillStyle = blink ? "#ff3a2a" : "#5a1a14";
+    ctx.beginPath();
+    ctx.arc(BRIDGE_X, BRIDGE_Y0 + 22, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}

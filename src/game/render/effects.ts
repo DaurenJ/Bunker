@@ -651,7 +651,7 @@ export function drawMissiles(ctx: CanvasRenderingContext2D, sim: Sim, t: number)
   // Взрывы: 8 кадров за 0.62 с.
   for (const b of sim.missileBooms) {
     const f = Math.floor((b.t / 0.62) * 8);
-    if (f > 7) continue;
+    if (f > 7 || f < 0) continue;
     msFrame(ctx, "boom", f, b.x, b.y - 18, 92);
   }
   ctx.restore();

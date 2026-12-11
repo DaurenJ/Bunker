@@ -95,6 +95,8 @@ export const objectiveMethods = {
 
   objectiveText(this: Sim): string {
     if (this.convoy) return this.convoyText();
+    if (this.bridgePhase === 1) return this.bridgeFix > 0 ? `Закладываешь заряд: ${Math.round(this.bridgeFix * 100)}%` : "Заложи заряд у моста";
+    if (this.bridgePhase === 2) return `Взрыв через ${Math.max(0, this.bridgeFuse).toFixed(1)} с — отойди!`;
     if (this.bunkerWait && this.indoors && !this.tunnel && !this.street) return `Механик чинит дверь: ${Math.min(100, Math.round((this.fixT / 4.4) * 100))}%`;
     if (this.tunnel && this.tunnelHold > 0) {
       const pct = Math.round(this.tunnelFix * 100);

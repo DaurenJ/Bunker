@@ -6,6 +6,7 @@ import type { Sim } from "./core";
 export const loopMethods = {
 
   step(this: Sim, dt: number, actions: Actions): SimEvent[] {
+    if (this.bridgeDown) this.bridgeT += dt;
     // Кино-выезд из города: полосы во время отъезда, затемнение уходит уже в туннеле.
     const leaving = this.ending?.stage === "leave";
     this.cine += ((leaving ? 1 : 0) - this.cine) * Math.min(1, dt * 3);

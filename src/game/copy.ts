@@ -175,6 +175,10 @@ const LIVE_EN: Record<string, string> = {
   "БЕНЗИН КОНЧИЛСЯ! НАЙДИ КАНИСТРУ": "OUT OF FUEL! FIND A JERRYCAN",
   "МАШИНА НА ПАРКОВКЕ — ПОМЕНЯЙ КОЛЕСО": "THE CAR IS IN THE PARKING LOT — CHANGE THE TIRE",
   "РАСЧИСТИ ДОРОГУ МАШИНЕ!": "CLEAR THE ROAD FOR THE CAR!",
+  "ЗОМБИ ИДУТ ПО МОСТУ — ВЗОРВИ ЕГО!": "ZOMBIES ON THE BRIDGE — BLOW IT UP!",
+  "ЗАРЯД ЗАЛОЖЕН — ОТХОДИ!": "CHARGE SET — GET BACK!",
+  "МОСТ ОБРУШЕН!": "THE BRIDGE IS DOWN!",
+  "Заложи заряд у моста": "Plant the charge at the bridge",
   "Зомби на дороге — расчисти путь!": "Zombies on the road — clear the way!",
   "Механик чинит дверь": "The mechanic is fixing the door",
   "Машина на парковке — поменяй колесо": "The car is in the parking lot — change the tire",
@@ -225,6 +229,10 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (hit) return hit;
   const fuel = /^Заливаешь бензин: (\d+)%$/.exec(text);
   if (fuel) return `Refueling: ${fuel[1]}%`;
+  const plant = /^Закладываешь заряд: (\d+)%$/.exec(text);
+  if (plant) return `Planting the charge: ${plant[1]}%`;
+  const fuse = /^Взрыв через ([\d.]+) с — отойди!$/.exec(text);
+  if (fuse) return `Blast in ${fuse[1]} s — get back!`;
   const door = /^Механик чинит дверь: (\d+)%$/.exec(text);
   if (door) return `The mechanic is fixing the door: ${door[1]}%`;
   const siphon = /^Сливаешь бензин: (\d+)%$/.exec(text);
