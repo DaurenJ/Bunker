@@ -65,7 +65,7 @@ export const enemiesMethods = {
       fx /= dist;
       fy /= dist;
       // Упёрся (в здание, ящик, дерево) и за полсекунды почти не сдвинулся — немного идёт боком, чтобы обойти.
-      if (!e.boss && hunt && !this.street && dist > 70 && e.gag <= 0) {
+      if (!e.boss && hunt && !this.street && Math.hypot(hunt.x - e.x, hunt.y - e.y) > 70 && e.gag <= 0) {
         e.stuckT = (e.stuckT ?? 0) + dt;
         if (e.lx === undefined || e.ly === undefined) {
           e.lx = e.x;
