@@ -87,8 +87,6 @@ export const objectiveMethods = {
     for (let i = 0; i < 3; i++) this.dropGems(p.x + (i - 1) * 24, p.y - 20, 16);
     if (p.alive && !p.dying) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
     this.ringBurst(p.x, p.y, 70);
-    this.banner = "ЗАДАНИЕ ВЫПОЛНЕНО";
-    this.bannerT = 2.4;
     events.push({ type: "sfx", name: "levelup" });
   },
 
@@ -104,10 +102,8 @@ export const objectiveMethods = {
       return this.tunnelFix > 0 ? `Заливаешь бензин: ${pct}%` : "Неси бензин к своей машине";
     }
     if (this.street && this.parkFix >= 0 && this.parkFix < 1) return this.parkFix > 0 ? `Меняешь колесо: ${Math.round(this.parkFix * 100)}%` : "Машина на парковке — поменяй колесо";
-    if (!this.objKind || this.phase !== "wave") return "";
-    if (this.objDone) return "Задание выполнено";
-    if (this.objKind === "kills" || this.objKind === "any" || this.objKind === "remains") return `Задание: ${this.objName} ${this.objProg}/${this.objGoal}`;
-    return `Задание: ${this.objName} ${Math.floor(this.objProg)}/${this.objGoal} с`;
+    // Необязательное задание волны идёт молча: без надписей «Задание: …» и «Задание выполнено».
+    return "";
   },
 };
 
