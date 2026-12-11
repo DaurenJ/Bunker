@@ -492,7 +492,7 @@ export class PulsarEngine {
     else if (name === "toss") this.audio.toss();
     else if (name === "pickup") this.audio.pickup();
     else if (name === "levelup") this.audio.levelup();
-    else if (name === "hurt") this.audio.hurt();
+    else if (name === "hurt") this.audio.hurt(big);
     else if (name === "ape") this.audio.apeYell();
     else if (name === "rocket") this.audio.rocket();
     else if (name === "dash") this.audio.dash();
@@ -608,7 +608,7 @@ export class PulsarEngine {
         }
         if (ev.name === "pickup") this.audio.pickup();
         if (ev.name === "levelup") this.audio.levelup();
-        if (ev.name === "hurt") this.audio.hurt();
+        if (ev.name === "hurt") this.audio.hurt(!!ev.big);
         if (ev.name === "boss") this.audio.bossCry(ev.cry);
         if (ev.name === "ape") this.audio.apeYell();
         if (ev.name === "rocket") this.audio.rocket();

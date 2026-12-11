@@ -38,7 +38,7 @@ export const lootMethods = {
     body.iframes = body === this.player ? 1.4 : 0.95;
     body.hurtT = 0.42;
     this.burst(body.x, body.y, 8, 240, 220, 200, 0.28, 120);
-    events.push({ type: "sfx", name: "hurt" });
+    events.push({ type: "sfx", name: "hurt", big: body === this.player && body.hp <= body.maxHp / 3 + 1e-6 });
   },
 
 

@@ -872,9 +872,94 @@ export class AudioSys {
     this.blip(t + 0.16, 784, 0.18, this.sfx, 0.1);
   }
 
-  hurt() {
-    this.thump(55, 0.18);
-    this.noiseBurst(0.12, 0.12, 400, 60, 0.3);
+  /**
+   * Герою попали: глухой удар по телу, царапание когтей и короткий вскрик «угх».
+   * Голос — пила через два формантных фильтра, тон каждый раз немного другой.
+   * last — потерял последнее сердце: удар тяжелее, вскрик ниже и длиннее.
+   */
+  private hurtAt = -1;
+  hurt(last = false) {
+    this.unlock();
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const out = this.sfx;
+    const t = ctx.currentTime;
+    if (t - this.hurtAt < 0.12) return;
+    this.hurtAt = t;
+    const kill: AudioNode[] = [];
+    const done = (src: AudioScheduledSourceNode) => {
+      src.onended = () => {
+        for (const n of kill) n.disconnect();
+      };
+    };
+    // Удар по телу: низкий «бум» с быстрым спадом тона.
+    const o = ctx.createOscillator();
+    const og = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(last ? 120 : 150, t);
+    o.frequency.exponentialRampToValueAtTime(last ? 38 : 48, t + 0.14);
+    og.gain.setValueAtTime(last ? 0.42 : 0.32, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + (last ? 0.24 : 0.16));
+    o.connect(og);
+    og.connect(out);
+    o.start(t);
+    o.stop(t + 0.26);
+    kill.push(o, og);
+    // Шлепок и царапание когтей по куртке.
+    this.noiseBurst(0.07, 0.16, 900, 300, 0.7);
+    const scr = this.noiseSrc();
+    const hp = ctx.createBiquadFilter();
+    hp.type = "bandpass";
+    hp.Q.value = 2.2;
+    hp.frequency.setValueAtTime(3200, t + 0.01);
+    hp.frequency.exponentialRampToValueAtTime(5200, t + 0.09);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, t);
+    sg.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+    sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    scr.connect(hp);
+    hp.connect(sg);
+    sg.connect(out);
+    scr.start(t, Math.random() * 2);
+    scr.stop(t + 0.13);
+    kill.push(scr, hp, sg);
+    // Вскрик «угх»: пила → две форманты (гласная «а»/«у»), тон падает.
+    const vt = t + 0.015;
+    const len = last ? 0.36 : 0.22;
+    const f0 = (last ? 128 : 165) * (0.92 + Math.random() * 0.16);
+    const v = ctx.createOscillator();
+    v.type = "sawtooth";
+    v.frequency.setValueAtTime(f0 * 1.12, vt);
+    v.frequency.exponentialRampToValueAtTime(f0 * 0.72, vt + len);
+    const vg = ctx.createGain();
+    vg.gain.setValueAtTime(0.0001, vt);
+    vg.gain.exponentialRampToValueAtTime(last ? 0.2 : 0.15, vt + 0.025);
+    vg.gain.exponentialRampToValueAtTime(0.0001, vt + len);
+    const ah = Math.random() < 0.5;
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    for (const [f, q, g] of [
+      [ah ? 720 : 520, 6, 1],
+      [ah ? 1150 : 900, 7, 0.55],
+      [2500, 8, 0.18],
+    ] as const) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      const bg = ctx.createGain();
+      bg.gain.value = g;
+      v.connect(bp);
+      bp.connect(bg);
+      bg.connect(mix);
+      kill.push(bp, bg);
+    }
+    mix.connect(vg);
+    vg.connect(out);
+    v.start(vt);
+    v.stop(vt + len + 0.03);
+    kill.push(v, mix, vg);
+    done(v);
   }
 
   dash() {
