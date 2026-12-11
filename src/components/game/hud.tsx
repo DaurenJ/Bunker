@@ -93,7 +93,6 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
         </>
       ) : null}
       <ComboMeter lang={lang} />
-      {screen === "playing" ? <GradeCard lang={lang} /> : null}
       <RewardPop lang={lang} />
 
       {hud.nudge && screen === "playing" ? <MoveHint lang={lang} coarse={!!coarse} /> : null}
@@ -258,53 +257,6 @@ const Banner = memo(function Banner() {
         <div className="mx-auto mb-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
         <p className="title-fire font-display text-lg uppercase leading-tight opacity-90 sm:text-2xl">{shown.text}</p>
         <div className="mx-auto mt-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
-      </div>
-    </div>
-  );
-});
-
-const GRADE_COLOR: Record<string, string> = { S: "#ffd34a", A: "#7be08a", B: "#6fc3ff", C: "#d8cdb8", D: "#ff7a6a" };
-
-/** Оценка за только что пройденный этап: буква, разбор по пунктам и бонус к счёту. */
-const GradeCard = memo(function GradeCard({ lang }: { lang: Lang }) {
-  const g = useGameStore((s) => s.hud.grade);
-  if (!g) return null;
-  const ru = lang === "ru";
-  const label = { hurt: ru ? "Без урона" : "No damage", combo: ru ? "Комбо" : "Combo", style: ru ? "Стиль" : "Style" };
-  const color = GRADE_COLOR[g.letter] ?? "#fff";
-  return (
-    <div key={g.stage} className="grade-in pointer-events-none absolute left-[max(10px,env(safe-area-inset-left))] top-[26%] w-[164px] sm:left-5 sm:top-[24%] sm:w-[190px]">
-      <div className="hud-chip rounded-2xl px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="font-cond text-[11px] font-bold uppercase leading-tight tracking-[0.16em] text-muted">
-            {ru ? `Этап ${g.stage}` : `Stage ${g.stage}`}
-            <br />
-            {ru ? "оценка" : "grade"}
-          </div>
-          <div className="grade-letter font-display text-5xl leading-none text-stroke" style={{ color }}>
-            {g.letter}
-          </div>
-        </div>
-        <div className="mt-2 space-y-1.5">
-          {g.lines.map((l) => (
-            <div key={l.key}>
-              <div className="flex justify-between font-cond text-[11px] font-bold uppercase leading-none tracking-wider text-fg">
-                <span>{label[l.key]}</span>
-                <span className="tabular-nums text-muted">
-                  {l.pts}/{l.max}
-                </span>
-              </div>
-              <div className="bar-track mt-1 h-1 rounded-full">
-                <div className="bar-fill rounded-full" style={{ width: `${(l.pts / l.max) * 100}%`, background: color }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        {g.bonus > 0 ? (
-          <div className="mt-2 text-right font-mono text-sm font-bold tabular-nums leading-none" style={{ color }}>
-            +{g.bonus.toLocaleString(ru ? "ru-RU" : "en-US")}
-          </div>
-        ) : null}
       </div>
     </div>
   );

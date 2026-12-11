@@ -198,7 +198,8 @@ export function drawWeather(
   const dayK = Math.max(0, 1 - light * 2.4) * Math.max(0, 1 - wx.rain * 2) * Math.max(0, 1 - wx.fog * 1.4);
   if (dayK > 0.05) {
     loadCrow();
-    const period = w + 360;
+    // Длинный круг за экраном: птица пролетает и надолго пропадает.
+    const period = w * 5 + 360;
     const periodY = h + 240;
     const cell = crowImg ? crowImg.width / 4 : 0;
     const size = Math.max(30, 56 * zoom);
@@ -206,7 +207,7 @@ export function drawWeather(
     for (let i = 0; i < 2; i++) {
       const dir = i % 2 === 0 ? 1 : -1;
       // Птицы летят над миром, а не прилипли к экрану: камера сдвинулась — сдвинулись и они (чуть медленнее земли, они выше).
-      const bx = (((dir * t * (40 + i * 8) + i * period * 0.37 - cx * zoom * 0.85) % period) + period) % period - 180;
+      const bx = (((dir * t * (40 + i * 8) + i * period * 0.5 - cx * zoom * 0.85) % period) + period) % period - 180;
       const by = (((h * (0.1 + (i % 3) * 0.1) + i * periodY * 0.29 - cy * zoom * 0.85) % periodY) + periodY) % periodY - 120 + Math.sin(t * 1.1 + i * 2) * 10;
       if (crowImg) {
         // Несколько взмахов, потом парит; у каждой птицы свой ритм.

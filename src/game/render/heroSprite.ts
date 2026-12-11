@@ -279,9 +279,9 @@ export function drawHeroSprite(
     }
   }
 
-  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
+  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 30) > 0;
   ctx.save();
-  if (blink) ctx.globalAlpha *= 0.55;
+  if (blink) ctx.globalAlpha *= 0.3;
   ctx.save();
   ctx.translate(bx, bodyY);
   ctx.scale(side * s, s);
@@ -458,9 +458,9 @@ function drawSplit(
     muzzleOut.x = muzX - p.x;
     muzzleOut.y = muzY - p.y;
   }
-  const blink = p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
+  const blink = p.iframes > 0 && p.iframes < 5 && Math.sin(t * 30) > 0;
   ctx.save();
-  if (blink) ctx.globalAlpha *= 0.55;
+  if (blink) ctx.globalAlpha *= 0.3;
   ctx.save();
   ctx.translate(beltX, beltY);
   ctx.scale(lflip * s, s);
@@ -621,9 +621,9 @@ function draw8(
       muzzleOut.y = -28 + Math.sin(aim) * 12;
     }
   }
-  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 38) > 0;
+  const blink = !dead && !dashing && p.iframes > 0 && p.iframes < 5 && Math.sin(t * 30) > 0;
   ctx.save();
-  if (blink) ctx.globalAlpha *= 0.55;
+  if (blink) ctx.globalAlpha *= 0.3;
   ctx.save();
   ctx.translate(bx, by);
   if (torso && atlasAim) {

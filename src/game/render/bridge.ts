@@ -2,6 +2,65 @@
 // После взрыва средний пролёт обрушен: рваные края, арматура, обломки тонут, по воде круги.
 import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, BRIDGE_Y1 } from "../sim/shared";
 import type { Sim } from "../world";
+import { asset, keepDecoded, type Pic } from "../asset";
+
+// Картинки моста: настил (плитка по длине) и атлас частей (обломанные края, опора, обломки).
+const PARTS = {"endBottom": [0, 0, 304, 222, 24], "endTop": [308, 0, 298, 185, 22], "pillar": [610, 0, 240, 370], "debris0": [854, 0, 140, 134], "debris1": [998, 0, 130, 104], "debris2": [1132, 0, 151, 106], "debris3": [1287, 0, 109, 107], "debris4": [1400, 0, 137, 84]} as const;
+const DECK_W = 266;
+const DECK_H = 636;
+/** Отступ перил от края плитки настила, px. */
+const DECK_PAD = 6;
+/** Перила по краям моста — на ±RAIL от оси; мировых единиц на пиксель картинки. */
+const RAIL = BRIDGE_HW + 8;
+const K = (RAIL * 2) / 254;
+const pics: { deck?: Pic; parts?: Pic } = {};
+let started = false;
+export function loadBridgeArt(): void {
+  if (started || typeof Image === "undefined") return;
+  started = true;
+  for (const n of ["deck", "parts"] as const) {
+    const im = new Image();
+    im.onload = () => keepDecoded(im, (src) => (pics[n] = src));
+    im.src = asset(`sprites/bridge/bridge-${n}.webp`);
+  }
+}
+
+function part(ctx: CanvasRenderingContext2D, im: Pic, name: keyof typeof PARTS, x: number, y: number, scale = 1) {
+  const [sx, sy, sw, sh] = PARTS[name];
+  ctx.drawImage(im as CanvasImageSource, sx, sy, sw, sh, x, y, sw * K * scale, sh * K * scale);
+}
+
+/** Настил из плитки от y0 до y1 (плитки привязаны к началу моста, чтобы не «ехали»). */
+function deckArt(ctx: CanvasRenderingContext2D, im: Pic, y0: number, y1: number) {
+  const tileH = DECK_H * K;
+  const x = BRIDGE_X - RAIL - DECK_PAD * K;
+  const w = DECK_W * K;
+  const base = BRIDGE_Y0 - 150;
+  // Тень на воде.
+  ctx.fillStyle = "rgba(8, 28, 44, 0.35)";
+  ctx.fillRect(x + 14, y0 + 10, w, y1 - y0);
+  let y = y0;
+  for (let guard = 0; y < y1 - 0.5 && guard < 40; guard++) {
+    let into = (((y - base) % tileH) + tileH) % tileH;
+    if (tileH - into < 0.5) into = 0;
+    const take = Math.min(tileH - into, y1 - y);
+    ctx.drawImage(im as CanvasImageSource, 0, into / K, DECK_W, take / K, x, y, w, take + 0.6);
+    y += take;
+  }
+}
+
+/** Обломанный край: bottom — настил обломан снизу (со стороны острова), иначе сверху. */
+function brokenEnd(ctx: CanvasRenderingContext2D, im: Pic, y: number, bottom: boolean): number {
+  const name = bottom ? "endBottom" : "endTop";
+  const [, , , sh, pad] = PARTS[name];
+  const h = sh * K;
+  const x = BRIDGE_X - RAIL - pad * K;
+  const top = bottom ? y + 22 - h : y - 22;
+  part(ctx, im, name, x, top);
+  // Где настил из плитки переходит в эту картинку.
+  return bottom ? top + h * 0.42 : top + h * 0.58;
+}
+
 
 const OUT = "#1d1a17";
 
@@ -130,13 +189,54 @@ function pillar(ctx: CanvasRenderingContext2D, y: number, t: number) {
 
 export function drawBridge(ctx: CanvasRenderingContext2D, sim: Sim, top: number, bottom: number, t: number) {
   if (sim.indoors || sim.street || sim.tunnel || sim.ship) return;
-  if (bottom < BRIDGE_Y0 - 60) return;
-  const y0 = BRIDGE_Y0 - 30;
+  if (bottom < BRIDGE_Y0 - 180) return;
+  // Настил заходит на песок острова, а не обрывается у воды.
+  const y0 = BRIDGE_Y0 - 150;
   const from = Math.max(y0, top - 60);
   const to = Math.min(BRIDGE_Y1, bottom + 60);
   if (to <= from) return;
   const down = sim.bridgeDown || sim.stageN > 4;
+  loadBridgeArt();
+  const deckIm = pics.deck;
+  const partsIm = pics.parts;
   ctx.save();
+  if (deckIm && partsIm) {
+    // Опоры в воде (видны в пролёте и чуть по бокам).
+    for (let y = BRIDGE_Y0 + 120; y < BRIDGE_Y1; y += 260) {
+      if (y < from - 140 || y > to + 140) continue;
+      const [, , pw, ph] = PARTS.pillar;
+      part(ctx, partsIm, "pillar", BRIDGE_X - (pw * K * 0.72) / 2, y - ph * K * 0.72 * 0.62, 0.72);
+    }
+    if (!down) deckArt(ctx, deckIm, from, to);
+    else {
+      if (from < BRIDGE_GAP0) {
+        const cut = BRIDGE_GAP0 + 22 - PARTS.endBottom[3] * K * 0.7;
+        if (from < cut) deckArt(ctx, deckIm, from, Math.min(to, cut));
+        brokenEnd(ctx, partsIm, BRIDGE_GAP0, true);
+      }
+      if (to > BRIDGE_GAP1) {
+        const cut = BRIDGE_GAP1 - 22 + PARTS.endTop[3] * K * 0.7;
+        if (to > cut) deckArt(ctx, deckIm, Math.max(from, cut), to);
+        brokenEnd(ctx, partsIm, BRIDGE_GAP1, false);
+      }
+      // Обломки в воде: в первые секунды выше, потом оседают.
+      const k = sim.bridgeDown ? Math.min(1, sim.bridgeT / 3) : 1;
+      for (let i = 0; i < 7; i++) {
+        const name = `debris${i % 5}` as "debris0";
+        const [, , dw, dh] = PARTS[name];
+        const sc = 0.8 + hash(i + 41) * 0.35;
+        const x = BRIDGE_X + (hash(i + 3) - 0.5) * RAIL * 2.4;
+        const y = BRIDGE_GAP0 + 70 + hash(i + 11) * (BRIDGE_GAP1 - BRIDGE_GAP0 - 140);
+        ctx.save();
+        ctx.translate(x, y + k * 5);
+        ctx.rotate((hash(i + 29) - 0.5) * 0.9);
+        ctx.globalAlpha = 1 - k * 0.2;
+        part(ctx, partsIm, name, (-dw * K * sc) / 2, (-dh * K * sc) / 2, sc);
+        ctx.restore();
+      }
+    }
+  } else {
+  // Пока картинки не загрузились — мост кодом.
   // Опоры под настилом (у обрушенного пролёта — тоже, они устояли).
   for (let y = BRIDGE_Y0 + 120; y < BRIDGE_Y1; y += 260) if (y > from - 40 && y < to + 40) pillar(ctx, y, t);
   if (!down) {
@@ -166,6 +266,9 @@ export function drawBridge(ctx: CanvasRenderingContext2D, sim: Sim, top: number,
       ctx.ellipse(x, y + h * 0.5 + 4, w * 0.7, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+  }
+  if (down) {
     // Круги по воде сразу после обрушения.
     if (sim.bridgeDown && sim.bridgeT < 3) {
       for (let i = 0; i < 5; i++) {

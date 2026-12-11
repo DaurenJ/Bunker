@@ -7,6 +7,7 @@ import { shadow } from "./common";
 import { nearView } from "./light";
 import { drawBlaze } from "./fire";
 import { asset, keepDecoded, type Pic } from "../asset";
+import { SHORE_PROPS, STRIP, shorePic, waterPattern, type ShoreProp, type ShoreStrip } from "./shoreArt";
 
 // Нарисованные озёра: [картинка, центр воды X/Y и полуоси воды — доли размера картинки].
 const POND_ART = [
@@ -588,78 +589,143 @@ export function drawRim(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: n
 
 
 /**
- * Остров: вокруг вода (светлее у берега, темнее вдали) с бегущими волнами,
- * у кромки — песок, мокрая полоса и пена. Берег не двигается (радиус арены), камни — на мелководье.
+ * Остров: вокруг вода (плитка, медленно течёт; дальше от берега темнее). Вдоль кромки тянется
+ * полоса берега из картинки: пляж, а местами скалы; по берегу — камни, коряги, камыш, дюны.
+ * Пока картинки не загрузились — простой берег кодом (песок, пена).
  */
+type ShoreCache = { r: number; x: Float32Array; y: Float32Array; s: Float32Array; ang: Float32Array; cliff: Float32Array; props: { kind: ShoreProp; x: number; y: number; w: number; flip: boolean }[] };
+let shoreCache: ShoreCache | null = null;
+/** Скалы там, где синус от угла высок; у моста (юг) — всегда пляж. */
+function cliffAt(a: number): number {
+  const v = 0.5 + 0.5 * Math.sin(a * 2 + 2.2);
+  let k = Math.max(0, Math.min(1, (v - 0.55) / 0.2));
+  const dB = Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2)));
+  if (dB < 0.7) k *= Math.max(0, (dB - 0.45) / 0.25);
+  return k;
+}
+function shoreFor(r: number): ShoreCache {
+  const key = Math.round(r);
+  if (shoreCache && shoreCache.r === key) return shoreCache;
+  const n = 300;
+  const x = new Float32Array(n + 1);
+  const y = new Float32Array(n + 1);
+  const s = new Float32Array(n + 1);
+  const ang = new Float32Array(n + 1);
+  const cliff = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = edgeRad(r, a);
+    x[i] = Math.cos(a) * rr;
+    y[i] = Math.sin(a) * rr;
+    if (i > 0) s[i] = s[i - 1]! + Math.hypot(x[i]! - x[i - 1]!, y[i]! - y[i - 1]!);
+    cliff[i] = cliffAt(a);
+  }
+  for (let i = 0; i < n; i++) ang[i] = Math.atan2(y[i]! - y[i + 1]!, x[i]! - x[i + 1]!);
+  ang[n] = ang[0]!;
+  const props: ShoreCache["props"] = [];
+  const W: Record<ShoreProp, number> = { rockwater: 84, pebbles: 52, log: 74, reeds: 56, weedrock: 54, plank: 64, grass: 46, dune: 80 };
+  for (let i = 0; i < 110; i++) {
+    const a = ((i + hash1(i + 600) * 0.7) / 110) * Math.PI * 2;
+    const dB = Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2)));
+    if (dB < 0.16) continue;
+    const c = cliffAt(a) > 0.5;
+    const h = hash1(i + 700);
+    let kind: ShoreProp;
+    let off: number;
+    if (c) {
+      if (h < 0.5) [kind, off] = [h < 0.25 ? "rockwater" : "weedrock", 150 + hash1(i + 800) * 40];
+      else [kind, off] = [h < 0.75 ? "grass" : "reeds", -30 - hash1(i + 800) * 60];
+    } else if (h < 0.3) [kind, off] = [h < 0.12 ? "rockwater" : h < 0.22 ? "pebbles" : "weedrock", 40 + hash1(i + 800) * 50];
+    else if (h < 0.7) [kind, off] = [h < 0.45 ? "log" : h < 0.58 ? "plank" : "dune", -50 - hash1(i + 800) * 90];
+    else [kind, off] = [h < 0.85 ? "reeds" : "grass", -175 - hash1(i + 800) * 40];
+    const rr = edgeRad(r, a) + off;
+    props.push({ kind, x: Math.cos(a) * rr, y: Math.sin(a) * rr, w: W[kind] * (0.85 + hash1(i + 900) * 0.3), flip: hash1(i + 950) < 0.5 });
+  }
+  props.sort((p, q) => p.y - q.y);
+  shoreCache = { r: key, x, y, s, ang, cliff, props };
+  return shoreCache;
+}
+
+/** Мировых единиц на пиксель полосы берега (полоса ≈ 300 единиц поперёк). */
+const STRIP_K = 300 / STRIP.beach.h;
+
+function drawStripSeg(ctx: CanvasRenderingContext2D, im: Pic, kind: ShoreStrip, sh: ShoreCache, i: number) {
+  const st = STRIP[kind];
+  const len = sh.s[i + 1]! - sh.s[i]!;
+  const u = ((sh.s[sh.s.length - 1]! - sh.s[i + 1]!) / STRIP_K) % st.w;
+  const pw = (len / STRIP_K) * 1.12;
+  const hW = st.h * STRIP_K;
+  ctx.save();
+  ctx.translate(sh.x[i + 1]!, sh.y[i + 1]!);
+  ctx.rotate(sh.ang[i]!);
+  const top = -st.coast * hW;
+  const first = Math.min(pw, st.w - u);
+  ctx.drawImage(im as CanvasImageSource, u, 0, first, st.h, -len * 0.06, top, first * STRIP_K, hW);
+  if (first < pw) ctx.drawImage(im as CanvasImageSource, 0, 0, pw - first, st.h, -len * 0.06 + first * STRIP_K, top, (pw - first) * STRIP_K, hW);
+  ctx.restore();
+}
+
 export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
   const rim = rimFor(r);
   ctx.save();
-  // Вода.
-  const deep = ctx.createRadialGradient(0, 0, r * 0.82, 0, 0, r + 1100);
-  deep.addColorStop(0, "#3f9db1");
-  deep.addColorStop(0.18, "#2f86a0");
-  deep.addColorStop(0.5, "#22668a");
-  deep.addColorStop(1, "#173f63");
+  // Вода: плитка течёт; поверх — темнее вдали от берега.
+  const pat = waterPattern(ctx);
+  if (pat) {
+    const k = 0.82;
+    pat.setTransform(new DOMMatrix([k, 0, 0, k, (t * 7) % (512 * k), (t * 3.5) % (512 * k)]));
+    ctx.fillStyle = pat;
+  } else ctx.fillStyle = "#2f86a0";
+  ctx.fill(rim.outside, "evenodd");
+  const deep = ctx.createRadialGradient(0, 0, r * 0.95, 0, 0, r + 1100);
+  deep.addColorStop(0, "rgba(10, 60, 90, 0)");
+  deep.addColorStop(0.35, "rgba(10, 50, 85, 0.25)");
+  deep.addColorStop(1, "rgba(8, 30, 60, 0.7)");
   ctx.fillStyle = deep;
   ctx.fill(rim.outside, "evenodd");
-  // Волны: контуры острова чуть больше, бегут от берега и гаснут.
-  ctx.lineJoin = "round";
-  ctx.setLineDash([46, 34]);
-  for (let i = 0; i < 4; i++) {
-    const k = (t * 0.12 + i / 4) % 1;
-    const sc = 1.015 + k * 0.11;
-    ctx.save();
-    ctx.scale(sc, sc);
-    ctx.lineDashOffset = -t * 22 * (i % 2 ? 1 : -1);
-    ctx.strokeStyle = `rgba(220, 245, 255, ${(0.32 * (1 - k)).toFixed(3)})`;
-    ctx.lineWidth = 3 / sc;
-    ctx.stroke(rim.edge);
+  const beach = shorePic("beach");
+  const cliffIm = shorePic("cliff");
+  if (beach && cliffIm) {
+    // Полоса берега кусками вдоль кромки: только то, что видно.
+    const sh = shoreFor(r);
+    const n = sh.x.length - 1;
+    for (let i = 0; i < n; i++) {
+      const mx = (sh.x[i]! + sh.x[i + 1]!) / 2;
+      const my = (sh.y[i]! + sh.y[i + 1]!) / 2;
+      if (!nearView(sim, mx, my)) continue;
+      const c = (sh.cliff[i]! + sh.cliff[i + 1]!) / 2;
+      if (c < 0.99) drawStripSeg(ctx, beach, "beach", sh, i);
+      if (c > 0.01) {
+        ctx.globalAlpha = c;
+        drawStripSeg(ctx, cliffIm, "cliff", sh, i);
+        ctx.globalAlpha = 1;
+      }
+    }
+    // Мелочи на берегу.
+    const props = shorePic("props");
+    if (props) {
+      for (const p of sh.props) {
+        if (!nearView(sim, p.x, p.y)) continue;
+        const [sx, sy, sw, shh] = SHORE_PROPS[p.kind];
+        const h = (shh / sw) * p.w;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (p.flip) ctx.scale(-1, 1);
+        ctx.drawImage(props as CanvasImageSource, sx, sy, sw, shh, -p.w / 2, -h * 0.85, p.w, h);
+        ctx.restore();
+      }
+    }
     ctx.restore();
+    return;
   }
-  ctx.setLineDash([]);
-  // Песок и мокрая полоса — только со стороны суши.
+  // Запасной берег кодом: песок со стороны суши и пена.
   ctx.save();
   ctx.clip(rim.edge);
   ctx.strokeStyle = "rgba(222, 202, 146, 0.95)";
   ctx.lineWidth = 78;
   ctx.stroke(rim.edge);
-  ctx.strokeStyle = "rgba(238, 222, 172, 0.6)";
-  ctx.lineWidth = 46;
-  ctx.stroke(rim.edge);
-  ctx.strokeStyle = "rgba(150, 128, 86, 0.75)";
-  ctx.lineWidth = 16;
-  ctx.stroke(rim.edge);
   ctx.restore();
-  // Пена у самой кромки: дышит и бежит.
-  ctx.strokeStyle = `rgba(250, 254, 255, ${(0.7 + Math.sin(t * 1.7) * 0.15).toFixed(3)})`;
+  ctx.strokeStyle = "rgba(250, 254, 255, 0.8)";
   ctx.lineWidth = 5;
   ctx.stroke(rim.edge);
-  ctx.save();
-  const sw = 1.006 + (Math.sin(t * 1.3) * 0.5 + 0.5) * 0.008;
-  ctx.scale(sw, sw);
-  ctx.setLineDash([18, 26]);
-  ctx.lineDashOffset = t * 14;
-  ctx.strokeStyle = "rgba(240, 252, 255, 0.55)";
-  ctx.lineWidth = 3 / sw;
-  ctx.stroke(rim.edge);
-  ctx.restore();
-  // Камни на мелководье (из старой каймы — только камни).
-  for (let i = 0; i < 150; i++) {
-    if (hash1(i + 50) >= 0.58 || i % 2) continue;
-    const x = rim.items[i * 3]! * 1.02;
-    const y = rim.items[i * 3 + 1]! * 1.02;
-    if (!nearView(sim, x, y)) continue;
-    const sz = 0.6 + hash1(i + 90) * 0.7;
-    ctx.fillStyle = "rgba(230, 248, 255, 0.35)";
-    ctx.beginPath();
-    ctx.ellipse(x, y + 6 * sz, 20 * sz, 6 * sz, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (!drawFieldObj(ctx, "rocks", x, y + 6 * sz, 26 * sz, 0, false, i % 4 === 0)) {
-      ctx.fillStyle = "#5d5a55";
-      ctx.beginPath();
-      ctx.ellipse(x, y, 13 * sz, 8 * sz, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
   ctx.restore();
 }
