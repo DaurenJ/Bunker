@@ -610,14 +610,18 @@ export function paintTurret(
   const shake = rec * Math.sin(t * 61) * 0.7 * s;
   const breath = rec > 0 ? 0 : Math.sin(t * 2.2) * 0.5 * s;
   const lean = Math.max(-0.16, Math.min(0.16, fx * 0.14)) * (up ? -1 : 1);
-  const seatAt = (view: "front" | "back", x: number, y: number) => {
+  const seatAt = (view: "front" | "back" | "side", x: number, y: number, frame = seat) => {
     ctx.save();
     ctx.translate(x - fx * 2.4 * rec * s + shake, y - fy * 1.8 * rec * s + breath);
-    ctx.rotate(lean);
-    drawGunner(ctx, view, seat, 0, 0, 0.78 * s, fx < -0.25);
+    ctx.rotate(view === "side" ? lean * 0.5 : lean);
+    drawGunner(ctx, view, frame, 0, 0, 0.78 * s, view === "side" ? fx < 0 : fx < -0.25);
     ctx.restore();
   };
-  if (gunner && !up) seatAt("front", hx - fx * 3 * s, hy - 5 * s);
+  // Ствол смотрит вбок — механик сидит сбоку за куполом, лицом к цели (свои кадры: покой и стрельба).
+  const side = gunner && Math.abs(fx) > 0.72;
+  const sideFrame = kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : Math.floor(t * 2) % 2;
+  if (side) seatAt("side", hx - fx * 17 * s, hy + 9 * s, sideFrame);
+  else if (gunner && !up) seatAt("front", hx - fx * 3 * s, hy - 5 * s);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
@@ -650,7 +654,7 @@ export function paintTurret(
   ctx.fill();
 
   if (!behind) barrels();
-  if (gunner && up) seatAt("back", hx - fx * 4 * s, hy + 15 * s);
+  if (gunner && up && !side) seatAt("back", hx - fx * 4 * s, hy + 15 * s);
 
   // Удар по турели: белая вспышка.
   if (hurt > 0) {
