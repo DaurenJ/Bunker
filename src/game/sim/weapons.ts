@@ -555,7 +555,8 @@ export const weaponsMethods = {
       for (let i = 0; i < stats.shots; i++) {
         const spread = (i - (stats.shots - 1) / 2) * 0.12;
         const a = t.ang + spread;
-        this.spawnBullet(true, t.x + fx * (t.r + 6), t.y + fy * (t.r + 6), Math.cos(a) * 520, Math.sin(a) * 520, stats.dmg, 3 + t.level * 0.35, 1.15, 0, 0, 0, false, 15);
+        // С механиком ствол поднят на станке — пули вылетают с его высоты.
+        this.spawnBullet(true, t.x + fx * (t.r + 6), t.y + fy * (t.r + 6) - (this.turretGunner() ? 24 : 0), Math.cos(a) * 520, Math.sin(a) * 520, stats.dmg, 3 + t.level * 0.35, 1.15, 0, 0, 0, false, 15);
       }
       events.push({ type: "sfx", name: "shot", gun: "blaster" });
     }
