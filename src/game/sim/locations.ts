@@ -1102,8 +1102,9 @@ export const locationsMethods = {
   stepOut(this: Sim): void {
     for (const e of this.enemies) e.alive = false;
     this.showOutdoor();
+    // У двери, перед зданием (само здание — стена).
     this.player.x = BUNKER_X - 48;
-    this.player.y = BUNKER_Y + 18;
+    this.player.y = BUNKER_Y + 70;
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.facing = Math.PI / 2;

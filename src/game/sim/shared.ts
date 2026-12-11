@@ -521,7 +521,7 @@ export const TURRET_REBUILD = 16;
 
 /** Кинотеатр: центр площадки и границы экрана (рамка + запас на столбы). */
 export const CINEMA_X = -680;
-export const CINEMA_Y = 460;
+export const CINEMA_Y = -260;
 export const SCREEN_HALF = 288;
 export const SCREEN_TOP = 364;
 export const SCREEN_BOTTOM = 30;

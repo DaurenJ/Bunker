@@ -1,4 +1,4 @@
-// Временная проверка новых зомби (снимки в лог).
+// Временная проверка: бункер-стена, кинотеатр.
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "ru-RU" });
@@ -9,22 +9,18 @@ await page.evaluate(() => { localStorage.setItem("bunker.prologue", "1"); });
 await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
-const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 60 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
-await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(4); g.sim.arrival = null; g.sim.convoy = null; });
+const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 55 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
+await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(7); g.sim.arrival = null; g.sim.convoy = null; });
 await page.waitForTimeout(2500);
-console.log(await page.evaluate(() => {
-  const s = window.__engine.sim; const p = s.player;
-  for (const e of s.enemies) e.alive = false;
-  const looks = ["tourist", "office", "chicken", "duck", "guy", "army"];
-  looks.forEach((l, i) => { const e = s.spawnEnemy("wisp", false, { x: p.x - 150 + (i % 3) * 150, y: p.y - 160 + Math.floor(i / 3) * 300 }); });
-  let i = 0;
-  for (const e of s.enemies) if (e.alive) { const l = looks[i++ % 6]; e.look = l === "army" ? undefined : l; e.army = l === "army"; }
-  window.__hold = setInterval(() => { p.hp = p.maxHp; for (const e of s.enemies) { e.vx = 0; e.vy = 0; } }, 30);
-  return JSON.stringify(s.enemies.filter((e) => e.alive).map((e) => e.look || (e.army ? "army" : e.kind)));
-}));
-await page.waitForTimeout(900); await shot(0);
-// смерть: убить всех, снимок падения
-await page.evaluate(() => { const s = window.__engine.sim; const evs = []; for (const e of s.enemies) if (e.alive) s.hurtEnemy(e, 9999, s.player.x, s.player.y, evs, true); });
-await page.waitForTimeout(500); await shot(1);
+// герой в центр бункера — куда вытолкнет
+await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.player.x = 0; s.player.y = -30; });
+await page.waitForTimeout(800);
+console.log("PUSH", await page.evaluate(() => { const s = window.__engine.sim; return JSON.stringify({ x: Math.round(s.player.x), y: Math.round(s.player.y), walls: s.covers.filter((c) => c.prop === -20).length }); }));
+// зомби с севера идут к герою, стоящему южнее бункера
+await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; p.x = 0; p.y = 110; for (let i = 0; i < 5; i++) s.spawnEnemy("wisp", false, { x: -60 + i * 30, y: -200 }); window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 0; p.y = 110; }, 30); });
+await page.waitForTimeout(2500); await shot(0);
+console.log("ZOMBIES", await page.evaluate(() => JSON.stringify(window.__engine.sim.enemies.filter((e) => e.alive).map((e) => [Math.round(e.x), Math.round(e.y)]))));
+await page.evaluate(() => { clearInterval(window.__hold); const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; window.__hold = setInterval(() => { const p = s.player; p.hp = p.maxHp; p.x = -680; p.y = -100; }, 30); });
+await page.waitForTimeout(1500); await shot(1);
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();

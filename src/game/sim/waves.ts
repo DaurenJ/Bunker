@@ -160,9 +160,10 @@ export const wavesMethods = {
       boss.r *= 0.8;
       boss.dmg = Math.round(boss.dmg * 0.75);
     } else if (this.stageN === 8) {
-      boss.speed *= 1.5;
+      // Рывок: чуть быстрее Трёхглавого, но не намного — раньше (×1.5) от него было не уйти.
+      boss.speed *= 1.05;
       boss.r *= 0.88;
-      this.ringBossAdds(boss, "dart", 4, 70);
+      this.ringBossAdds(boss, "dart", 2, 70);
     } else if (this.stageN === 9) {
       this.ringBossAdds(boss, "spitter", 6, 90);
     } else if (this.stageN === 10) {

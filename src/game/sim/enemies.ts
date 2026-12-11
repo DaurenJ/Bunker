@@ -84,8 +84,9 @@ export const enemiesMethods = {
       } else if (e.kind === "hydra" && e.boss) {
         const beat = Math.floor(e.phase / 1.15);
         const dash = beat % 3 === 2;
-        tx = fx * e.speed * (dash ? 3.1 : 0.85);
-        ty = fy * e.speed * (dash ? 3.1 : 0.85);
+        const dashK = this.stageN === 8 ? 2.5 : 3.1;
+        tx = fx * e.speed * (dash ? dashK : 0.85);
+        ty = fy * e.speed * (dash ? dashK : 0.85);
         if (dash && beat !== Math.floor((e.phase - dt) / 1.15)) {
           this.ringBurst(e.x, e.y, 36);
           this.fan(e, fx, fy, 6, 1.15, 280);
