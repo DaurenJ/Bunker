@@ -500,7 +500,7 @@ export function paintTurret(
   gunner = false,
 ) {
   // С механиком турель крупнее: за маленьким куполом она смотрелась бы игрушечной.
-  const s = Math.max(gunner ? 1.2 : 0, 0.8 + Math.min(1, r / 21) * 0.5);
+  const s = Math.max(gunner ? 1.35 : 0, 0.8 + Math.min(1, r / 21) * 0.5);
   const out = rise < 1;
   ctx.save();
   if (out) {
@@ -611,8 +611,8 @@ export function paintTurret(
   const shake = rec * Math.sin(t * 61) * 0.7 * s;
   const breath = rec > 0 ? 0 : Math.sin(t * 2.2) * 0.5 * s;
   const lean = Math.max(-0.16, Math.min(0.16, fx * 0.14)) * (up ? -1 : 1);
-  // Механик в росте героя: сидя ≈ 55 единиц (стоящий герой ≈ 64). gs — масштаб её смещений.
-  const GK = 1.2;
+  // Механик в росте героя: сидя ≈ 65 единиц, туловище с головой как у героя (стоящий герой ≈ 64). gs — масштаб её смещений.
+  const GK = 1.45;
   const gs = GK / 0.78;
   const seatAt = (view: "front" | "back" | "side", x: number, y: number, frame = seat) => {
     // Тень под табуретом.
@@ -648,8 +648,7 @@ export function paintTurret(
   // Ствол смотрит вбок — механик сидит сбоку за куполом, лицом к цели (свои кадры: покой и стрельба).
   const side = gunner && Math.abs(fx) > 0.72;
   const sideFrame = kick > 0.15 ? 2 + (Math.floor(t * 14) % 4) : Math.floor(t * 2) % 2;
-  if (side) seatAt("side", hx - fx * 17 * gs, hy + 9 * gs, sideFrame);
-  else if (gunner && !up) seatAt("front", hx - fx * 3 * gs, hy - 5 * gs);
+  if (gunner && !up && !side) (gunner && !up) seatAt("front", hx - fx * 3 * gs, hy - 5 * gs);
 
   // Купол башни: контур, тень, основной цвет, блик.
   ctx.fillStyle = OUT;
@@ -683,6 +682,8 @@ export function paintTurret(
 
   if (!behind) barrels();
   if (gunner && up && !side) seatAt("back", hx - fx * 4 * gs, hy + 15 * gs);
+  // Сбоку — сидит у задней части купола, держит ручки, перед ним (ближе к нам).
+  if (side) seatAt("side", hx - fx * 15 * gs, hy + 6 * gs, sideFrame);
   shells();
 
   // Удар по турели: белая вспышка.
