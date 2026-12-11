@@ -15,6 +15,7 @@ await page.waitForTimeout(2500);
 // герой в центр бункера — куда вытолкнет
 await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.player.x = 0; s.player.y = -30; });
 await page.waitForTimeout(800);
+console.log("COVERS", await page.evaluate(() => JSON.stringify(window.__engine.sim.covers.filter((c) => c.alive && Math.abs(c.x) < 260 && c.y > -300 && c.y < 120).map((c) => [Math.round(c.x), Math.round(c.y), c.r, c.prop, !!c.wall, !!c.tree]))));
 console.log("PUSH", await page.evaluate(() => { const s = window.__engine.sim; return JSON.stringify({ x: Math.round(s.player.x), y: Math.round(s.player.y), walls: s.covers.filter((c) => c.prop === -20).length }); }));
 // зомби с севера идут к герою, стоящему южнее бункера
 await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; p.x = 0; p.y = 110; window.__ids = []; for (let i = 0; i < 5; i++) { const e = s.spawnEnemy("wisp", false, { x: -60 + i * 30, y: -200 }); if (e) window.__ids.push(e.gid); } window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 0; p.y = 110; }, 30); });
