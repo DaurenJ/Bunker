@@ -42,7 +42,9 @@ export const movementMethods = {
       248 *
       (p.speedMul ?? this.player.speedMul) *
       (p === this.player && this.player.hp > 0 && this.player.hp <= 22 ? 1.18 : 1) *
-      (this.street && p === this.player && my > 0.2 ? 1.16 : 1);
+      (this.street && p === this.player && my > 0.2 ? 1.16 : 1) *
+      // В слизи от плевка — вдвое медленнее.
+      (this.goo > 0 ? 0.5 : 1);
     if (p.dodgeT > 0) {
       p.moveAng = p.dodgeAng;
       p.cruise = 420;

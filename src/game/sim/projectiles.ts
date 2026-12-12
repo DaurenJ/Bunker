@@ -4,6 +4,18 @@ import type { Sim } from "./core";
 // Снаряды, гранаты, огонь, дроны, дуги, взрывы
 export const projectilesMethods = {
 
+  /** Попал плевок: слизь, замедление на ~1,2 с (sim.goo), «ЛИПКО!». Без урона. */
+  gooHit(this: Sim, x: number, y: number, events: SimEvent[]): void {
+    const fresh = this.goo <= 0.2;
+    this.goo = 1.2;
+    this.burst(x, y - 10, 10, 150, 235, 60, 0.45, 110);
+    if (fresh) {
+      this.pop(x, y - 64, ["ЛИПКО!", "ФУ!", "БЛЕ!"], ["STICKY!", "EW!", "YUCK!"]);
+      events.push({ type: "sfx", name: "spit" });
+    }
+  },
+
+
   throwGrenade(this: Sim, dmg: number, rad: number, events: SimEvent[]): boolean {
     const p = this.player;
     const target = this.targetWithin(190);
@@ -438,11 +450,12 @@ export const projectilesMethods = {
       } else if (this.coop) {
         const hit = this.bodyHit(b.x, b.y, b.r + PLAYER_R);
         if (hit) {
-          this.hurtBody(hit, b.dmg, events, b.x - b.vx * 0.2, b.y - b.vy * 0.2);
+          this.gooHit(hit.x, hit.y, events);
           b.alive = false;
         }
-      } else if (p.iframes <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r + PLAYER_R) {
-        this.hurtPlayer(b.dmg, events, b.x - b.vx * 0.2, b.y - b.vy * 0.2);
+      } else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + PLAYER_R) {
+        // Плевок не отнимает сердечко — герой вязнет в слизи и на секунду замедляется.
+        this.gooHit(p.x, p.y, events);
         b.alive = false;
       }
     }
