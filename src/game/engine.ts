@@ -289,7 +289,8 @@ export class PulsarEngine {
     const metaNow = useGameStore.getState().meta;
     const saved = fresh ? null : loadRun();
     // Угроза: у сохранённого забега — своя, у нового — выбранная в меню.
-    this.sim.threat = saved ? (saved.threat ?? 0) : Math.min(metaNow.threat, metaNow.threatMax);
+    // Сложность одна: «Угроза» больше не выбирается и не растёт.
+    this.sim.threat = 0;
     this.sim.kit = saved ? null : metaNow.kit;
     this.sim.perks = { ...metaNow.perks };
     this.sim.perkReach = perkMul(metaNow.perks).reach;
@@ -597,6 +598,12 @@ export class PulsarEngine {
       this.sim.styleStop = 0;
     }
     for (const ev of events) {
+      if (ev.type === "find") {
+        // В журнал находок (меню → Опции → Журнал).
+        const m = useGameStore.getState().meta;
+        if (!(m.finds ?? []).includes(ev.id)) useGameStore.getState().setMeta({ ...m, finds: [...(m.finds ?? []), ev.id] });
+        continue;
+      }
       if (ev.type === "sfx") {
         if (ev.name === "shot") this.audio.shot(ev.gun);
         if (ev.name === "hit") this.audio.hit();
@@ -660,8 +667,8 @@ export class PulsarEngine {
         const runKills = Math.max(0, ev.stats.kills - this.attemptKills);
         if (runKills > rec.kills) rec.kills = runKills;
         if (ev.stats.cleared && (rec.winTime === 0 || ev.stats.time < rec.winTime)) { rec.winTime = ev.stats.time; broke.push("winTime"); }
-        const threatUp = ev.stats.cleared && threat >= recMeta.threatMax && recMeta.threatMax < THREATS.length - 1;
-        store.setMeta({ ...recMeta, records: recs, threatMax: threatUp ? recMeta.threatMax + 1 : recMeta.threatMax, threat: threatUp ? recMeta.threatMax + 1 : recMeta.threat });
+        const threatUp = false; // одна сложность — новых «угроз» не открывается
+        store.setMeta({ ...recMeta, records: recs, threatMax: 0, threat: 0 });
         const meta = useGameStore.getState().meta;
         const unlocked = unlocksFromRun(ev.stats.time, ev.stats.kills).filter((id) => !meta.unlocked.includes(id));
         const newBest = ev.stats.score > 0 && ev.stats.score > meta.bestScore;

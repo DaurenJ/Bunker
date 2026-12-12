@@ -136,7 +136,7 @@ export type Enemy = {
   slip?: number;
   lx?: number;
   ly?: number;
-  /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy. */
+  /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy, scientist. */
   look?: string;
   /** Идёт по мосту на остров (пока за берегом — не прижимается к краю острова). */
   bridge?: boolean;
@@ -499,7 +499,8 @@ export type SimEvent =
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }
   | { type: "boss"; name: string }
-  | { type: "feat"; name: "boss" | "ape" | "zone" };
+  | { type: "feat"; name: "boss" | "ape" | "zone" }
+  | { type: "find"; id: string };
 
 export const KIND: Record<
   EnemyKind,

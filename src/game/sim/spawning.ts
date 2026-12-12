@@ -414,6 +414,8 @@ export const spawningMethods = {
         else if (r < 0.36) slot.look = "office";
         else if (r < 0.43) slot.look = "chicken";
         else if (r < 0.48) slot.look = "duck";
+        // Учёный из НИИ: на острове и в бункере часто, в городе и туннеле изредка.
+        else if (r < (this.street || this.tunnel ? 0.51 : 0.6)) slot.look = "scientist";
       } else if (kind === "brute" && r < 0.25) slot.look = "duck";
     }
     slot.mark = 0;

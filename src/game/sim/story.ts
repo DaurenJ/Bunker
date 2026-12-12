@@ -104,7 +104,7 @@ export const STORY: Record<string, Cue[]> = {
 };
 
 /** Находки на земле: что, на каком этапе, через сколько секунд боя появляется и что о ней сказано. */
-const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; en: string }[] = [
+export const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; en: string }[] = [
   { stage: 1, at: 6, icon: ITEM.tag, id: "f1", ru: "Жетон: «Ряд. Соколов». На обороте: «Если я зомби — не обижайся, я кусаюсь не со зла».", en: "A dog tag: \"Pvt. Sokolov\". On the back: \"If I'm a zombie, no hard feelings, I bite with love\"." },
   { stage: 1, at: 40, icon: ITEM.paper, id: "j1", ru: "Список дел: 1) Купить хлеб. 2) Пережить апокалипсис. 3) Хлеб!!!", en: "To-do: 1) Buy bread. 2) Survive the apocalypse. 3) BREAD!!!" },
   { stage: 2, at: 8, icon: ITEM.phone, id: "f2", ru: "Телефон. Последнее сообщение: «Мам, зомби — это флешмоб, не переживай». Прочитано.", en: "A phone. Last message: \"Mom, the zombies are a flash mob, don't worry\". Seen." },
@@ -122,6 +122,12 @@ const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; 
   { stage: 11, at: 15, icon: ITEM.phone, id: "j11", ru: "Телефон зомби. 300 непрочитанных в чате «Мозги на ужин». Последнее: «Кто идёт к бункеру? Там вкусно».", en: "A zombie's phone. 300 unread in the chat \"Brains for dinner\". Latest: \"Who's going to the bunker? Smells tasty\"." },
 ];
 
+/**
+ * Реплики и находки выключены: история должна читаться без текста — по картинке и событиям.
+ * Включить обратно — true (тексты и места вызова остались).
+ */
+const STORY_TEXT = false;
+
 const DUR_MIN = 2.6;
 /** Сколько висит реплика: по длине текста. */
 function durFor(text: string): number {
@@ -131,9 +137,11 @@ function durFor(text: string): number {
 export const storyMethods = {
   /** Поставить реплики в очередь (каждая звучит один раз за забег). */
   say(this: Sim, cues: Cue[] | undefined): void {
-    if (!cues || this.attract) return;
+    if (!STORY_TEXT || !cues || this.attract) return;
     for (const c of cues) {
       if (this.said.has(c.id)) continue;
+      // Реплики героев и рации не показываем: игра должна быть понятна без слов. Остались только находки.
+      if (c.who !== "item") continue;
       this.said.add(c.id);
       this.lineQ.push({ id: c.id, who: c.who, ru: c.ru, en: c.en, icon: c.icon, dur: durFor(c.ru) });
     }
@@ -250,7 +258,7 @@ export const storyMethods = {
     const was = this.storyClock;
     this.storyClock += dt;
     for (const c of STAGE_TIMED[this.stageN] ?? []) if (was < c.at && this.storyClock >= c.at) this.say([c.cue]);
-    for (const f of FINDS) if (f.stage === this.stageN && was < f.at && this.storyClock >= f.at && !this.said.has(f.id)) this.placeFind(f);
+    if (STORY_TEXT) for (const f of FINDS) if (f.stage === this.stageN && was < f.at && this.storyClock >= f.at && !this.said.has(f.id)) this.placeFind(f);
     this.stepFortEvents(dt, was, events);
     // Подбор находки.
     const p = this.player;
@@ -259,6 +267,7 @@ export const storyMethods = {
       if (Math.hypot(f.x - p.x, f.y - p.y) > 40) continue;
       f.t = -1;
       this.say([L(f.id, "item", f.ru, f.en, f.icon)]);
+      events.push({ type: "find", id: f.id });
       this.burst(f.x, f.y, 10, 255, 220, 140, 0.5, 120);
       events.push({ type: "sfx", name: "pickup" });
     }

@@ -58,6 +58,7 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
           <div className="hud-chip flex min-w-0 flex-row-reverse items-center gap-2.5 rounded-2xl p-2 pl-3 sm:gap-3 sm:p-2.5">
             <LevelBadge level={hud.level} xp={Math.round(xp * 100) / 100} />
             <Hearts hp={Math.round(hp * 300) / 300} low={low} label={`${t("hp", lang)} ${Math.ceil(hud.hp)}/${hud.maxHp}`} />
+            <SlamCharge cd={hud.abil[2]?.cd ?? 0} max={hud.abil[2]?.max ?? 1} lang={lang} />
           </div>
           {/* Оружие в руках — под жизнями */}
           {!hud.ghost ? <ArmsChips weapons={hud.weapons} lang={lang} onGun={onGun} /> : null}
@@ -117,6 +118,23 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
 }
 
 /** Здоровье: три сердечка, каждое — треть запаса; неполное сердце заполнено частично. */
+// Супер-удар (землетрясение) срабатывает сам, когда обступили: кружок показывает заряд, готов — светится.
+const SlamCharge = memo(function SlamCharge({ cd, max, lang }: { cd: number; max: number; lang: Lang }) {
+  const k = max > 0 ? Math.max(0, Math.min(1, 1 - cd / max)) : 1;
+  const ready = cd <= 0;
+  const r = 13;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative grid size-8 place-items-center" title={lang === "ru" ? "Супер-удар: сработает сам, когда окружат" : "Super slam: fires by itself when you're surrounded"}>
+      <svg viewBox="0 0 32 32" className="absolute inset-0 size-8 -rotate-90">
+        <circle cx="16" cy="16" r={r} fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+        <circle cx="16" cy="16" r={r} fill="none" stroke={ready ? "#ffc247" : "#8fb3ff"} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${c * k} ${c}`} />
+      </svg>
+      <span className={cn("relative text-sm leading-none", ready ? "pulse-soft drop-shadow-[0_0_6px_#ffc247]" : "opacity-60")}>💥</span>
+    </div>
+  );
+});
+
 const Hearts = memo(function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string }) {
   const path = "M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z";
   return (
