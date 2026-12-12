@@ -4,7 +4,7 @@ import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
-import { drawKnock, knockReady } from "./fun";
+import { drawKnock, knockReady, drawSneeze, sneezeReady } from "./fun";
 import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
@@ -500,6 +500,10 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     }
     // Чих: «а-а…» — откидывается назад, дрожит и вытягивается; «АПЧХИ» — резкий кивок вперёд и сплющивание.
     const sneezing = sim.sneezeT > 0 || sim.sneezePost > 0;
+    if (sneezing && lift <= 0 && sneezeReady() && p.alive && !p.dying) {
+      drawSneeze(ctx, sim);
+      return;
+    }
     if (sneezing && lift <= 0) {
       const dir = Math.cos(p.facing) < 0 ? -1 : 1;
       ctx.save();
@@ -509,7 +513,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
         ctx.rotate(-dir * 0.16 * k + Math.sin(t * 60) * 0.02 * k);
         ctx.scale(1 - 0.04 * k, 1 + 0.09 * k);
       } else {
-        const k = sim.sneezePost / 0.3;
+        const k = Math.max(0, (sim.sneezePost - 0.5) / 0.3);
         ctx.rotate(dir * 0.28 * k);
         ctx.scale(1 + 0.12 * k, 1 - 0.14 * k);
       }

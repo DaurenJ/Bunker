@@ -136,7 +136,7 @@ export const funMethods = {
     const cx = Math.cos(a);
     const cy = Math.sin(a);
     this.pop(p.x, p.y - 96, ACHOO, ACHOO_EN, true);
-    this.sneezePost = 0.3;
+    this.sneezePost = 0.8;
     events.push({ type: "sfx", name: "sneeze" });
     this.kick(2.4, 3.6);
     // Облако брызг конусом вперёд и немного во все стороны.
