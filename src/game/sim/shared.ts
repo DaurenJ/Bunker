@@ -115,7 +115,8 @@ export const TUNNEL_PARKED: { type: PropType; x: number; y: number; ang: number;
   const kinds: PropType[] = ["sedan", "hatch", "suv", "van", "taxi", "pickup", "sedan", "hatch", "police", "suv", "ambulance", "truck"];
   const out: { type: PropType; x: number; y: number; ang: number; hazard: boolean }[] = [];
   let side = rnd() < 0.5 ? -1 : 1;
-  for (let y = TUNNEL_PILE + 230; y < TUNNEL_DEEP - 120; y += 190 + rnd() * 120) {
+  // Начинаем ниже бульдозера: у стены, где он стоит, машин нет.
+  for (let y = DOZER_Y + 130; y < TUNNEL_DEEP - 120; y += 190 + rnd() * 120) {
     const type = kinds[Math.floor(rnd() * kinds.length)]!;
     const deep = y > TUNNEL_B + 250;
     // Глубже некоторые стоят наискосок — бросили как попало, носом в стену.

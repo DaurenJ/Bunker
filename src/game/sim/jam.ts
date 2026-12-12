@@ -27,7 +27,23 @@ function turn(a0: number, a1: number, spin: number): number {
   return d + spin * Math.PI * 2;
 }
 
+/** Бульдозер — сплошное препятствие: корпус, гусеницы и отвал (номер укрытия -4). */
+const DOZER_PARTS: [number, number, number][] = [
+  [-28, 32, 22], [0, 32, 22], [28, 32, 22], [-26, 2, 22], [26, 2, 22],
+  [-44, -32, 17], [-15, -32, 17], [15, -32, 17], [44, -32, 17],
+];
+
 export const jamMethods = {
+  /** Ставит круги бульдозера там, где он сейчас стоит. Старые гасит: сетка укрытий пересоберётся сама. */
+  placeDozerCovers(this: Sim): void {
+    for (const c of this.covers) if (c.prop === -4) c.alive = false;
+    const y = this.dozer.y;
+    for (const [dx, dy, r] of DOZER_PARTS) {
+      this.covers.push({ alive: true, x: DOZER_X + dx, y: y + dy, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid: true, prop: -4 });
+    }
+    this.dozer.coverY = y;
+  },
+
   stepJam(this: Sim, dt: number, events: SimEvent[]): void {
     const d = this.dozer;
     const blade = d.y - 48;
