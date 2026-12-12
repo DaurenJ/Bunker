@@ -1,3 +1,4 @@
+import { loadFunArt } from "./render/fun";
 import { loadHeroIdle } from "./render/heroIdle";
 import { loadHeroWin } from "./render/heroWin";
 import { loadHeroHeal } from "./render/heroHeal";
@@ -57,6 +58,7 @@ export function loadArt() {
   loadHeroHeal();
   loadHeroWin();
   loadHeroIdle();
+  loadFunArt();
   loadHeroCar();
   loadWrecks();
   // Завал теперь из отдельных машин — картинка завала не нужна.

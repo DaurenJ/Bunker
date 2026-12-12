@@ -4,6 +4,7 @@ import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
+import { drawKnock, knockReady } from "./fun";
 import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
@@ -455,6 +456,11 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       ctx.fill();
       ctx.restore();
       drawHeroSlam(ctx, f, p.x, p.y, lift, flip, squash);
+      return;
+    }
+    // Слетела каска: стоит без неё, звёзды, каска падает обратно.
+    if (sim.knockT > 0 && sim.slamT <= 0 && knockReady() && p.alive && !p.dying) {
+      drawKnock(ctx, sim, t);
       return;
     }
     // Босс повержен: если герой стоит — радуется и танцует; побежал — сразу обычный бег.

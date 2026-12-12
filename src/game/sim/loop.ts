@@ -112,6 +112,7 @@ export const loopMethods = {
     this.autoSlam(events);
     this.stepSlam(dt, events);
     this.stepGags(dt, events);
+    this.stepFun(dt, events);
     if (this.coop) {
       for (const ally of this.allies) {
         if (!ally.connected || !ally.alive || ally.dying) continue;

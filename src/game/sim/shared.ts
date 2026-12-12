@@ -156,6 +156,8 @@ export type Enemy = {
   fallDir?: number;
   /** Танцует под музыку из машины (сколько ещё). */
   dance?: number;
+  /** Смешная шапка (1..8, 0 — нет): конус, ведро, кастрюля, корона, уточка, колпак, круг, фольга. */
+  hat?: number;
   lx?: number;
   ly?: number;
   /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy, scientist. */

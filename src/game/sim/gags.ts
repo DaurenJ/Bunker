@@ -30,6 +30,7 @@ export const gagMethods = {
     this.alarms = [];
     this.peelT = 2;
     this.music = [];
+    this.spawnPigeons();
     const city = this.street ? this.city : null;
     if (!city) return;
     const cars = city.props.filter((p) => CARS.has(p.type) && p.dmg < 0.85 && p.role !== "getaway");
@@ -146,6 +147,15 @@ export const gagMethods = {
     if (e.dance && e.dance > 0) {
       tx *= 0.22;
       ty *= 0.22;
+    }
+    // Кот: все, кто рядом, бегут за ним.
+    const cat = this.cat;
+    if (cat && Math.abs(cat.x - e.x) < 650 && Math.abs(cat.y - e.y) < 420) {
+      const dx = cat.x - e.x;
+      const dy = cat.y - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const v = e.speed * 1.15;
+      return [(dx / d) * v, (dy / d) * v];
     }
     // Сигнализация: ближние к машине зомби (кому герой не под носом) идут к ней.
     const p = this.player;

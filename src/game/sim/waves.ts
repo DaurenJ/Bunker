@@ -152,6 +152,7 @@ export const wavesMethods = {
     this.banner = name;
     this.bannerT = 2.4;
     this.storyBossIn();
+    this.catRun();
     this.stageT = 0;
     if (this.stageN === 7) {
       // Вожак на 7-м: меньше и слабее, чем был в финале.

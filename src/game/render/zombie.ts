@@ -1,3 +1,4 @@
+import { drawHat } from "./fun";
 import { gagAfter, gagPose } from "./gags";
 import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
@@ -2538,6 +2539,7 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
     const lod = crowd > 75 || (crowd > 40 && far) ? 1 : 0;
     const posed = gagPose(ctx, e, t);
     drawZombie(ctx, e, t, px, py, lod);
+    if (e.hat) drawHat(ctx, e, t);
     if (posed) ctx.restore();
     if (e.fall || e.dance) gagAfter(ctx, e, t);
   }

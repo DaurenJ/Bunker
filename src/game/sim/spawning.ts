@@ -424,6 +424,8 @@ export const spawningMethods = {
     slot.gag = 0;
     slot.fall = 0;
     slot.dance = 0;
+    // Каждый десятый обычный зомби — в смешной шапке.
+    slot.hat = !slot.army && !slot.look && (kind === "wisp" || kind === "dart" || kind === "brute") && this.rng() < 0.12 ? 1 + Math.floor(this.rng() * 8) : 0;
     slot.told = 0;
     slot.gid = ++this.nextGid;
     slot.atk = 0;
