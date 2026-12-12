@@ -282,17 +282,82 @@ export function drawBridge(ctx: CanvasRenderingContext2D, sim: Sim, top: number,
       }
     }
   }
-  // Заряд под мостом: мигает, пока горит фитиль.
+  // Заряд на мосту: оранжевый ящик с полосами, антенной и лампой; лампа мигает всё чаще, полоска на экранчике тает.
   if (sim.bridgePhase === 2) {
-    const blink = Math.sin(t * (10 + (2.2 - sim.bridgeFuse) * 8)) > 0;
-    ctx.fillStyle = OUT;
-    ctx.fillRect(BRIDGE_X - 13, BRIDGE_Y0 + 24, 26, 16);
-    ctx.fillStyle = "#b0402c";
-    ctx.fillRect(BRIDGE_X - 11, BRIDGE_Y0 + 26, 22, 12);
-    ctx.fillStyle = blink ? "#ff3a2a" : "#5a1a14";
+    const left = Math.max(0, Math.min(1, sim.bridgeFuse / 2.2));
+    const blink = Math.sin(t * (10 + (1 - left) * 18)) > 0;
+    const cx = BRIDGE_X;
+    const cy = BRIDGE_Y0 + 34;
+    const w = 40;
+    const h = 26;
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
     ctx.beginPath();
-    ctx.arc(BRIDGE_X, BRIDGE_Y0 + 22, 3.5, 0, Math.PI * 2);
+    ctx.ellipse(cx + 3, cy + h / 2 + 2, w * 0.6, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Корпус.
+    ctx.fillStyle = "#e8781e";
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Полосы «опасно» снизу.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - w / 2 + 2, cy + h / 2 - 8, w - 4, 6);
+    ctx.clip();
+    ctx.fillStyle = "#1b1410";
+    ctx.fillRect(cx - w / 2, cy + h / 2 - 8, w, 6);
+    ctx.fillStyle = "#ffd23a";
+    for (let x = -w; x < w; x += 8) {
+      ctx.beginPath();
+      ctx.moveTo(cx + x, cy + h / 2 - 2);
+      ctx.lineTo(cx + x + 4, cy + h / 2 - 2);
+      ctx.lineTo(cx + x + 10, cy + h / 2 - 8);
+      ctx.lineTo(cx + x + 6, cy + h / 2 - 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    // Экранчик с тающей полоской.
+    ctx.fillStyle = "#132018";
+    ctx.fillRect(cx - 13, cy - 8, 20, 8);
+    ctx.fillStyle = left < 0.35 ? "#ff5a3a" : "#5dff8a";
+    ctx.fillRect(cx - 12, cy - 7, 18 * left, 6);
+    // Ручка и уголки.
+    ctx.strokeStyle = "#3a3a3a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - h / 2);
+    ctx.quadraticCurveTo(cx, cy - h / 2 - 7, cx + 8, cy - h / 2);
+    ctx.stroke();
+    // Антенна.
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2 + 5, cy - h / 2);
+    ctx.lineTo(cx - w / 2 + 2, cy - h / 2 - 16);
+    ctx.stroke();
+    // Лампа со свечением.
+    const lx = cx + 12;
+    const ly = cy - 4;
+    if (blink) {
+      const g = ctx.createRadialGradient(lx, ly, 1, lx, ly, 22);
+      g.addColorStop(0, "rgba(255, 70, 50, 0.7)");
+      g.addColorStop(1, "rgba(255, 70, 50, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(lx - 22, ly - 22, 44, 44);
+    }
+    ctx.fillStyle = blink ? "#ff3a2a" : "#6a1a14";
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
