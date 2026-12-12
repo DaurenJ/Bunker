@@ -10,7 +10,8 @@ const PIGEON: Fr = [[2, 0, 52, 44, 26, 43.6], [56, 0, 51, 34, 25.5, 33.4], [109,
 const HATS: Fr = [[2, 0, 51, 55, 25.5, 54.0], [55, 0, 47, 46, 23.5, 45.1], [104, 0, 56, 45, 22, 43.7], [162, 0, 47, 45, 23.5, 43.7], [211, 0, 47, 43, 23.5, 42.4], [260, 0, 38, 59, 19, 58.2], [300, 0, 56, 40, 28, 38.9], [358, 0, 50, 47, 25, 46.2]];
 const CAT: Fr = [[2, 0, 120, 118, 60, 116.3], [124, 0, 117, 109, 58.5, 108.0], [243, 0, 127, 99, 63.5, 97.9], [372, 0, 128, 109, 64, 108.0], [502, 0, 125, 113, 62.5, 112.0], [629, 0, 120, 117, 60, 115.9]];
 
-const pics: Record<string, Pic | null> = { knock: null, pigeon: null, hats: null, cat: null, helmet: null };
+const SNEEZE: Fr = [[2, 0, 87, 163, 45.4, 162.4], [91, 0, 99, 163, 51.9, 161.9], [192, 0, 117, 156, 58.0, 154.9], [311, 0, 85, 162, 41.0, 161.0]];
+const pics: Record<string, Pic | null> = { knock: null, pigeon: null, hats: null, cat: null, helmet: null, sneeze: null };
 let started = false;
 
 export function loadFunArt(): void {
@@ -104,4 +105,21 @@ export function drawCat(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   ctx.ellipse(c.x, c.y, 22, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   cell(ctx, pic, CAT[f]!, c.x, c.y + 2, 0.42, c.vx < 0);
+}
+
+export const sneezeReady = () => !!pics.sneeze;
+
+/** Чих: «а…» (0), «а-а-а…» (1), АПЧХИ с облаком (2), вытирает нос (3). Брызги — в сторону взгляда. */
+export function drawSneeze(ctx: CanvasRenderingContext2D, sim: Sim) {
+  const p = sim.player;
+  const f = sim.sneezeT > 0 ? (sim.sneezeT > 0.4 ? 0 : 1) : sim.sneezePost > 0.5 ? 2 : 3;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // Дрожь перед чихом, кивок на самом чихе.
+  const shake = sim.sneezeT > 0 ? Math.sin(performance.now() * 0.06) * 1.2 : 0;
+  cell(ctx, pics.sneeze!, SNEEZE[f]!, p.x + shake, p.y, 1 / HERO8_PX, Math.cos(p.facing) < 0);
 }

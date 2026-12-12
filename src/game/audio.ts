@@ -1165,41 +1165,93 @@ export class AudioSys {
     };
   }
 
-  /** Чих: короткий вдох «а-а» вверх и резкий шумовой «ПЧХИ». */
+  /** Голосовой слог: пила через «гласную» полосу (формант), высота скользит from→to. */
+  private vowel(t: number, dur: number, from: number, to: number, vol: number, formant = 850) {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.linearRampToValueAtTime(to, t + dur);
+    const f1 = ctx.createBiquadFilter();
+    f1.type = "bandpass";
+    f1.frequency.value = formant;
+    f1.Q.value = 4;
+    const f2 = ctx.createBiquadFilter();
+    f2.type = "bandpass";
+    f2.frequency.value = formant * 1.45;
+    f2.Q.value = 5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.04);
+    g.gain.setValueAtTime(vol, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f1);
+    o.connect(f2);
+    f1.connect(g);
+    f2.connect(g);
+    g.connect(this.sfx!);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      f1.disconnect();
+      f2.disconnect();
+      g.disconnect();
+    };
+  }
+
+  /** Перед чихом: «а… а-а-а…» — два вдоха, каждый выше. */
+  preSneeze() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("preSneeze", 0.5)) return;
+    const t = this.now();
+    this.vowel(t, 0.22, 230, 270, 0.09);
+    this.vowel(t + 0.32, 0.38, 270, 380, 0.11);
+  }
+
+  /** «АП-ЧХИ!»: короткое «ап», громкое шипящее «чхи» с хлопком и писк «и» в конце. */
   sneeze() {
     this.unlock();
     if (!this.ctx || !this.sfx || !this.zGate("sneeze", 0.5)) return;
     const ctx = this.ctx;
     const t = this.now();
+    this.vowel(t, 0.07, 330, 300, 0.12);
     const n = this.noiseSrc();
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.setValueAtTime(2600, t);
-    bp.frequency.exponentialRampToValueAtTime(900, t + 0.25);
-    bp.Q.value = 0.8;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 2400;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.32, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    n.connect(bp);
-    bp.connect(g);
+    g.gain.setValueAtTime(0.0001, t + 0.07);
+    g.gain.linearRampToValueAtTime(0.5, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.002, t + 0.38);
+    n.connect(hp);
+    hp.connect(g);
     g.connect(this.sfx);
-    n.start(t);
-    n.stop(t + 0.32);
+    n.start(t + 0.07);
+    n.stop(t + 0.4);
     n.onended = () => {
       n.disconnect();
-      bp.disconnect();
+      hp.disconnect();
       g.disconnect();
     };
-    this.blip(t, 420, 0.08, this.sfx, 0.05);
-  }
-
-  /** Перед чихом: «а… а-а…» — тонкий подъём. */
-  preSneeze() {
-    this.unlock();
-    const t = this.now();
-    this.blip(t, 520, 0.12, this.sfx, 0.03);
-    this.blip(t + 0.22, 640, 0.14, this.sfx, 0.035);
+    // Хлопок воздуха.
+    const o = ctx.createOscillator();
+    const og = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(160, t + 0.07);
+    o.frequency.exponentialRampToValueAtTime(50, t + 0.25);
+    og.gain.setValueAtTime(0.25, t + 0.07);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.connect(og);
+    og.connect(this.sfx);
+    o.start(t + 0.07);
+    o.stop(t + 0.3);
+    o.onended = () => {
+      o.disconnect();
+      og.disconnect();
+    };
+    // «…и!» — гласная повыше.
+    this.vowel(t + 0.16, 0.18, 420, 360, 0.07, 2300);
   }
 
   wind() {
