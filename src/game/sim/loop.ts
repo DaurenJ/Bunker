@@ -111,6 +111,7 @@ export const loopMethods = {
     if ((actions.ability ?? -1) >= 0 && actions.ability !== 2 && !this.heli) this.castAbility(actions.ability!, events);
     this.autoSlam(events);
     this.stepSlam(dt, events);
+    this.stepGags(dt, events);
     if (this.coop) {
       for (const ally of this.allies) {
         if (!ally.connected || !ally.alive || ally.dying) continue;

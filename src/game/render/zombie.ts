@@ -1,3 +1,4 @@
+import { gagAfter, gagPose } from "./gags";
 import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
 import { shadow } from "./common";
@@ -2535,6 +2536,9 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
     // Когда зомби очень много, дальним рисуем упрощённо, чтобы не просела частота кадров.
     const far = Math.abs(e.x - px) > 300 || Math.abs(e.y - py) > 420;
     const lod = crowd > 75 || (crowd > 40 && far) ? 1 : 0;
+    const posed = gagPose(ctx, e, t);
     drawZombie(ctx, e, t, px, py, lod);
+    if (posed) ctx.restore();
+    if (e.fall || e.dance) gagAfter(ctx, e, t);
   }
 }

@@ -564,6 +564,7 @@ export const sceneryMethods = {
         this.burst(x, y, 3, 255, 220, 150, 0.18, 70);
         return true;
       }
+      if (this.street && c.prop !== undefined && c.prop >= 0) this.carAlarm(c.prop);
       if (c.ghost) return true;
       c.hp -= dmg;
       c.hit = 0.28;
