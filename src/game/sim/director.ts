@@ -561,6 +561,8 @@ export const directorMethods = {
     if (this.tunnelFuel === 4) {
       this.task = null;
       const d = this.dozer;
+      // Камера едет за бульдозером и смотрит на пробку: всё действие — в кадре.
+      this.camHold = { x: 0, y: Math.max(-370, d.y - 120) };
       this.stepJam(dt, events);
       if (d.moving) {
         // Пока отвал давит машину — ползёт медленно и трясётся; в паузах — едет бодрее.
