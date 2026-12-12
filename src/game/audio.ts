@@ -1165,6 +1165,43 @@ export class AudioSys {
     };
   }
 
+  /** Чих: короткий вдох «а-а» вверх и резкий шумовой «ПЧХИ». */
+  sneeze() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("sneeze", 0.5)) return;
+    const ctx = this.ctx;
+    const t = this.now();
+    const n = this.noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2600, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + 0.25);
+    bp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.32, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    n.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfx);
+    n.start(t);
+    n.stop(t + 0.32);
+    n.onended = () => {
+      n.disconnect();
+      bp.disconnect();
+      g.disconnect();
+    };
+    this.blip(t, 420, 0.08, this.sfx, 0.05);
+  }
+
+  /** Перед чихом: «а… а-а…» — тонкий подъём. */
+  preSneeze() {
+    this.unlock();
+    const t = this.now();
+    this.blip(t, 520, 0.12, this.sfx, 0.03);
+    this.blip(t + 0.22, 640, 0.14, this.sfx, 0.035);
+  }
+
   wind() {
     this.unlock();
     const t = this.now();

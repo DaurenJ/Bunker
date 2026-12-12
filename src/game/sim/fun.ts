@@ -13,6 +13,11 @@ export type Cat = { x: number; y: number; vx: number; t: number };
 export const KNOCK_TIME = 1.4;
 const KNOCK_CD = 14;
 const CAT_SPEED = 340;
+/** «А… а-а…» перед чихом (с). */
+export const SNEEZE_WIND = 0.75;
+const SNEEZE_R = 190;
+const ACHOO = ["АПЧХИ!!!", "АП-ЧХИ!!!", "ПЧХИ!!!"];
+const ACHOO_EN = ["ACHOO!!!", "AH-CHOO!!!", "CHOO!!!"];
 
 const GIFT = ["ПЛЮХ!", "ФУ-У!", "ОЙ, ГОЛУБЬ!"];
 const GIFT_EN = ["SPLAT!", "EWW!", "THANKS, BIRD!"];
@@ -56,6 +61,24 @@ export const funMethods = {
       if (was > 0.45 && this.knockT <= 0.45) {
         events.push({ type: "sfx", name: "boing" });
         this.pop(p.x, p.y - 90, ["ДЗЫНЬ!"], ["BONK!"]);
+      }
+    }
+    // Чих: в пыльном туннеле часто, в других местах изредка. Только если зомби рядом — чтобы раскидать.
+    if (this.sneezePost > 0) this.sneezePost = Math.max(0, this.sneezePost - dt);
+    if (this.sneezeT > 0) {
+      const was = this.sneezeT;
+      this.sneezeT = Math.max(0, this.sneezeT - dt);
+      if (was > 0 && this.sneezeT <= 0) this.sneeze(events);
+    } else if (p.alive && !p.dying && !this.heroHidden && this.slamT <= 0 && this.knockT <= 0 && !this.attract) {
+      this.sneezeIn -= dt;
+      if (this.sneezeIn <= 0) {
+        const near = this.enemies.some((e) => e.alive && !e.boss && Math.hypot(e.x - p.x, e.y - p.y) < SNEEZE_R);
+        if (near) {
+          this.sneezeT = SNEEZE_WIND;
+          this.pop(p.x, p.y - 84, ["А… А-А…"], ["AH… AH-AH…"]);
+          events.push({ type: "sfx", name: "preSneeze" });
+          this.sneezeIn = this.tunnel ? 14 + this.rng() * 8 : 35 + this.rng() * 25;
+        } else this.sneezeIn = 1;
       }
     }
     // Голуби.
@@ -103,6 +126,39 @@ export const funMethods = {
         if (z) this.pop(z.x, z.y - z.r * 3, KITTY, KITTY_EN);
       }
       if (c.t > 3.6) this.cat = null;
+    }
+  },
+
+  /** АПЧХИ: брызги вперёд, зомби рядом разлетаются и на миг теряются (боссы только вздрагивают). */
+  sneeze(this: Sim, events: SimEvent[]): void {
+    const p = this.player;
+    const a = p.facing;
+    const cx = Math.cos(a);
+    const cy = Math.sin(a);
+    this.pop(p.x, p.y - 96, ACHOO, ACHOO_EN, true);
+    this.sneezePost = 0.3;
+    events.push({ type: "sfx", name: "sneeze" });
+    this.kick(2.4, 3.6);
+    // Облако брызг конусом вперёд и немного во все стороны.
+    for (let k = 0; k < 18; k++) {
+      const s = a + (this.rng() - 0.5) * 1.3;
+      const r = 20 + this.rng() * 120;
+      this.burst(p.x + Math.cos(s) * r, p.y - 40 + Math.sin(s) * r * 0.8, 2, 200, 240, 190, 0.5, 140);
+    }
+    this.burst(p.x, p.y - 30, 10, 230, 230, 220, 0.6, 220);
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > SNEEZE_R + e.r) continue;
+      // Спереди — сильнее, сзади — слабее.
+      const front = (dx * cx + dy * cy) / d > 0 ? 1 : 0.55;
+      const push = (e.boss ? 120 : 620) * front * (1 - d / (SNEEZE_R + e.r) * 0.5);
+      e.kx += (dx / d) * push;
+      e.ky += (dy / d) * push;
+      if (!e.boss) e.gag = Math.max(e.gag, 0.9);
+      e.flash = Math.max(e.flash, 0.15);
     }
   },
 

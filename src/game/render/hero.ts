@@ -498,6 +498,26 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
+    // Чих: «а-а…» — откидывается назад, дрожит и вытягивается; «АПЧХИ» — резкий кивок вперёд и сплющивание.
+    const sneezing = sim.sneezeT > 0 || sim.sneezePost > 0;
+    if (sneezing && lift <= 0) {
+      const dir = Math.cos(p.facing) < 0 ? -1 : 1;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (sim.sneezeT > 0) {
+        const k = 1 - sim.sneezeT / 0.75;
+        ctx.rotate(-dir * 0.16 * k + Math.sin(t * 60) * 0.02 * k);
+        ctx.scale(1 - 0.04 * k, 1 + 0.09 * k);
+      } else {
+        const k = sim.sneezePost / 0.3;
+        ctx.rotate(dir * 0.28 * k);
+        ctx.scale(1 + 0.12 * k, 1 - 0.14 * k);
+      }
+      ctx.translate(-p.x, -p.y);
+      paintRobot(ctx, sim, sim.player, t, "#2c3440", "#7dffe8", -1);
+      ctx.restore();
+      return;
+    }
     if (lift > 0) {
       ctx.save();
       const sh = 1 - lift / 140;
