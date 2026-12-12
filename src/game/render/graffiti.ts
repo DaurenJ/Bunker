@@ -108,7 +108,7 @@ export function drawGraffiti(ctx: CanvasRenderingContext2D, sim: Sim, l: number,
     ctx.translate(g.x, g.y);
     ctx.rotate(g.rot);
     // Лежит на асфальте: чуть сплюснута по высоте, полупрозрачная.
-    const s = sim.tunnel ? 0.5 : 0.62;
+    const s = sim.tunnel ? 0.55 : 0.8;
     ctx.scale(s, s * 0.8);
     ctx.globalAlpha = 0.78;
     ctx.drawImage(c, -c.width / 2, -c.height / 2);

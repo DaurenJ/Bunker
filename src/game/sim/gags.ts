@@ -55,7 +55,7 @@ export const gagMethods = {
     if (this.peelT <= 0 && p.alive && !p.dying && !this.heroHidden && (!this.indoors || this.street || this.tunnel) && !this.attract) {
       const near = this.nearest();
       const d = near ? Math.hypot(near.x - p.x, near.y - p.y) : Infinity;
-      if (near && !near.boss && d < 420 && d > 70 && this.peels.filter((q) => q.alive).length < PEEL_MAX) {
+      if (near && !near.boss && d < 560 && d > 70 && this.peels.filter((q) => q.alive).length < PEEL_MAX) {
         // Бросает на путь зомби — чуть ближе к себе, чтобы тот точно наступил.
         const k = Math.min(0.62, 170 / d);
         this.peels.push({ x: p.x, y: p.y - 30, sx: p.x, sy: p.y - 30, tx: p.x + (near.x - p.x) * k + (this.rng() - 0.5) * 20, ty: p.y + (near.y - p.y) * k + (this.rng() - 0.5) * 20, t: 0, fly: 0, spin: (this.rng() - 0.5) * 2, alive: true });
