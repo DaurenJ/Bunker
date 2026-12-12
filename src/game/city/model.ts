@@ -922,7 +922,15 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
       for (const q of path) if (Math.hypot(q[0] - x, q[1] - y) < rad + 40) return true;
       return false;
     };
-    const keep = props.filter((p) => p === car || !(p.solids.length ? p.solids.some((s) => near(s.x, s.y, s.r)) : near(p.x, p.y, 6)));
+    // Завал на въезде (откуда герой пришёл) не трогаем: машина-спасение туда не едет, а дорога должна быть перекрыта целиком.
+    const ent = gates.find((g) => g.entry);
+    const atEntry = (p: CityProp) => {
+      if (!ent) return false;
+      const deep = ent.side === 0 ? p.y - ent.y : ent.side === 1 ? ent.y - p.y : ent.side === 2 ? p.x - ent.x : ent.x - p.x;
+      const off = ent.side < 2 ? p.x - ent.x : p.y - ent.y;
+      return deep < 110 && Math.abs(off) < ent.w * 0.75;
+    };
+    const keep = props.filter((p) => p === car || atEntry(p) || !(p.solids.length ? p.solids.some((s) => near(s.x, s.y, s.r)) : near(p.x, p.y, 6)));
     props.length = 0;
     props.push(...keep);
     getaway = props.indexOf(car);
