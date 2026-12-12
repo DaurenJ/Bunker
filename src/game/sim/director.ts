@@ -453,6 +453,13 @@ export const directorMethods = {
       this.burst(BRIDGE_X, y, 12, 70, 64, 58, 1, 150);
       this.missileBooms.push({ x: BRIDGE_X + (i - 1) * 30, y, t: -i * 0.12 });
     }
+    // Это же салют: разноцветные искры над взрывом и большая надпись.
+    const salute = [[255, 80, 90], [90, 200, 255], [255, 220, 60], [140, 255, 120], [230, 120, 255]];
+    for (let i = 0; i < 10; i++) {
+      const [r, g, b] = salute[i % salute.length]!;
+      this.burst(BRIDGE_X + (this.rng() - 0.5) * 200, BRIDGE_Y0 + 40 - this.rng() * 260, 14, r, g, b, 1.1, 220);
+    }
+    this.pop(BRIDGE_X, BRIDGE_Y0 - 60, ["БА-БАХ!!!", "С ПРАЗДНИКОМ!!!"], ["KA-BOOM!!!", "HAPPY HOLIDAYS!!!"], true);
     this.addGlow(BRIDGE_X, cy, 260, 1);
     this.kick(5, 6);
     this.flash = Math.min(0.5, this.flash + 0.3);

@@ -780,8 +780,26 @@ export function convoyBurntReady(): boolean {
   return !!CONVOY_ART.burnt;
 }
 
-/** Красная канистра с бензином (рисуется кодом). */
+/** Красная канистра с бензином: картинка (story/jerrycan), пока не загрузилась — кодом. */
+let canImg: HTMLImageElement | null = null;
+let canStarted = false;
 function drawJerrycan(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  if (!canStarted && typeof Image !== "undefined") {
+    canStarted = true;
+    const im = new Image();
+    im.onload = () => (canImg = im);
+    im.src = asset("sprites/story/jerrycan.webp");
+  }
+  if (canImg) {
+    const w = 28 * s;
+    const h = (canImg.height / canImg.width) * w;
+    ctx.fillStyle = "rgba(10,10,8,0.3)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2 * s, 13 * s, 5 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(canImg, x - w / 2, y + 3 * s - h, w, h);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);

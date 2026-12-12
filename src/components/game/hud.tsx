@@ -290,6 +290,7 @@ const TERM_LINES = {
   ru: ["ЭВАКУАЦИЯ: ЗАВЕРШЕНА", "ОБЪЕКТ № 01 — СТАТУС: НЕ ОБНАРУЖЕН"],
   en: ["EVACUATION: COMPLETE", "OBJECT No. 01 — STATUS: NOT FOUND"],
 };
+const TERMINAL = asset("sprites/story/terminal.webp");
 const Finale = memo(function Finale() {
   const f = useGameStore((s) => s.hud.finale);
   const lang = useGameStore((s) => s.meta.settings.lang);
@@ -303,10 +304,19 @@ const Finale = memo(function Finale() {
     <div className="pointer-events-none absolute inset-0 z-50">
       <div className="absolute inset-0" style={{ opacity: dawn, background: "linear-gradient(to top, rgba(255,150,80,0.9), rgba(255,200,150,0.45) 45%, rgba(170,190,255,0.15))" }} />
       <div className="absolute inset-0 bg-black" style={{ opacity: black }} />
-      {f > 4.6 ? (
-        <div className="absolute inset-0 flex flex-col items-start justify-center gap-3 px-8 font-mono text-sm uppercase tracking-wide text-emerald-300 sm:text-base">
-          <p>{"> "}{typed(a!, 4.8)}{f < 6.4 && cursor ? "▌" : ""}</p>
-          {f > 6.4 ? <p className="text-emerald-200">{"> "}{typed(b!, 6.6)}{cursor ? "▌" : ""}</p> : null}
+      {f > 4.3 ? (
+        // Старый терминал бункера: текст печатается прямо на его экране (экран в картинке — ~35–65% по ширине, 23–60% по высоте).
+        <div className="absolute inset-0 flex items-center justify-center overflow-hidden" style={{ opacity: Math.min(1, (f - 4.3) / 0.5) }}>
+          <div className="relative shrink-0" style={{ width: "min(300vw, 160vh)", aspectRatio: "1344 / 756" }}>
+            <img src={TERMINAL} alt="" className="absolute inset-0 size-full" draggable={false} />
+            <div
+              className="absolute flex flex-col justify-center gap-[0.6em] font-mono uppercase leading-tight text-emerald-300"
+              style={{ left: "37%", top: "26%", width: "26%", height: "32%", fontSize: "min(3.9vw, 2.1vh)", textShadow: "0 0 6px rgba(90,255,150,0.8)" }}
+            >
+              <p>{"> "}{typed(a!, 4.8)}{f < 6.4 && cursor ? "▌" : ""}</p>
+              {f > 6.4 ? <p className="text-emerald-200">{"> "}{typed(b!, 6.6)}{cursor ? "▌" : ""}</p> : null}
+            </div>
+          </div>
         </div>
       ) : null}
     </div>
