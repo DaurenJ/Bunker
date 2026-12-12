@@ -511,6 +511,7 @@ export const enemiesMethods = {
           events.push({ type: "sfx", name: "wind" });
         }
       } else e.told = 0;
+      [tx, ty] = this.gagSteer(e, tx, ty, dt, events);
       if (this.street || this.tunnel) {
         const turned = this.steerAround(e, tx, ty);
         tx = turned[0];
@@ -590,7 +591,7 @@ export const enemiesMethods = {
 
       if (e.bite > 0) e.bite = Math.max(0, e.bite - dt);
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
-      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.kind === "ape" && e.phase >= 1);
+      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.fall && e.fall > 0) && !(e.kind === "ape" && e.phase >= 1);
       if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);

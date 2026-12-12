@@ -1,3 +1,4 @@
+import { drawGraffiti } from "./graffiti";
 import { ARENA, BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_X, BUNKER_Y, Sim, TURRET_REBUILD } from "../world";
 import { drawBunkerInside, paintBunker } from "../bunker";
 import { dropCityGround, dropCityProps, dropCityRim, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
@@ -27,6 +28,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     const fr = cam.x + halfW + 40;
     const fb = cam.y + halfH + 70;
     paintCityGround(ctx, sim.city, fl, ft, fr, fb, 1, zoom * dpr);
+    drawGraffiti(ctx, sim, fl, ft, fr, fb);
     const city = sim.city;
     dropFieldGround();
     // Асфальт и улицы за краем карты нарисованы прямо в кусках земли (paintChunk).
@@ -38,6 +40,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   }
   if (sim.tunnel) {
     drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open);
+    drawGraffiti(ctx, sim, x0, y0, x1, y1);
     drawTunnelJam(ctx, sim, nowS);
     return;
   }

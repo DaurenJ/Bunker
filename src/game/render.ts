@@ -1,4 +1,5 @@
 // Отрисовка мира. Здесь только точка входа renderWorld; слои лежат в render/*.ts.
+import { drawGagFx, drawPeels } from "./render/gags";
 import { Sim } from "./world";
 import { drawWeather, lightningAt, weatherAt } from "./weather";
 import { setFloraMotion, setFloraWind, setPushers } from "./flora";
@@ -83,7 +84,9 @@ export function renderWorld(
   drawFinds(ctx, sim, t);
   drawForts(ctx, sim);
   drawRMarks(ctx, sim, t);
+  drawPeels(ctx, sim, t);
   drawEnemies(ctx, sim, t);
+  drawGagFx(ctx, sim, t);
   drawConvoyCar(ctx, sim, t);
   drawTaskMark(ctx, sim, t);
   drawEnemyBullets(ctx, sim);

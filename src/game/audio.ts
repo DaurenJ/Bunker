@@ -1115,6 +1115,56 @@ export class AudioSys {
     this.blip(t + 0.5, 1800, 0.12, this.sfx, 0.035);
   }
 
+  /** Поскользнулся: свист вниз и шлепок. */
+  slip() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("slip", 0.12)) return;
+    const t = this.now();
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(1400, t);
+    o.frequency.exponentialRampToValueAtTime(180, t + 0.28);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + 0.32);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+    this.blip(t + 0.3, 90, 0.12, this.sfx, 0.09);
+  }
+
+  /** Сигнализация машины: два тона туда-сюда. */
+  alarm() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("alarm", 0.5)) return;
+    const t = this.now();
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(880, t);
+    o.frequency.setValueAtTime(660, t + 0.15);
+    o.frequency.setValueAtTime(880, t + 0.3);
+    o.frequency.setValueAtTime(660, t + 0.45);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.022, t + 0.02);
+    g.gain.setValueAtTime(0.022, t + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.6);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + 0.62);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
   wind() {
     this.unlock();
     const t = this.now();

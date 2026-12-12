@@ -500,6 +500,8 @@ export class PulsarEngine {
     else if (name === "dodge") this.audio.dodge();
     else if (name === "stagger") this.audio.stagger();
     else if (name === "boing") this.audio.boing();
+    else if (name === "slip") this.audio.slip();
+    else if (name === "alarm") this.audio.alarm();
     else if (name === "apeComing") this.audio.apeComing();
     else if (name === "wind") this.audio.wind();
   }
@@ -632,6 +634,8 @@ export class PulsarEngine {
         if (ev.name === "dodge") this.audio.dodge();
         if (ev.name === "stagger") this.audio.stagger();
         if (ev.name === "boing") this.audio.boing();
+        if (ev.name === "slip") this.audio.slip();
+        if (ev.name === "alarm") this.audio.alarm();
         if (ev.name === "apeComing") this.audio.apeComing();
         if (ev.name === "wind") this.audio.wind();
         if (ev.name === "zgroan") this.audio.zGroan(ev.vol, ev.big);

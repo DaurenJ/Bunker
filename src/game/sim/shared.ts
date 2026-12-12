@@ -151,6 +151,11 @@ export type Enemy = {
   /** Застрял (упёрся в стену/ящик): сколько секунд, и сколько ещё обходит боком. */
   stuckT?: number;
   slip?: number;
+  /** Поскользнулся на шкурке: сколько ещё лежит; в какую сторону упал. */
+  fall?: number;
+  fallDir?: number;
+  /** Танцует под музыку из машины (сколько ещё). */
+  dance?: number;
   lx?: number;
   ly?: number;
   /** Другой облик (картинка) у обычного зомби: tourist, office, chicken, duck, guy, scientist. */
@@ -511,7 +516,7 @@ export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
   | { type: "sfx"; name: "boss"; cry?: string }
   | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
-  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" | "slip" | "alarm" }
   | { type: "levelup"; slot: number; cards: DraftCard[] }
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }
