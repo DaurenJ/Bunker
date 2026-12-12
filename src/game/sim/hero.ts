@@ -413,6 +413,7 @@ export const heroMethods = {
   stepSlam(this: Sim, dt: number, events: SimEvent[]): void {
     if (this.slamPost > 0) this.slamPost = Math.max(0, this.slamPost - dt);
     if (this.healT > 0) this.healT = Math.max(0, this.healT - dt);
+    if (this.winT > 0) this.winT = Math.max(0, this.winT - dt);
     if (this.slamT <= 0) return;
     this.slamT -= dt;
     if (this.slamT > 0) return;

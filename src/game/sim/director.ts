@@ -76,6 +76,8 @@ export const directorMethods = {
     if (this.phase === "boss") {
       if (!this.bossAlive) {
         this.storyBossDown();
+        // Герой радуется победе (длительность — как у анимации herowin).
+        this.winT = 1.8;
         if (this.stageN >= STAGE_COUNT) {
           this.cleared = true;
           this.finishGrade();

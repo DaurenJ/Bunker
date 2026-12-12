@@ -2,6 +2,7 @@ import type { Sim } from "../world";
 import { SLAM_AIR } from "../world";
 import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
+import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
@@ -453,6 +454,18 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       ctx.fill();
       ctx.restore();
       drawHeroSlam(ctx, f, p.x, p.y, lift, flip, squash);
+      return;
+    }
+    // Босс повержен: если герой стоит — радуется и танцует; побежал — сразу обычный бег.
+    if (sim.winT > 0 && sim.slamT <= 0 && !runs && heroWinReady() && p.alive && !p.dying) {
+      const i = Math.min(WIN_SEQ.length - 1, Math.floor(((WIN_TIME - sim.winT) / WIN_TIME) * WIN_SEQ.length));
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawHeroWin(ctx, WIN_SEQ[i]!, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
     // Аптечка: если герой стоит — клеит пластырь и показывает палец; побежал — сразу обычный бег.
