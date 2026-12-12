@@ -41,6 +41,7 @@ export const lootMethods = {
       }
       // Над героем — «АЙ!» и минус сердце.
       this.pops.push({ x: body.x, y: body.y - 70, t: 0, text: this.lang === "en" ? "OUCH! −♥" : "АЙ! −♥", hue: 5, rot: (this.rng() - 0.5) * 0.3, big: false });
+      this.maybeKnock();
     }
     // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
     body.iframes = body === this.player ? HURT_IFRAMES : 0.95;

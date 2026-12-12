@@ -1,0 +1,107 @@
+// Картинки приколов: слетевшая каска (кадры героя + сама каска), голуби, рыжий кот, шапки зомби.
+import { asset, keepDecoded, type Pic } from "../asset";
+import { HERO8_PX } from "./heroArt";
+import type { Sim } from "../world";
+import { KNOCK_TIME } from "../sim/fun";
+
+type Fr = readonly (readonly [number, number, number, number, number, number])[];
+const KNOCK: Fr = [[2, 0, 130, 207, 60.5, 205.0], [134, 0, 121, 172, 65.7, 169.9], [257, 0, 114, 173, 49.4, 171.5], [373, 0, 121, 170, 58.9, 168.0], [496, 0, 111, 179, 54.9, 177.9], [609, 0, 110, 160, 55.7, 158.0]];
+const PIGEON: Fr = [[2, 0, 52, 44, 26, 43.6], [56, 0, 51, 34, 25.5, 33.4], [109, 0, 52, 52, 26, 51.0], [163, 0, 53, 61, 26.5, 60.3], [218, 0, 54, 69, 27, 68.2], [274, 0, 55, 53, 27.5, 52.6], [331, 0, 56, 54, 28, 53.5], [389, 0, 54, 65, 27, 64.5]];
+const HATS: Fr = [[2, 0, 51, 55, 25.5, 54.0], [55, 0, 47, 46, 23.5, 45.1], [104, 0, 56, 45, 22, 43.7], [162, 0, 47, 45, 23.5, 43.7], [211, 0, 47, 43, 23.5, 42.4], [260, 0, 38, 59, 19, 58.2], [300, 0, 56, 40, 28, 38.9], [358, 0, 50, 47, 25, 46.2]];
+const CAT: Fr = [[2, 0, 120, 118, 60, 116.3], [124, 0, 117, 109, 58.5, 108.0], [243, 0, 127, 99, 63.5, 97.9], [372, 0, 128, 109, 64, 108.0], [502, 0, 125, 113, 62.5, 112.0], [629, 0, 120, 117, 60, 115.9]];
+
+const pics: Record<string, Pic | null> = { knock: null, pigeon: null, hats: null, cat: null, helmet: null };
+let started = false;
+
+export function loadFunArt(): void {
+  if (started || typeof Image === "undefined") return;
+  started = true;
+  for (const k of Object.keys(pics)) {
+    const img = new Image();
+    img.onload = () => keepDecoded(img, (src) => (pics[k] = src));
+    img.src = asset(`sprites/fun/${k}.webp`);
+  }
+}
+
+/** Кадр из атласа ногами (низом) в (x, y); k — масштаб к игровым единицам. */
+function cell(ctx: CanvasRenderingContext2D, pic: Pic, fr: Fr[number], x: number, y: number, k: number, flip = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip ? -k : k, k);
+  ctx.drawImage(pic, fr[0], fr[1], fr[2], fr[3], -fr[4], -fr[5], fr[2], fr[3]);
+  ctx.restore();
+}
+
+export const knockReady = () => !!pics.knock && !!pics.helmet;
+
+/** Герой без каски: кадры по времени + каска, кружащаяся над ним и падающая обратно. */
+export function drawKnock(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const p = sim.player;
+  const el = KNOCK_TIME - sim.knockT;
+  const f = el < 0.18 ? 0 : el < 0.45 ? 1 : el < 0.7 ? 2 : el < 0.95 ? 3 : el < 1.15 ? 4 : 5;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  cell(ctx, pics.knock!, KNOCK[f]!, p.x, p.y, 1 / HERO8_PX);
+  // Каска в воздухе: на первом кадре уже нарисована в листе, на 5–6 — снова на голове.
+  if (f >= 1 && f <= 3) {
+    const up = el < 0.7 ? Math.min(1, (el - 0.18) / 0.25) : 1 - (el - 0.7) / 0.25;
+    const hy = p.y - 70 - up * 70;
+    const h = pics.helmet!;
+    ctx.save();
+    ctx.translate(p.x + Math.sin(el * 7) * 8, hy);
+    ctx.rotate(el * 14);
+    ctx.drawImage(h, -h.width / 2 / 1.6, -h.height / 2 / 1.6, h.width / 1.6, h.height / 1.6);
+    ctx.restore();
+  }
+}
+
+/** Шапка на голове зомби (рисуется в той же позе, что и он). */
+export function drawHat(ctx: CanvasRenderingContext2D, e: { x: number; y: number; r: number; hat?: number; phase: number; vx: number }, t: number) {
+  const pic = pics.hats;
+  if (!pic || !e.hat) return;
+  const fr = HATS[e.hat - 1]!;
+  // Голова — на высоте ~2.1 радиуса; шапка чуть подпрыгивает на шагу.
+  const bob = Math.abs(Math.sin(e.phase * 9)) * 2;
+  const k = (e.r * 1.25) / fr[2];
+  ctx.save();
+  ctx.translate(e.x + (e.vx < 0 ? -1 : 1) * e.r * 0.05, e.y - e.r * 2.05 - bob);
+  ctx.rotate(Math.sin(e.phase * 4.5) * 0.08);
+  cell(ctx, pic, fr, 0, 0, k);
+  ctx.restore();
+}
+
+export function drawPigeons(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const pic = pics.pigeon;
+  if (!pic || !sim.street) return;
+  const k = 0.62;
+  for (const g of sim.pigeons) {
+    if (!g.alive) continue;
+    let f: number;
+    if (g.fly === 0) f = Math.sin(t * 2 + g.peck * 3) > 0.6 ? 1 : 0;
+    else if (g.fly < 0.25) f = g.fly < 0.12 ? 2 : 3;
+    else f = 4 + (Math.floor(g.fly * 14) % 4);
+    if (g.z > 2) {
+      ctx.fillStyle = "rgba(0,0,0,0.2)";
+      ctx.beginPath();
+      ctx.ellipse(g.x, g.y, 8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    cell(ctx, pic, PIGEON[f]!, g.x, g.y - g.z, k, g.fly > 0 ? g.vx < 0 : Math.sin(g.peck * 5) < 0);
+  }
+}
+
+export function drawCat(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const c = sim.cat;
+  const pic = pics.cat;
+  if (!c || !pic) return;
+  const f = Math.floor(c.t * 14) % CAT.length;
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(c.x, c.y, 22, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  cell(ctx, pic, CAT[f]!, c.x, c.y + 2, 0.42, c.vx < 0);
+}
