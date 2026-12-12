@@ -395,6 +395,7 @@ export const spawningMethods = {
     slot.heading = Math.atan2(this.player.y - slot.y, this.player.x - slot.x);
     slot.cruise = 0;
     slot.hide = 0;
+    slot.warned = false;
     slot.bits = 0;
     slot.prize = 0;
     // Зомби-солдаты бродят по улицам города (бывший гарнизон блокпоста).

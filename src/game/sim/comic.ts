@@ -41,6 +41,10 @@ export const comicMethods = {
   },
 
   stepPops(this: Sim, dt: number): void {
+    if (this.hurtFrom) {
+      this.hurtFrom.t -= dt;
+      if (this.hurtFrom.t <= 0) this.hurtFrom = null;
+    }
     for (const p of this.pops) p.t += dt;
     if (this.pops.length && this.pops[0]!.t > POP_LIFE) this.pops = this.pops.filter((p) => p.t <= POP_LIFE);
   },

@@ -204,6 +204,12 @@ export const combatMethods = {
       this.ringBurst(p.x, p.y, 40);
     }
     this.dropGems(e.x, e.y, e.xp + (e.boss ? 20 : 0) + (e.prize ? 22 : 0));
+    // Вместо кристаллов иногда падает полезное: аптечка (если не хватает здоровья) или оружие.
+    if (!e.boss && !this.attract) {
+      const r = this.rng();
+      if (r < 0.035 && p.hp < p.maxHp - 0.4) this.dropHeartAt(e.x, e.y);
+      else if (r > 0.988) this.dropGunAt(e.x, e.y);
+    }
     if (!e.boss && !e.prize) this.ripple(e.x, e.y);
     this.burst(e.x, e.y, e.boss ? 18 : e.prize ? 12 : 6, e.prize ? 255 : 120, e.prize ? 200 : 90, e.prize ? 60 : 70, 0.35, e.prize ? 180 : 120);
     if (e.prize) {

@@ -3,9 +3,21 @@ import type { Sim } from "../world";
 import { POP_LIFE } from "../sim/comic";
 
 /** Заливка надписей: жёлтый, оранжевый, розовый, голубой, лаймовый. */
-const FILL = ["#ffe14a", "#ff9a3c", "#ff6fb0", "#6fd8ff", "#b6f05a"];
+const FILL = ["#ffe14a", "#ff9a3c", "#ff6fb0", "#6fd8ff", "#b6f05a", "#ff3b3b"];
 
 export function drawPops(ctx: CanvasRenderingContext2D, sim: Sim): void {
+  // Откуда ударили: красное кольцо расходится от места удара.
+  const hf = sim.hurtFrom;
+  if (hf) {
+    const k = 1 - hf.t / 0.7;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 50, 50, ${(1 - k).toFixed(3)})`;
+    ctx.lineWidth = 5 * (1 - k) + 1.5;
+    ctx.beginPath();
+    ctx.ellipse(hf.x, hf.y, 16 + k * 34, (16 + k * 34) * 0.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (!sim.pops.length) return;
   ctx.save();
   ctx.textAlign = "center";

@@ -67,6 +67,11 @@ export const TUNNEL_FLOOR = TUNNEL_B + 1500;
 export const TUNNEL_DEEP = TUNNEL_FLOOR + 1200;
 /** Туннель наверху перекрыт завалом машин: здесь стоят передние колёса завала, выше не пройти. */
 export const TUNNEL_PILE = -270;
+/** Бульдозер в туннеле: где стоит (носом к завалу), сколько заводить, где останавливается, сдвинув завал. */
+export const DOZER_X = -78;
+export const DOZER_Y = -40;
+export const DOZER_START_TIME = 4.5;
+export const DOZER_STOP_Y = TUNNEL_PILE - 70;
 /** Завал: машины столкнулись, проход остаётся справа. */
 export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; len: number }[] = [
   { x: -70, y: -200, ang: 0.15, hue: "#5a5348", len: 96 },
@@ -124,6 +129,8 @@ export type Enemy = {
   kind: EnemyKind;
   /** Зомби-солдат: обычный зомби в форме, каске и разгрузке (только вид). */
   army?: boolean;
+  /** Обезьяна уже предупредила о себе звуком. */
+  warned?: boolean;
   /** Застрял (упёрся в стену/ящик): сколько секунд, и сколько ещё обходит боком. */
   stuckT?: number;
   slip?: number;
@@ -487,7 +494,7 @@ export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
   | { type: "sfx"; name: "boss"; cry?: string }
   | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
-  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" }
   | { type: "levelup"; slot: number; cards: DraftCard[] }
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }

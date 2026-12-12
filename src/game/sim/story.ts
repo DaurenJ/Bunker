@@ -77,6 +77,7 @@ export const STORY: Record<string, Cue[]> = {
     L("e3b", "radio", "«Периметр Кречет. Объект 01 не покидает комплекс. Ни при каких условиях. Подтвердите»", "\"Krechet perimeter. Object 01 does not leave the complex. Under no circumstances. Confirm\""),
     L("e3c", "radio", "«…комплекс не отвечает»", "\"…the complex isn't responding\""),
   ],
+  dozer: [L("e3d", "hero", "Завал не объехать. Зато у стены бульдозер — если заведётся, расчистит.", "Can't drive around that pile. But there's a bulldozer by the wall — if it starts, it'll clear it.")],
   bridge: [
     L("e4a", "hero", "Всё. Назад дороги нет.", "That's it. No way back."),
     L("e4b", "radio", "«…кто-то взорвал мост Кречета. Наземный маршрут отменён. Только воздух»", "\"…someone blew the Krechet bridge. Ground route cancelled. Air only\""),
