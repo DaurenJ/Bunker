@@ -77,7 +77,7 @@ export function drawHat(ctx: CanvasRenderingContext2D, e: { x: number; y: number
 export function drawPigeons(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   const pic = pics.pigeon;
   if (!pic || !sim.street) return;
-  const k = 0.42;
+  const k = 0.62;
   for (const g of sim.pigeons) {
     if (!g.alive) continue;
     let f: number;

@@ -501,6 +501,8 @@ export class PulsarEngine {
     else if (name === "stagger") this.audio.stagger();
     else if (name === "boing") this.audio.boing();
     else if (name === "slip") this.audio.slip();
+    else if (name === "sneeze") this.audio.sneeze();
+    else if (name === "preSneeze") this.audio.preSneeze();
     else if (name === "alarm") this.audio.alarm();
     else if (name === "apeComing") this.audio.apeComing();
     else if (name === "wind") this.audio.wind();
@@ -635,6 +637,8 @@ export class PulsarEngine {
         if (ev.name === "stagger") this.audio.stagger();
         if (ev.name === "boing") this.audio.boing();
         if (ev.name === "slip") this.audio.slip();
+        if (ev.name === "sneeze") this.audio.sneeze();
+        if (ev.name === "preSneeze") this.audio.preSneeze();
         if (ev.name === "alarm") this.audio.alarm();
         if (ev.name === "apeComing") this.audio.apeComing();
         if (ev.name === "wind") this.audio.wind();

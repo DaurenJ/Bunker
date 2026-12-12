@@ -14,15 +14,7 @@ await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.
 await page.waitForTimeout(2500);
 await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; window.__hold = setInterval(() => { s.player.hp = s.player.maxHp; }, 50); });
 await page.waitForTimeout(4000);
-console.log("PIG", await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; const g = s.pigeons[0]; const d = s.pigeons.map((q) => Math.round(Math.hypot(q.x - p.x, q.y - p.y))).sort((a, b) => a - b).slice(0, 3); return s.pigeons.length + " near " + d.join(","); }));
-// Голубей — рядом с героем, зомби — в шапках.
-await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; s.pigeons.slice(0, 4).forEach((g, i) => { g.x = p.x - 120 + i * 30; g.y = p.y + 230 + (i % 2) * 20; g.fly = 0; g.z = 0; }); let i = 0; for (const e of s.enemies) { if (!e.alive || e.boss) continue; e.hat = 1 + (i % 8); e.x = p.x - 150 + (i % 4) * 100; e.y = p.y - 160 - Math.floor(i / 4) * 70; e.hp = 9999; i++; } });
-await page.waitForTimeout(300);
-await shot(1);
-await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; p.y += 130; });
-await page.waitForTimeout(500);
-await shot(2);
-await page.evaluate(() => { const s = window.__engine.sim; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.25, a); s.knockT = 1.4; s.catRun(); });
-for (let k = 3; k <= 9; k++) { await page.waitForTimeout(700); await shot(k); }
+await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; let i = 0; for (const e of s.enemies) { if (!e.alive || e.boss) continue; e.x = p.x - 120 + (i % 4) * 80; e.y = p.y - 110 + Math.floor(i / 4) * 200; e.hp = 9999; i++; } const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.3, a); s.sneezeIn = 0; });
+for (let k = 1; k <= 8; k++) { await page.waitForTimeout(450); console.log("S", k, await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return s.sneezeT.toFixed(2) + " " + s.sneezePost.toFixed(2) + " d " + s.enemies.filter((e) => e.alive).map((e) => Math.round(Math.hypot(e.x - p.x, e.y - p.y))).slice(0, 5).join(","); })); await shot(k); }
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();
