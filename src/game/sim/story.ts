@@ -140,6 +140,8 @@ export const storyMethods = {
     if (!STORY_TEXT || !cues || this.attract) return;
     for (const c of cues) {
       if (this.said.has(c.id)) continue;
+      // Реплики героев и рации не показываем: игра должна быть понятна без слов. Остались только находки.
+      if (c.who !== "item") continue;
       this.said.add(c.id);
       this.lineQ.push({ id: c.id, who: c.who, ru: c.ru, en: c.en, icon: c.icon, dur: durFor(c.ru) });
     }
