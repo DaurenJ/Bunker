@@ -25,6 +25,39 @@ export function loadBridgeArt(): void {
   }
 }
 
+// Ящик салюта и будильник (story/fire2, story/clock2): по два кадра рядом — обычный и «звенит».
+const fx: { fire?: Pic; clock?: Pic } = {};
+let fxStarted = false;
+function loadFx() {
+  if (fxStarted || typeof Image === "undefined") return;
+  fxStarted = true;
+  for (const n of ["fire", "clock"] as const) {
+    const im = new Image();
+    im.onload = () => keepDecoded(im, (src) => (fx[n] = src));
+    im.src = asset(`sprites/story/${n}2.webp`);
+  }
+}
+function fireworksReady(): boolean {
+  loadFx();
+  return !!fx.fire && !!fx.clock;
+}
+function frameOf(ctx: CanvasRenderingContext2D, im: Pic, frame: number, x: number, bottom: number, w: number) {
+  const iw = (im as HTMLImageElement).width / 2;
+  const ih = (im as HTMLImageElement).height;
+  const h = (ih / iw) * w;
+  ctx.drawImage(im as CanvasImageSource, frame * iw, 0, iw, ih, x - w / 2, bottom - h, w, h);
+}
+function drawFireworks(ctx: CanvasRenderingContext2D, x: number, bottom: number, lit: boolean) {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(x + 3, bottom - 2, 26, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  frameOf(ctx, fx.fire!, lit ? 1 : 0, x, bottom, 52);
+}
+function drawClock(ctx: CanvasRenderingContext2D, x: number, bottom: number, ring: boolean) {
+  frameOf(ctx, fx.clock!, ring ? 1 : 0, x, bottom, 36);
+}
+
 function part(ctx: CanvasRenderingContext2D, im: Pic, name: keyof typeof PARTS, x: number, y: number, scale = 1) {
   const [sx, sy, sw, sh] = PARTS[name];
   ctx.drawImage(im as CanvasImageSource, sx, sy, sw, sh, x, y, sw * K * scale, sh * K * scale);
@@ -283,7 +316,15 @@ export function drawBridge(ctx: CanvasRenderingContext2D, sim: Sim, top: number,
     }
   }
   // Заряд на мосту: оранжевый ящик с полосами, антенной и лампой; лампа мигает всё чаще, полоска на экранчике тает.
-  if (sim.bridgePhase === 2) {
+  if (sim.bridgePhase === 2 && fireworksReady()) {
+    // Смешной «заряд»: ящик праздничного салюта, сверху — будильник с глазами; чем ближе взрыв, тем чаще звенит.
+    const left = Math.max(0, Math.min(1, sim.bridgeFuse / 2.2));
+    const ring = Math.sin(t * (8 + (1 - left) * 26)) > 0;
+    const shake = ring ? Math.sin(t * 90) * (1 + (1 - left) * 2) : 0;
+    // Рядом: ящик салюта и будильник на ящике (с верёвкой — «таймер»).
+    drawFireworks(ctx, BRIDGE_X - 20, BRIDGE_Y0 + 50, ring);
+    drawClock(ctx, BRIDGE_X + 22 + shake, BRIDGE_Y0 + 50, ring);
+  } else if (sim.bridgePhase === 2) {
     const left = Math.max(0, Math.min(1, sim.bridgeFuse / 2.2));
     const blink = Math.sin(t * (10 + (1 - left) * 18)) > 0;
     const cx = BRIDGE_X;
