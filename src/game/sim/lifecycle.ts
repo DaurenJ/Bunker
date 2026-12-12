@@ -274,6 +274,7 @@ export const lifecycleMethods = {
     this.slamT = 0;
     this.slamPost = 0;
     this.healT = 0;
+    this.winT = 0;
     this.missiles = [];
     this.missileBooms = [];
     this.missileLaunch = [];
