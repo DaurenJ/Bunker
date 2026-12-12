@@ -412,6 +412,7 @@ export const heroMethods = {
   /** Ульта: идёт прыжок; при приземлении — землетрясение, косит всех вокруг (герой не задет). */
   stepSlam(this: Sim, dt: number, events: SimEvent[]): void {
     if (this.slamPost > 0) this.slamPost = Math.max(0, this.slamPost - dt);
+    if (this.healT > 0) this.healT = Math.max(0, this.healT - dt);
     if (this.slamT <= 0) return;
     this.slamT -= dt;
     if (this.slamT > 0) return;

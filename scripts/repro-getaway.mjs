@@ -15,8 +15,7 @@ await page.waitForTimeout(2500);
 await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; s.enemyCap = 0; for (const e of s.enemies) e.alive = false; window.__hold = setInterval(() => { s.player.hp = s.player.maxHp; for (const e of s.enemies) e.alive = false; }, 50); });
 await page.waitForTimeout(500);
 await shot(0);
-// Замедляем время, чтобы поймать каждый кадр.
-await page.evaluate(() => { const g = window.__engine; const s = g.sim; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.15, a); s.abilCd[2] = 0; s.castAbility(2, []); });
-for (let k = 1; k <= 12; k++) { await page.waitForTimeout(450); console.log("K", k, await page.evaluate(() => { const s = window.__engine.sim; return s.slamT.toFixed(2) + " " + s.slamPost.toFixed(2); })); await shot(k); }
+await page.evaluate(() => { clearInterval(window.__hold); const s = window.__engine.sim; window.__hold = setInterval(() => { for (const e of s.enemies) e.alive = false; }, 50); s.player.hp = s.player.maxHp * 0.3; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.15, a); s.dropHeartAt(s.player.x + 30, s.player.y); });
+for (let k = 1; k <= 10; k++) { await page.waitForTimeout(500); console.log("K", k, await page.evaluate(() => window.__engine.sim.healT.toFixed(2))); await shot(k); }
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();

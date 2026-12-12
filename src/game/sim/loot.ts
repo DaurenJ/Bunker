@@ -329,6 +329,7 @@ export const lootMethods = {
               if (gain > 0) {
                 hero.hp = Math.min(hero.maxHp, hero.hp + gain);
                 this.floatBig("+1 ♥", hero.x, hero.y - 40, 255, 90, 110);
+                this.healT = 0.9;
               }
               hero.eat = 0;
               hero.meal = 0;
