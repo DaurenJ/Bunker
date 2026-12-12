@@ -10,21 +10,13 @@ await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 55 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
-await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(3); });
-await page.waitForTimeout(1500);
-await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; s.tunnelCar = { x: 0, y: -188, ang: -Math.PI / 2 }; s.tunnelFuel = 3; s.tunnelFix = 0; for (const e of s.enemies) e.alive = false; s.enemyCap = 0; const p = s.player; window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 40; p.y = -150; for (const e of s.enemies) e.alive = false; }, 50); });
-await page.evaluate(() => { clearInterval(window.__hold); const s = window.__engine.sim; const p = s.player; p.x = -78; p.y = 110; window.__hold = setInterval(() => { p.hp = p.maxHp; for (const e of s.enemies) e.alive = false; }, 50); });
-await page.waitForTimeout(300);
-await page.keyboard.down("KeyW");
-for (let k = 0; k < 6; k++) { await page.waitForTimeout(300); console.log("P", await page.evaluate(() => { const p = window.__engine.sim.player; return Math.round(p.x) + "," + Math.round(p.y); })); }
+await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(1); });
+await page.waitForTimeout(2500);
+await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; s.enemyCap = 0; for (const e of s.enemies) e.alive = false; window.__hold = setInterval(() => { s.player.hp = s.player.maxHp; for (const e of s.enemies) e.alive = false; }, 50); });
+await page.waitForTimeout(500);
 await shot(0);
-await page.keyboard.up("KeyW");
-await page.evaluate(() => { const s = window.__engine.sim; s.player.x = -40; s.player.y = 60; s.tunnelHold = 1; s.tunnelFuel = 4; s.dozer.moving = true; });
-await page.waitForTimeout(6000);
-await page.evaluate(() => { const s = window.__engine.sim; s.player.x = -78; s.player.y = -180; s.camHold = null; });
-await page.keyboard.down("KeyW");
-await page.waitForTimeout(1500);
-console.log("P2", await page.evaluate(() => { const s = window.__engine.sim; return Math.round(s.player.x) + "," + Math.round(s.player.y) + " dozer " + Math.round(s.dozer.y) + " alive " + s.covers.filter((c) => c.prop === -4 && c.alive).length; }));
-await shot(1);
+// Замедляем время, чтобы поймать каждый кадр.
+await page.evaluate(() => { const g = window.__engine; const s = g.sim; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.15, a); s.abilCd[2] = 0; s.castAbility(2, []); });
+for (let k = 1; k <= 12; k++) { await page.waitForTimeout(450); console.log("K", k, await page.evaluate(() => { const s = window.__engine.sim; return s.slamT.toFixed(2) + " " + s.slamPost.toFixed(2); })); await shot(k); }
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();
