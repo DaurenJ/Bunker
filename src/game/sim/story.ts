@@ -104,7 +104,7 @@ export const STORY: Record<string, Cue[]> = {
 };
 
 /** Находки на земле: что, на каком этапе, через сколько секунд боя появляется и что о ней сказано. */
-const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; en: string }[] = [
+export const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; en: string }[] = [
   { stage: 1, at: 6, icon: ITEM.tag, id: "f1", ru: "Жетон: «Ряд. Соколов». На обороте: «Если я зомби — не обижайся, я кусаюсь не со зла».", en: "A dog tag: \"Pvt. Sokolov\". On the back: \"If I'm a zombie, no hard feelings, I bite with love\"." },
   { stage: 1, at: 40, icon: ITEM.paper, id: "j1", ru: "Список дел: 1) Купить хлеб. 2) Пережить апокалипсис. 3) Хлеб!!!", en: "To-do: 1) Buy bread. 2) Survive the apocalypse. 3) BREAD!!!" },
   { stage: 2, at: 8, icon: ITEM.phone, id: "f2", ru: "Телефон. Последнее сообщение: «Мам, зомби — это флешмоб, не переживай». Прочитано.", en: "A phone. Last message: \"Mom, the zombies are a flash mob, don't worry\". Seen." },
@@ -267,6 +267,7 @@ export const storyMethods = {
       if (Math.hypot(f.x - p.x, f.y - p.y) > 40) continue;
       f.t = -1;
       this.say([L(f.id, "item", f.ru, f.en, f.icon)]);
+      events.push({ type: "find", id: f.id });
       this.burst(f.x, f.y, 10, 255, 220, 140, 0.5, 120);
       events.push({ type: "sfx", name: "pickup" });
     }

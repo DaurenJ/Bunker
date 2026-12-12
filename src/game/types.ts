@@ -170,6 +170,8 @@ export type Meta = {
   daily?: import("./runmods").Daily;
   /** Стартовое снаряжение (второе оружие) или null. */
   kit: import("./runmods").KitId | null;
+  /** Подобранные находки (id из sim/story.ts FINDS) — для журнала. */
+  finds?: string[];
 };
 
 export type Actions = {

@@ -11,10 +11,12 @@ import { CARD, cardLabel } from "@/game/upgrades";
 import { SHOWN_STAGES, stageDef } from "@/game/stages";
 import { PERKS, perkCostFor, perkLv, runRank } from "@/game/perks";
 import { AchGlyph, TokenIcon, UpgradeGlyph } from "./game/icons";
-import { KitPicker, RecordsPanel, ThreatPicker, ThreatSkulls } from "./game/meta";
+import { KitPicker, RecordsPanel, ThreatSkulls } from "./game/meta";
 import { taskText, useDailyBadge } from "./game/daily";
 import { modDef, threatDef, type TaskKind } from "@/game/runmods";
 import { Epilogue } from "./epilogue";
+import { FINDS } from "@/game/sim/story";
+import { asset } from "@/game/asset";
 
 export { Hud } from "./game/hud";
 
@@ -172,7 +174,6 @@ export function MainMenu({
                 {ru ? "Уровень" : "Stage"} {saveStage}/{SHOWN_STAGES} · {stageDef(saveStage).name[lang]}
                 {saveThreat > 0 ? <ThreatSkulls t={saveThreat} size={10} /> : null}
               </div>
-              <ThreatPicker sfx={sfx} />
               <button type="button" className="btn-ghost w-full" onClick={click(onNew)}>
                 <RotateCcw className="size-4" />
                 {ru ? "Новая игра" : "New game"}
@@ -180,7 +181,6 @@ export function MainMenu({
             </>
           ) : (
             <>
-              <ThreatPicker sfx={sfx} />
               <button type="button" className="btn-game w-full" onClick={click(onNew)}>
                 <Play className="size-5 fill-current" />
                 {t("play", lang)}
@@ -400,10 +400,41 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
 
 /* ───────────────────────── Настройки ───────────────────────── */
 
+/** Журнал находок: всё, что подобрано за все забеги; не найденное — «???» и номер уровня. */
+const ITEM_CELLS = [[0, 97], [99, 95], [196, 98], [296, 70], [368, 110], [480, 103], [585, 110], [697, 98]] as const;
+const ITEMS_SRC = asset("sprites/story/story-items.webp");
+function JournalPanel({ lang, found, onBack }: { lang: Lang; found: string[]; onBack: () => void }) {
+  const k = 36 / 110;
+  return (
+    <Panel dim>
+      <Title>{lang === "ru" ? "Журнал находок" : "Found items"}</Title>
+      <div className="glass max-h-[62vh] w-full space-y-2 overflow-y-auto rounded-2xl p-3 text-left">
+        {FINDS.map((f) => {
+          const has = found.includes(f.id);
+          const cell = ITEM_CELLS[f.icon]!;
+          return (
+            <div key={f.id} className={cn("flex items-center gap-3 rounded-xl p-2", has ? "bg-white/5" : "opacity-50")}>
+              <div
+                className={cn("h-9 shrink-0", has ? "" : "grayscale brightness-50")}
+                style={{ width: cell[1] * k, backgroundImage: `url(${ITEMS_SRC})`, backgroundSize: `${797 * k}px ${110 * k}px`, backgroundPosition: `-${cell[0] * k}px 0` }}
+              />
+              <p className="text-xs leading-snug text-fg/90">{has ? (lang === "ru" ? f.ru : f.en) : `??? · ${lang === "ru" ? "уровень" : "stage"} ${f.stage}`}</p>
+            </div>
+          );
+        })}
+      </div>
+      <BackButton onClick={onBack} lang={lang} />
+    </Panel>
+  );
+}
+
 export function SettingsOverlay({ onBack, onHowTo, onStory }: { onBack: () => void; onHowTo?: () => void; onStory?: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const settings = useGameStore((s) => s.meta.settings);
   const patch = useGameStore((s) => s.patchSettings);
+  const found = useGameStore((s) => s.meta.finds ?? []);
+  const [journal, setJournal] = useState(false);
+  if (journal) return <JournalPanel lang={lang} found={found} onBack={() => setJournal(false)} />;
   return (
     <Panel dim>
       <Title>{t("settings", lang)}</Title>
@@ -430,6 +461,10 @@ export function SettingsOverlay({ onBack, onHowTo, onStory }: { onBack: () => vo
           </div>
         </div>
       </div>
+      <button type="button" className="btn-ghost mt-3 !h-11 w-full !text-xs" onClick={() => setJournal(true)}>
+        <BookOpen className="size-4" />
+        {lang === "ru" ? "Журнал находок" : "Found items"} · {found.length}/{FINDS.length}
+      </button>
       {/* «Как играть» и «История» переехали сюда из главного меню. */}
       {onHowTo || onStory ? (
         <div className="mt-3 grid w-full grid-cols-2 gap-2">
@@ -899,5 +934,14 @@ function Results({ onRetry, onMenu, onPerks }: OverProps) {
         </div>
       </div>
     </Panel>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="glass rounded-xl px-2 py-2 text-center">
+      <div className="truncate font-cond text-[10px] uppercase tracking-[0.12em] text-muted sm:tracking-[0.16em]">{label}</div>
+      <div className="mt-0.5 font-display text-base tabular-nums text-fg sm:text-lg">{value}</div>
+    </div>
   );
 }

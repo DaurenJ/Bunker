@@ -359,7 +359,7 @@ export function ModReveal() {
     // Карточка — после баннера с названием уровня.
     // Карточка — после баннера с названием уровня, чтобы они не наслаивались.
     const t1 = window.setTimeout(() => setShow({ id: mod, key: Date.now() }), 2300);
-    const t2 = window.setTimeout(() => setShow(null), 6100);
+    const t2 = window.setTimeout(() => setShow(null), 5300);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -367,17 +367,15 @@ export function ModReveal() {
   }, [mod, stage]);
   const def = show ? modDef(show.id) : null;
   if (!def) return null;
+  // Компактная строка вверху (под панелями), ненадолго: середина экрана остаётся свободной для боя.
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[44%] flex justify-center px-4 short:top-[34%]">
-      <div key={show!.key} className="pop-in glass flex max-w-sm items-center gap-3 rounded-2xl py-2.5 pl-3 pr-4" style={{ borderColor: def.color + "88", boxShadow: `0 0 30px ${def.color}33` }}>
-        <span className="text-3xl leading-none">{def.icon}</span>
-        <div className="text-left">
-          <div className="font-cond text-[10px] uppercase tracking-[0.22em] text-muted">{lang === "ru" ? "Событие уровня" : "Stage event"}</div>
-          <div className="font-display text-base leading-tight" style={{ color: def.color }}>
-            {def.name[lang]}
-          </div>
-          <div className="text-xs text-fg/85">{def.desc[lang]}</div>
-        </div>
+    <div className="pointer-events-none absolute inset-x-0 top-[10%] flex justify-center px-4">
+      <div key={show!.key} className="pop-in glass flex max-w-[92vw] items-center gap-2 rounded-full py-1 pl-2 pr-3 text-xs" style={{ borderColor: def.color + "88" }}>
+        <span className="text-base leading-none">{def.icon}</span>
+        <span className="font-display leading-tight" style={{ color: def.color }}>
+          {def.name[lang]}
+        </span>
+        <span className="truncate text-fg/80">{def.desc[lang]}</span>
       </div>
     </div>
   );

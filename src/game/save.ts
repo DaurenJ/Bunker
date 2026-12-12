@@ -61,6 +61,7 @@ function migrate(raw: Partial<Meta>): Meta {
     records: cleanRecords(raw.records),
     daily: cleanDaily(raw.daily),
     kit: KITS.some((k) => k.id === raw.kit) ? (raw.kit as Meta["kit"]) : null,
+    finds: Array.isArray(raw.finds) ? raw.finds.filter((x): x is string => typeof x === "string").slice(0, 64) : [],
   };
 }
 

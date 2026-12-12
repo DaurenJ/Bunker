@@ -499,7 +499,8 @@ export type SimEvent =
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }
   | { type: "boss"; name: string }
-  | { type: "feat"; name: "boss" | "ape" | "zone" };
+  | { type: "feat"; name: "boss" | "ape" | "zone" }
+  | { type: "find"; id: string };
 
 export const KIND: Record<
   EnemyKind,
