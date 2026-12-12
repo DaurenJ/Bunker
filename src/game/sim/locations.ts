@@ -2,7 +2,7 @@ import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
 import { SPEC } from "../city/model";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent, BRIDGE_X, BRIDGE_Y0, DOZER_Y } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_JAM, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent, BRIDGE_X, BRIDGE_Y0, DOZER_Y } from "./shared";
 import type { Sim } from "./core";
 import { CONVOY_Y0 } from "./convoy";
 
@@ -781,7 +781,8 @@ export const locationsMethods = {
   /** Затор: машина поперёк, зомби только из тёмного конца. */
   enterTunnel(this: Sim): void {
     // Бульдозер стоит у стены носом к завалу; завал на месте.
-    this.dozer = { y: DOZER_Y, open: 0, moving: false, shake: 0 };
+    this.dozer = { y: DOZER_Y, open: 0, moving: false, shake: 0, strain: 0, done: 0 };
+    this.jam = TUNNEL_JAM.map((j) => ({ x: j.x, y: j.y, ang: j.ang, z: 0, roll: 0, squash: 0, t: -1, jig: 0 }));
     this.indoors = true;
     this.street = false;
     this.tunnel = true;
@@ -794,25 +795,12 @@ export const locationsMethods = {
     this.wallLine(TUNNEL_L, TUNNEL_T, TUNNEL_L, TUNNEL_DEEP);
     this.wallLine(TUNNEL_R, TUNNEL_T, TUNNEL_R, TUNNEL_DEEP);
     for (const c of this.covers) c.prop = -3;
-    for (const w of TUNNEL_WRECKS) {
-      const c = Math.cos(w.ang);
-      const s = Math.sin(w.ang);
-      for (const t of [-0.28, 0.28]) {
-        // Завал — одна картинка в 3/4 в самом верху туннеля: препятствия сжаты под неё.
-        const gy = w.y + s * w.len * t;
-        this.covers.push({
-          alive: true,
-          x: w.x + c * w.len * t,
-          y: TUNNEL_PILE - 180 + (gy + 215) * 0.68,
-          r: 15,
-          hp: 9999,
-          max: 9999,
-          hit: 0,
-          burn: 0,
-          tree: false,
-          wall: true,
-          prop: -2,
-        });
+    // Пробка: по два круга на каждую машину — чтобы стрелять и прятаться за ней.
+    for (const j of TUNNEL_JAM) {
+      const sp = SPEC[j.type]!;
+      const span = sp.len * 0.28;
+      for (const k of [-1, 1]) {
+        this.covers.push({ alive: true, x: j.x + Math.cos(j.ang) * span * k, y: j.y + Math.sin(j.ang) * span * k * 0.55, r: 18, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -2 });
       }
     }
     // Сплошной ряд у подножия завала: дорога перекрыта целиком, сверху никто не приходит.

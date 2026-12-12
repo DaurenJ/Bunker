@@ -82,7 +82,7 @@ function burntSprite(type: PropType, r: [number, number, number, number]): HTMLC
 }
 
 /** Рисует машину в (x, y) — центр её места на земле. false — картинки нет. */
-export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: number, isBurnt: boolean): boolean {
+export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: number, isBurnt: boolean, fx2?: { lift?: number; roll?: number; squash?: number; jig?: number; tilt?: number }): boolean {
   if (!img) return false;
   const pk = pick(type, ang);
   if (!pk) return false;
@@ -95,14 +95,23 @@ export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: n
   const s = Math.abs(Math.sin(ang));
   const fx = (c * sp.len + s * sp.wid) / 2;
   const fy = ((s * sp.len + c * sp.wid) / 2) * CAR_DEPTH;
+  const lift = fx2?.lift ?? 0;
+  // Тень остаётся на земле и съёживается, когда машина в воздухе.
+  const sh = 1 / (1 + lift / 70);
   ctx.save();
-  ctx.fillStyle = "rgba(10,10,8,0.34)";
+  ctx.fillStyle = `rgba(10,10,8,${(0.34 * sh).toFixed(3)})`;
   ctx.beginPath();
-  ctx.ellipse(x + 3, y + 3, fx + 4, fy + 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 3, y + 3, (fx + 4) * sh, (fy + 5) * sh, 0, 0, Math.PI * 2);
   ctx.fill();
   // Низ картинки (колёса) — у ближнего края места на земле.
   const bottom = y + fy + 4;
-  ctx.translate(x, bottom - h / 2);
+  const jig = fx2?.jig ? Math.sin(performance.now() * 0.07 + x) * fx2.jig : 0;
+  ctx.translate(x + jig, bottom - lift);
+  const sq = fx2?.squash ?? 0;
+  if (sq) ctx.scale(1 + sq * 0.6, 1 - sq);
+  ctx.translate(0, -h / 2);
+  const roll = (fx2?.roll ?? 0) + (fx2?.tilt ?? 0);
+  if (roll) ctx.rotate(roll);
   ctx.scale(flip, 1);
   if (isBurnt) ctx.drawImage(burntSprite(type, r), -w / 2, -h / 2, w, h);
   else ctx.drawImage(img, r[0], r[1], r[2], r[3], -w / 2, -h / 2, w, h);

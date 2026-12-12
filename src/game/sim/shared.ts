@@ -71,7 +71,7 @@ export const TUNNEL_PILE = -270;
 export const DOZER_X = -78;
 export const DOZER_Y = -40;
 export const DOZER_START_TIME = 4.5;
-export const DOZER_STOP_Y = TUNNEL_PILE - 70;
+export const DOZER_STOP_Y = TUNNEL_PILE - 60;
 /** Завал: машины столкнулись, проход остаётся справа. */
 export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; len: number }[] = [
   { x: -70, y: -200, ang: 0.15, hue: "#5a5348", len: 96 },
@@ -84,6 +84,22 @@ export const TUNNEL_WRECKS: { x: number; y: number; ang: number; hue: string; le
   { x: 18, y: 8, ang: -0.25, hue: "#5c584e", len: 104 },
   { x: 42, y: 28, ang: -1.2, hue: "#c4a15a", len: 80 },
   { x: -78, y: 36, ang: 0.35, hue: "#2e3238", len: 92 },
+];
+/**
+ * Пробка в туннеле: отдельные машины, сбившиеся в кучу. Бульдозер бьёт отвалом в нижние (by: "dozer"),
+ * те сшибают соседей (by: номер машины, after — через сколько секунд). Каждая отлетает к стене (x1, y1),
+ * крутится (spin — полные обороты), а flip — кувыркается в воздухе. Середина остаётся свободной.
+ */
+export type JamSpec = { type: PropType; x: number; y: number; ang: number; x1: number; y1: number; a1: number; spin: number; dur: number; flip?: boolean; by: "dozer" | number; after: number };
+export const TUNNEL_JAM: JamSpec[] = [
+  { type: "sedan", x: -66, y: -305, ang: 0.2, x1: -110, y1: -478, a1: -Math.PI / 2, spin: 1, dur: 1.15, flip: true, by: "dozer", after: 0 },
+  { type: "taxi", x: 16, y: -314, ang: -0.75, x1: 108, y1: -318, a1: -Math.PI / 2, spin: -1, dur: 0.8, by: 0, after: 0.1 },
+  { type: "hatch", x: 82, y: -298, ang: 2.4, x1: 112, y1: -384, a1: Math.PI / 2, spin: 0, dur: 0.75, by: 1, after: 0.12 },
+  { type: "van", x: -30, y: -362, ang: 1.0, x1: -110, y1: -420, a1: -Math.PI / 2, spin: 0, dur: 0.9, by: "dozer", after: 0 },
+  { type: "police", x: 52, y: -374, ang: -2.2, x1: 108, y1: -452, a1: -Math.PI / 2, spin: 1, dur: 0.95, by: 3, after: 0.14 },
+  { type: "suv", x: -58, y: -440, ang: 0.6, x1: -108, y1: -540, a1: Math.PI / 2, spin: 0, dur: 0.85, by: 3, after: 0.26 },
+  { type: "pickup", x: 28, y: -456, ang: 2.9, x1: 108, y1: -530, a1: -Math.PI / 2, spin: -1, dur: 1.0, flip: true, by: 4, after: 0.2 },
+  { type: "truck", x: -6, y: -540, ang: 0.1, x1: 80, y1: -660, a1: -Math.PI / 2, spin: 0, dur: 1.2, by: 5, after: 0.25 },
 ];
 const SPEC_LEN: Partial<Record<string, number>> = { truck: 176, ambulance: 126 };
 /**

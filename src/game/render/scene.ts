@@ -1,7 +1,7 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, drawTunnelBeyond, TUNNEL_ART_HALF } from "./tunnelArt";
-import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS, TUNNEL_PARKED, DOZER_X } from "../world";
+import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS, TUNNEL_PARKED, TUNNEL_JAM, DOZER_X, type Sim } from "../world";
 import { asset } from "../asset";
 import { drawCar34, CAR_DEPTH } from "../city/carArt34";
 import { SPEC } from "../city/model";
@@ -67,40 +67,8 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
       ctx.fillRect(r - 2, y, 10, 16);
     }
   }
-  // Завал — одной картинкой в 3/4 от стены до стены; пока она грузится — машины по отдельности.
-  // Бульдозер раздвигает завал: левая половина уезжает к левой стене, правая — к правой, посередине проезд.
-  if (pileOpen > 0) {
-    const sh = pileOpen * 0.85;
-    // Каждая половина картинки сжимается к своей стене; обрезка — в координатах картинки, после сдвига.
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.translate(side * PILE_W * 0.3 * sh, 0);
-      ctx.scale(1 - sh * 0.45, 1);
-      ctx.beginPath();
-      ctx.rect(side < 0 ? -PILE_W : 0, PILE_BOTTOM - 400, PILE_W, 440);
-      ctx.clip();
-      drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM);
-      ctx.restore();
-    }
-  } else if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
-    // Пока картинка грузится — старые машины по отдельности, на том же месте наверху.
-    ctx.save();
-    ctx.translate(0, PILE_BOTTOM - 60);
-    ctx.fillStyle = "rgba(20, 16, 12, 0.45)";
-    ctx.beginPath();
-    ctx.ellipse(-20, -90, 70, 18, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 18; i++) {
-      ctx.fillStyle = "rgba(220, 230, 240, 0.35)";
-      ctx.fillRect(-40 + (i * 17) % 90, -100 + (i % 5) * 14, 2 + (i % 3), 1);
-    }
-    const order = TUNNEL_WRECKS.map((w, i) => ({ ...w, i })).sort((a, b) => a.y - b.y);
-    let wreckArt = true;
-    for (const w of order) if (!drawWreckArt(ctx, w.i, w.x, w.y, w.ang, w.len)) { wreckArt = false; drawWreck(ctx, w.x, w.y, w.ang, w.hue, w.len); }
-    // доски и пыль поверх — только у машин, нарисованных кодом
-    if (!wreckArt) drawDebris(ctx);
-    ctx.restore();
-  }
+  // Пробка из отдельных машин и бульдозер рисуются отдельно, по глубине (drawTunnelJam).
+  void pileOpen;
   drawParked(ctx, t);
   if (sealing && fixT > 0) {
     const k = Math.min(1, fixT / 1.5);
@@ -443,4 +411,27 @@ export function drawIndoorMood(ctx: CanvasRenderingContext2D, w: number, h: numb
   g.addColorStop(1, "rgba(5, 4, 3, 0.57)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+}
+
+
+/**
+ * Пробка в туннеле и бульдозер — вместе, по глубине: что ниже на экране, то ближе.
+ * Машины — из того же атласа, что в городе; в воздухе — с тенью на земле, сальто и сплющиванием при падении.
+ */
+export function drawTunnelJam(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  const d = sim.dozer;
+  const working = d.moving || (sim.tunnelFuel === 3 && sim.tunnelFix > 0);
+  const items: { y: number; draw: () => void }[] = [];
+  for (let i = 0; i < sim.jam.length; i++) {
+    const c = sim.jam[i]!;
+    const j = TUNNEL_JAM[i];
+    if (!j) continue;
+    // Между нарисованными направлениями машина чуть доворачивается — поворот выглядит плавнее.
+    const snap = Math.round(c.ang / (Math.PI / 4)) * (Math.PI / 4);
+    const tilt = (c.ang - snap) * 0.35;
+    items.push({ y: c.y, draw: () => void drawCar34(ctx, j.type, c.x, c.y, c.ang, false, { lift: c.z, roll: c.roll, squash: c.squash, jig: c.jig, tilt }) });
+  }
+  items.push({ y: d.y + 18, draw: () => drawDozer(ctx, d.y, d.shake, working, t) });
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.draw();
 }

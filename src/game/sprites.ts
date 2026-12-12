@@ -12,7 +12,7 @@ import { loadGunnerArt } from "./render/gunnerArt";
 import { loadFieldArt } from "./render/fieldArt";
 import { loadShoreArt } from "./render/shoreArt";
 import { loadZombieArt } from "./render/zombieArt";
-import { loadHeli, loadHeroCar, loadTunnelPile, loadWrecks } from "./render/heroCar";
+import { loadHeli, loadHeroCar, loadWrecks } from "./render/heroCar";
 import { loadFireArt } from "./render/fire";
 import { loadTunnelArt } from "./render/tunnelArt";
 import { loadItemArt } from "./render/itemArt";
@@ -51,7 +51,7 @@ export function loadArt() {
   loadHeroArt();
   loadHeroCar();
   loadWrecks();
-  loadTunnelPile();
+  // Завал теперь из отдельных машин — картинка завала не нужна.
   loadFireArt();
   loadHeli();
   loadTunnelArt();
