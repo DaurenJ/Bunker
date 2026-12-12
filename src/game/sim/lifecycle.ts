@@ -238,6 +238,7 @@ export const lifecycleMethods = {
     this.line = null;
     this.finaleT = -1;
     this.pops = [];
+    this.goo = 0;
     this.lineQ = [];
     this.said = new Set();
     this.finds = [];

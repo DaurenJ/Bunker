@@ -6,6 +6,25 @@ import { POP_LIFE } from "../sim/comic";
 const FILL = ["#ffe14a", "#ff9a3c", "#ff6fb0", "#6fd8ff", "#b6f05a", "#ff3b3b"];
 
 export function drawPops(ctx: CanvasRenderingContext2D, sim: Sim): void {
+  // Герой в слизи от плевка: зелёные капли и лужица вокруг ног, пока замедлен.
+  if (sim.goo > 0) {
+    const p = sim.player;
+    const a = Math.min(1, sim.goo / 0.4);
+    ctx.save();
+    ctx.globalAlpha = a * 0.8;
+    ctx.fillStyle = "#9be83a";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 4, 24, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c8ff6a";
+    for (let i = 0; i < 4; i++) {
+      const k = (sim.player.time * 1.6 + i / 4) % 1;
+      ctx.beginPath();
+      ctx.ellipse(p.x - 14 + i * 9, p.y - 46 + k * 40, 3, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   // Откуда ударили: красное кольцо расходится от места удара.
   const hf = sim.hurtFrom;
   if (hf) {

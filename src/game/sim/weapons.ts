@@ -5,6 +5,9 @@ import type { Sim } from "./core";
 export const weaponsMethods = {
 
   shootEnemy(this: Sim, e: Enemy, fx: number, fy: number, spd: number): void {
+    // Никто не стреляет из-за края экрана: снаряд должен быть виден с самого вылета.
+    const v = this.view;
+    if (v && (Math.abs(e.x - v.x) > v.hw - 10 || Math.abs(e.y - v.y) > v.hh - 10)) return;
     const b = this.bullets.find((x) => !x.alive);
     if (!b) return;
     b.alive = true;

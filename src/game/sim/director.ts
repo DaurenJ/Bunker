@@ -1,6 +1,6 @@
 import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, TUNNEL_PILE, DOZER_X, DOZER_Y, DOZER_START_TIME, DOZER_STOP_Y, type SimEvent } from "./shared";
+import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, TUNNEL_JAM, TUNNEL_PILE, DOZER_X, DOZER_Y, DOZER_START_TIME, DOZER_STOP_Y, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
@@ -561,14 +561,21 @@ export const directorMethods = {
     if (this.tunnelFuel === 4) {
       this.task = null;
       const d = this.dozer;
+      this.stepJam(dt, events);
       if (d.moving) {
-        d.y = Math.max(DOZER_STOP_Y, d.y - 75 * dt);
-        d.shake = Math.sin(this.player.time * 40) * 1.2;
-        if (d.y < TUNNEL_PILE + 120) d.open = Math.min(1, d.open + dt / 2.4);
-        if (this.rng() < dt * 14) this.burst(DOZER_X + (this.rng() - 0.5) * 80, d.y - 40, 2, 150, 140, 120, 0.5, 70);
-        if (d.open > 0.4 && Math.floor(d.open * 6) !== Math.floor((d.open - dt / 2.4) * 6)) this.kick(1.2, 1.8);
+        // Пока отвал давит машину — ползёт медленно и трясётся; в паузах — едет бодрее.
+        d.strain = Math.max(0, d.strain - dt);
+        const v = d.strain > 0 ? 26 : 88;
+        d.y = Math.max(DOZER_STOP_Y, d.y - v * dt);
+        d.shake = Math.sin(this.player.time * (d.strain > 0 ? 55 : 32)) * (d.strain > 0 ? 2.4 : 1);
+        if (this.rng() < dt * (d.strain > 0 ? 18 : 6)) this.burst(DOZER_X + (this.rng() - 0.5) * 80, d.y - 46, 2, 150, 140, 120, 0.5, 70);
         if (d.y <= DOZER_STOP_Y + 0.5) d.moving = false;
-      }
+      } else d.shake *= 0.85;
+      // Готово, когда все машины улеглись и бульдозер встал.
+      if (!d.moving && this.jam.every((c, i) => c.t >= TUNNEL_JAM[i]!.dur)) {
+        d.done += dt;
+        if (d.done > 0.5) d.open = 1;
+      } else d.open = Math.min(0.99, this.jam.filter((c) => c.t >= 0).length / Math.max(1, this.jam.length));
       if (d.open >= 1 && !d.moving) {
         // Проезд свободен: обломки ушли к стенам.
         for (const c of this.covers) if (c.prop === -2) c.alive = false;
