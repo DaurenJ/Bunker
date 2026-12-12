@@ -189,6 +189,11 @@ const LIVE_EN: Record<string, string> = {
   "Неси бензин к своей машине": "Bring the fuel to your car",
   "НЕСИ КАНИСТРУ К МАШИНЕ": "BRING THE JERRYCAN TO THE CAR",
   "ЗАПРАВИЛИ — ПОЕХАЛИ!": "REFUELED — LET'S GO!",
+  "ЗАПРАВИЛИ! ТЕПЕРЬ ЗАВЕДИ БУЛЬДОЗЕР": "REFUELED! NOW START THE BULLDOZER",
+  "БУЛЬДОЗЕР РАСЧИЩАЕТ ЗАВАЛ!": "THE BULLDOZER IS CLEARING THE PILE!",
+  "ПРОЕЗД СВОБОДЕН — ПОЕХАЛИ!": "THE ROAD IS CLEAR — LET'S GO!",
+  "Заведи бульдозер у стены": "Start the bulldozer by the wall",
+  "Бульдозер сдвигает завал…": "The bulldozer is pushing the pile…",
   "ПРОБИТО КОЛЕСО! МЕНЯЙ ЕГО У МАШИНЫ": "FLAT TIRE! CHANGE IT AT THE CAR",
   "КОЛЕСО НА МЕСТЕ — ПОЕХАЛИ!": "TIRE FIXED — LET'S GO!",
   "Бензин кончился — найди канистру": "Out of fuel — find a jerrycan",
@@ -235,6 +240,8 @@ export function liveText(text: string | null, lang: Lang): string | null {
   if (fuse) return `Blast in ${fuse[1]} s — get back!`;
   const door = /^Механик чинит дверь: (\d+)%$/.exec(text);
   if (door) return `The mechanic is fixing the door: ${door[1]}%`;
+  const dozer = /^Заводишь бульдозер: (\d+)%$/.exec(text);
+  if (dozer) return `Starting the bulldozer: ${dozer[1]}%`;
   const siphon = /^Сливаешь бензин: (\d+)%$/.exec(text);
   if (siphon) return `Siphoning fuel: ${siphon[1]}%`;
   const tire = /^Меняешь колесо: (\d+)%$/.exec(text);

@@ -2,7 +2,7 @@ import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
 import { SPEC } from "../city/model";
-import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent, BRIDGE_X, BRIDGE_Y0 } from "./shared";
+import { SHIP_HALF_Y, SHIP_RAILS, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_B, BUNKER_WALL_LINES, WALL_STEP, WALL_R, TUNNEL_L, TUNNEL_R, TUNNEL_T, TUNNEL_B, TUNNEL_FLOOR, TUNNEL_DEEP, TUNNEL_PILE, TUNNEL_WRECKS, TUNNEL_PARKED, PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent, BRIDGE_X, BRIDGE_Y0, DOZER_Y } from "./shared";
 import type { Sim } from "./core";
 import { CONVOY_Y0 } from "./convoy";
 
@@ -780,6 +780,8 @@ export const locationsMethods = {
 
   /** Затор: машина поперёк, зомби только из тёмного конца. */
   enterTunnel(this: Sim): void {
+    // Бульдозер стоит у стены носом к завалу; завал на месте.
+    this.dozer = { y: DOZER_Y, open: 0, moving: false, shake: 0 };
     this.indoors = true;
     this.street = false;
     this.tunnel = true;
@@ -884,14 +886,16 @@ export const locationsMethods = {
       car.door = ride.t < 0.2;
       p.x = car.x;
       p.y = car.y;
-      const turn = Math.min(1, ride.t / 0.55);
+      // Завал сдвинут — едем вперёд, к острову, без разворота.
+      const forward = this.dozer.open >= 1;
+      const turn = forward ? 0 : Math.min(1, ride.t / 0.55);
       car.ang = -Math.PI / 2 + Math.PI * turn;
       p.facing = car.ang;
       if (ride.t > 0.7) {
         ride.stage = "depart";
         ride.t = 0;
         ride.v = 70;
-        car.ang = Math.PI / 2;
+        car.ang = forward ? -Math.PI / 2 : Math.PI / 2;
         events.push({ type: "sfx", name: "levelup" });
       }
       return;
@@ -900,6 +904,23 @@ export const locationsMethods = {
       this.heroHidden = true;
       car.door = false;
       ride.v = Math.min(340, ride.v + 260 * dt);
+      if (this.dozer.open >= 1) {
+        // Вперёд сквозь расчищенный проезд, в темноту — и затемнение, как при выезде из города.
+        car.y -= ride.v * dt;
+        car.ang = -Math.PI / 2;
+        p.x = car.x;
+        p.y = car.y;
+        p.facing = car.ang;
+        if (car.y < TUNNEL_PILE - 40) {
+          this.camHold ??= { x: car.x, y: TUNNEL_PILE + 40 };
+          this.fade = Math.min(1, this.fade + dt / 0.8);
+        }
+        if (this.fade >= 1) {
+          this.camHold = null;
+          this.startWave(4);
+        }
+        return;
+      }
       car.y += ride.v * dt;
       car.ang = Math.PI / 2;
       p.x = car.x;

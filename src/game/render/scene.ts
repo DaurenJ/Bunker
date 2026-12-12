@@ -1,7 +1,8 @@
 import { fieldObj, fieldPattern } from "./fieldArt";
 import { drawHeliArt, drawHeroCar, drawTunnelPile, drawWreckArt } from "./heroCar";
 import { drawTunnelArt, drawTunnelBeyond, TUNNEL_ART_HALF } from "./tunnelArt";
-import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS, TUNNEL_PARKED } from "../world";
+import { TUNNEL_B, TUNNEL_DEEP, TUNNEL_L, TUNNEL_PILE, TUNNEL_R, TUNNEL_T, TUNNEL_WRECKS, TUNNEL_PARKED, DOZER_X } from "../world";
+import { asset } from "../asset";
 import { drawCar34, CAR_DEPTH } from "../city/carArt34";
 import { SPEC } from "../city/model";
 import { drawVehicle } from "../city/vehicles";
@@ -12,7 +13,7 @@ const PILE_W = 262;
 const PILE_BOTTOM = TUNNEL_PILE;
 
 // Тоннель, бункер, подсветка помещений
-export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing: boolean, t: number) {
+export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing: boolean, t: number, pileOpen = 0) {
   const l = TUNNEL_L;
   const r = TUNNEL_R;
   const top = TUNNEL_T;
@@ -67,7 +68,21 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
     }
   }
   // Завал — одной картинкой в 3/4 от стены до стены; пока она грузится — машины по отдельности.
-  if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
+  // Бульдозер раздвигает завал: левая половина уезжает к левой стене, правая — к правой, посередине проезд.
+  if (pileOpen > 0) {
+    const sh = pileOpen * 0.85;
+    // Каждая половина картинки сжимается к своей стене; обрезка — в координатах картинки, после сдвига.
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * PILE_W * 0.3 * sh, 0);
+      ctx.scale(1 - sh * 0.45, 1);
+      ctx.beginPath();
+      ctx.rect(side < 0 ? -PILE_W : 0, PILE_BOTTOM - 400, PILE_W, 440);
+      ctx.clip();
+      drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM);
+      ctx.restore();
+    }
+  } else if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
     // Пока картинка грузится — старые машины по отдельности, на том же месте наверху.
     ctx.save();
     ctx.translate(0, PILE_BOTTOM - 60);
@@ -159,6 +174,80 @@ function drawDebris(ctx: CanvasRenderingContext2D) {
   ctx.beginPath();
   ctx.ellipse(-16, -120, 78, 22, -0.15, 0, Math.PI * 2);
   ctx.fill();
+}
+
+/**
+ * Бульдозер в туннеле (вид сверху в 3/4, нос с отвалом вверх, к завалу). Пока нет картинки — кодом:
+ * жёлтый корпус, гусеницы, кабина, отвал. working — мотор работает: дым из трубы, дрожь.
+ */
+let dozerImg: HTMLImageElement | null = null;
+let dozerStarted = false;
+export function drawDozer(ctx: CanvasRenderingContext2D, y: number, shake: number, working: boolean, t: number) {
+  if (!dozerStarted && typeof Image !== "undefined") {
+    dozerStarted = true;
+    const im = new Image();
+    im.onload = () => (dozerImg = im);
+    im.src = asset("sprites/dozer.webp");
+  }
+  const x = DOZER_X + shake;
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(x + 4, y + 30, 48, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (dozerImg) {
+    const w = 96;
+    const h = (dozerImg.height / dozerImg.width) * w;
+    ctx.drawImage(dozerImg, x - w / 2, y + 44 - h, w, h);
+  } else {
+    // Гусеницы.
+    ctx.fillStyle = "#2a2a2a";
+    ctx.fillRect(x - 40, y - 34, 18, 74);
+    ctx.fillRect(x + 22, y - 34, 18, 74);
+    ctx.fillStyle = "#4a4a4a";
+    for (let i = 0; i < 9; i++) {
+      const ty = y - 34 + ((i * 9 + (working ? t * 60 : 0)) % 74);
+      ctx.fillRect(x - 40, ty, 18, 3);
+      ctx.fillRect(x + 22, ty, 18, 3);
+    }
+    // Корпус и кабина.
+    ctx.fillStyle = "#e0a91e";
+    ctx.beginPath();
+    ctx.roundRect(x - 24, y - 26, 48, 62, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#1b1410";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#c48d12";
+    ctx.fillRect(x - 24, y + 22, 48, 14);
+    ctx.fillStyle = "#3d5560";
+    ctx.beginPath();
+    ctx.roundRect(x - 16, y - 6, 32, 24, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Отвал спереди (вверху).
+    ctx.fillStyle = "#b7891a";
+    ctx.beginPath();
+    ctx.roundRect(x - 50, y - 50, 100, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#6a6a6a";
+    ctx.fillRect(x - 30, y - 36, 6, 12);
+    ctx.fillRect(x + 24, y - 36, 6, 12);
+    // Выхлопная труба.
+    ctx.fillStyle = "#222";
+    ctx.fillRect(x + 12, y + 4, 5, 14);
+  }
+  if (working) {
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 1.6 + i / 3) % 1;
+      ctx.fillStyle = `rgba(60, 60, 60, ${(0.5 * (1 - k)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x + 15 + k * 10, y + 2 - k * 50, 5 + k * 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 export function drawShip(ctx: CanvasRenderingContext2D, t: number) {

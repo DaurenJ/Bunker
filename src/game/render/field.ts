@@ -4,7 +4,7 @@ import { dropCityGround, dropCityProps, dropCityRim, paintCityGround, paintCityP
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
 import { fieldPattern } from "./fieldArt";
-import { drawShip, drawTunnel } from "./scene";
+import { drawDozer, drawShip, drawTunnel } from "./scene";
 import { nearView } from "./light";
 import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawShore, fillOutsideZone } from "./ground";
 import { drawBridge } from "./bridge";
@@ -37,7 +37,8 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     return;
   }
   if (sim.tunnel) {
-    drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS);
+    drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open);
+    drawDozer(ctx, sim.dozer.y, sim.dozer.shake, sim.dozer.moving || (sim.tunnelFuel === 3 && sim.tunnelFix > 0), nowS);
     return;
   }
   if (sim.ship) {

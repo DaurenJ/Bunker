@@ -1,6 +1,6 @@
 import { roadAt } from "../city";
 import { stageDef, STAGE_COUNT } from "../stages";
-import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, type SimEvent } from "./shared";
+import { BRIDGE_GAP0, BRIDGE_GAP1, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0, GEAR_TIME, INTRO_CRATE_DX, RADIO_TIME, TUNNEL_PARKED, TUNNEL_PILE, DOZER_X, DOZER_Y, DOZER_START_TIME, DOZER_STOP_Y, type SimEvent } from "./shared";
 import type { EnemyKind } from "../types";
 import type { Sim } from "./core";
 
@@ -550,11 +550,42 @@ export const directorMethods = {
     const car = this.tunnelCar;
     const p = this.player;
     const donor = this.tunnelDonor >= 0 ? TUNNEL_PARKED[this.tunnelDonor] : null;
-    const at = this.tunnelFuel === 1 && donor ? { x: donor.x, y: donor.y } : car ? { x: car.x, y: car.y } : { x: p.x, y: p.y };
+    // Бульдозер едет на завал: зомби уже не лезут, ждём, пока он сдвинет обломки, и едем вперёд.
+    if (this.tunnelFuel === 4) {
+      this.task = null;
+      const d = this.dozer;
+      if (d.moving) {
+        d.y = Math.max(DOZER_STOP_Y, d.y - 75 * dt);
+        d.shake = Math.sin(this.player.time * 40) * 1.2;
+        if (d.y < TUNNEL_PILE + 120) d.open = Math.min(1, d.open + dt / 2.4);
+        if (this.rng() < dt * 14) this.burst(DOZER_X + (this.rng() - 0.5) * 80, d.y - 40, 2, 150, 140, 120, 0.5, 70);
+        if (d.open > 0.4 && Math.floor(d.open * 6) !== Math.floor((d.open - dt / 2.4) * 6)) this.kick(1.2, 1.8);
+        if (d.y <= DOZER_STOP_Y + 0.5) d.moving = false;
+      }
+      if (d.open >= 1 && !d.moving) {
+        // Проезд свободен: обломки ушли к стенам.
+        for (const c of this.covers) if (c.prop === -2) c.alive = false;
+        this.tunnelFuel = 0;
+        this.tunnelHold = 0;
+        this.banner = "ПРОЕЗД СВОБОДЕН — ПОЕХАЛИ!";
+        this.bannerT = 1.8;
+        events.push({ type: "sfx", name: "levelup" });
+        this.beginTunnelLeave();
+      }
+      return;
+    }
+    const at =
+      this.tunnelFuel === 3
+        ? { x: DOZER_X, y: DOZER_Y }
+        : this.tunnelFuel === 1 && donor
+          ? { x: donor.x, y: donor.y }
+          : car
+            ? { x: car.x, y: car.y }
+            : { x: p.x, y: p.y };
     const near = p.alive && !p.dying && Math.hypot(p.x - at.x, p.y - at.y) < 105;
     this.tunnelGuard = near;
     if (near) {
-      this.tunnelFix = Math.min(1, this.tunnelFix + dt / (this.tunnelFuel === 1 ? SIPHON_TIME : POUR_TIME));
+      this.tunnelFix = Math.min(1, this.tunnelFix + dt / (this.tunnelFuel === 1 ? SIPHON_TIME : this.tunnelFuel === 3 ? DOZER_START_TIME : POUR_TIME));
       if (this.rng() < dt * 8) this.burst(p.x + Math.cos(p.facing) * 16, p.y + Math.sin(p.facing) * 16, 2, 120, 110, 90, 0.22, 60);
     }
     this.task = { x: at.x, y: at.y, prog: this.tunnelFix, carry: this.tunnelFuel === 2 };
@@ -565,20 +596,27 @@ export const directorMethods = {
         this.banner = "НЕСИ БЕНЗИН К СВОЕЙ МАШИНЕ";
         this.bannerT = 2;
         events.push({ type: "sfx", name: "pickup" });
-      } else {
-        // Заправили — машина заводится, остальные зомби не успевают.
-        this.tunnelFuel = 0;
-        this.tunnelHold = 0;
+      } else if (this.tunnelFuel === 2) {
+        // Заправили. Но впереди завал — заводим бульдозер, он его сдвинет.
+        this.tunnelFuel = 3;
+        this.tunnelFix = 0;
+        this.banner = "ЗАПРАВИЛИ! ТЕПЕРЬ ЗАВЕДИ БУЛЬДОЗЕР";
+        this.bannerT = 2.4;
+        events.push({ type: "sfx", name: "pickup" });
+        this.storyEvent("dozer");
+      } else if (this.tunnelFuel === 3) {
+        // Бульдозер завёлся и сам едет на завал.
+        this.tunnelFuel = 4;
+        this.tunnelFix = 0;
         this.task = null;
-        this.banner = "ЗАПРАВИЛИ — ПОЕХАЛИ!";
-        this.bannerT = 1.8;
+        this.dozer.moving = true;
+        this.banner = "БУЛЬДОЗЕР РАСЧИЩАЕТ ЗАВАЛ!";
+        this.bannerT = 2.4;
         events.push({ type: "sfx", name: "levelup" });
-        this.beginTunnelLeave();
-        return;
       }
     }
     // Ровный поток снизу, к концу — гуще.
-    const k = Math.min(1, (this.tunnelFuel - 1 + this.tunnelFix) / 2);
+    const k = Math.min(1, (this.tunnelFuel - 1 + this.tunnelFix) / 3);
     const rate = 0.85 - k * 0.35;
     this.spawnAcc += dt;
     while (this.spawnAcc >= rate) {

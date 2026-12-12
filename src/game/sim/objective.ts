@@ -99,6 +99,8 @@ export const objectiveMethods = {
     if (this.tunnel && this.tunnelHold > 0) {
       const pct = Math.round(this.tunnelFix * 100);
       if (this.tunnelFuel === 1) return this.tunnelFix > 0 ? `Сливаешь бензин: ${pct}%` : "Слей бензин из машины внизу";
+      if (this.tunnelFuel === 3) return this.tunnelFix > 0 ? `Заводишь бульдозер: ${pct}%` : "Заведи бульдозер у стены";
+      if (this.tunnelFuel === 4) return "Бульдозер сдвигает завал…";
       return this.tunnelFix > 0 ? `Заливаешь бензин: ${pct}%` : "Неси бензин к своей машине";
     }
     if (this.street && this.parkFix >= 0 && this.parkFix < 1) return this.parkFix > 0 ? `Меняешь колесо: ${Math.round(this.parkFix * 100)}%` : "Машина на парковке — поменяй колесо";
