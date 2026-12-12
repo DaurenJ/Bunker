@@ -15,7 +15,7 @@ await page.waitForTimeout(1500);
 await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; s.tunnelCar = { x: 0, y: -188, ang: -Math.PI / 2 }; s.tunnelFuel = 3; s.tunnelFix = 0; for (const e of s.enemies) e.alive = false; s.enemyCap = 0; const p = s.player; window.__hold = setInterval(() => { p.hp = p.maxHp; p.x = 40; p.y = -150; for (const e of s.enemies) e.alive = false; }, 50); });
 await page.waitForTimeout(800);
 await shot(0);
-await page.evaluate(() => { const s = window.__engine.sim; s.tunnelFuel = 4; s.tunnelFix = 0; s.dozer.moving = true; });
+await page.evaluate(() => { const s = window.__engine.sim; s.tunnelHold = 1; s.tunnelFuel = 4; s.tunnelFix = 0; s.dozer.moving = true; });
 const t0 = Date.now();
 for (let k = 1; k <= 16; k++) {
   await page.waitForTimeout(400);
