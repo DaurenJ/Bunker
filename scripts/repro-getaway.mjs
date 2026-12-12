@@ -12,7 +12,7 @@ await page.waitForTimeout(2500);
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 55 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); g.sim.intro = 0; g.sim.startWave(7); g.sim.arrival = null; g.sim.convoy = null; });
 await page.waitForTimeout(2500);
-await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.waveSpawned = 1e9; const p = s.player; window.__ids = []; for (let i = 0; i < 6; i++) { const e = s.spawnEnemy("wisp", false, { x: -120 + i * 48, y: -230 }); if (e) window.__ids.push(e.gid); } let k = 0; window.__hold = setInterval(() => { k++; p.hp = p.maxHp; p.x = Math.sin(k * 0.05) * 30; p.y = 150; }, 50); });
+await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; const p = s.player; window.__ids = []; for (let i = 0; i < 6; i++) { const e = s.spawnEnemy("wisp", false, { x: -120 + i * 48, y: -230 }); if (e) window.__ids.push(e.gid); } let k = 0; window.__hold = setInterval(() => { k++; p.hp = p.maxHp; p.x = Math.sin(k * 0.05) * 30; p.y = 150; }, 50); });
 for (let k = 0; k < 5; k++) {
   await page.waitForTimeout(1500);
   console.log("Z", await page.evaluate(() => JSON.stringify(window.__engine.sim.enemies.filter((e) => e.alive && window.__ids.includes(e.gid)).map((e) => [Math.round(e.x), Math.round(e.y), e.slip > 0 ? 1 : 0, e.detour]))));
