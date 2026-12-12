@@ -122,6 +122,12 @@ const FINDS: { stage: number; at: number; icon: number; id: string; ru: string; 
   { stage: 11, at: 15, icon: ITEM.phone, id: "j11", ru: "Телефон зомби. 300 непрочитанных в чате «Мозги на ужин». Последнее: «Кто идёт к бункеру? Там вкусно».", en: "A zombie's phone. 300 unread in the chat \"Brains for dinner\". Latest: \"Who's going to the bunker? Smells tasty\"." },
 ];
 
+/**
+ * Реплики и находки выключены: история должна читаться без текста — по картинке и событиям.
+ * Включить обратно — true (тексты и места вызова остались).
+ */
+const STORY_TEXT = false;
+
 const DUR_MIN = 2.6;
 /** Сколько висит реплика: по длине текста. */
 function durFor(text: string): number {
@@ -131,7 +137,7 @@ function durFor(text: string): number {
 export const storyMethods = {
   /** Поставить реплики в очередь (каждая звучит один раз за забег). */
   say(this: Sim, cues: Cue[] | undefined): void {
-    if (!cues || this.attract) return;
+    if (!STORY_TEXT || !cues || this.attract) return;
     for (const c of cues) {
       if (this.said.has(c.id)) continue;
       this.said.add(c.id);
@@ -250,7 +256,7 @@ export const storyMethods = {
     const was = this.storyClock;
     this.storyClock += dt;
     for (const c of STAGE_TIMED[this.stageN] ?? []) if (was < c.at && this.storyClock >= c.at) this.say([c.cue]);
-    for (const f of FINDS) if (f.stage === this.stageN && was < f.at && this.storyClock >= f.at && !this.said.has(f.id)) this.placeFind(f);
+    if (STORY_TEXT) for (const f of FINDS) if (f.stage === this.stageN && was < f.at && this.storyClock >= f.at && !this.said.has(f.id)) this.placeFind(f);
     this.stepFortEvents(dt, was, events);
     // Подбор находки.
     const p = this.player;
