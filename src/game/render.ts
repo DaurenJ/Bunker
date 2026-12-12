@@ -10,6 +10,7 @@ import { drawGirl } from "./render/girlArt";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawFinds } from "./render/storyArt";
 import { drawPops } from "./render/comic";
+import { drawGulls } from "./render/gulls";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
 import { drawCovers } from "./render/props";
@@ -116,6 +117,7 @@ export function renderWorld(
   drawBolts(ctx, sim);
   drawParticles(ctx, sim);
   drawFloaters(ctx, sim);
+  drawGulls(ctx, sim, t);
   drawPops(ctx, sim);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
