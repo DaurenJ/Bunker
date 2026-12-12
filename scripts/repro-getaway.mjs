@@ -15,6 +15,6 @@ await page.waitForTimeout(2500);
 await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; window.__hold = setInterval(() => { s.player.hp = s.player.maxHp; }, 50); });
 await page.waitForTimeout(4000);
 await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; let i = 0; for (const e of s.enemies) { if (!e.alive || e.boss) continue; e.x = p.x - 120 + (i % 4) * 80; e.y = p.y - 110 + Math.floor(i / 4) * 200; e.hp = 9999; i++; } const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.3, a); s.sneezeIn = 0; });
-for (let k = 1; k <= 8; k++) { await page.waitForTimeout(450); console.log("S", k, await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return s.sneezeT.toFixed(2) + " " + s.sneezePost.toFixed(2) + " d " + s.enemies.filter((e) => e.alive).map((e) => Math.round(Math.hypot(e.x - p.x, e.y - p.y))).slice(0, 5).join(","); })); await shot(k); }
+for (let k = 1; k <= 14; k++) { await page.waitForTimeout(450); console.log("S", k, await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return s.sneezeT.toFixed(2) + " " + s.sneezePost.toFixed(2) + " d " + s.enemies.filter((e) => e.alive).map((e) => Math.round(Math.hypot(e.x - p.x, e.y - p.y))).slice(0, 5).join(","); })); await shot(k); }
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();
