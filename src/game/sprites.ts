@@ -1,3 +1,4 @@
+import { loadHeroSlam } from "./render/heroSlam";
 import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
 import { loadWallArt } from "./render/wallArt";
@@ -49,6 +50,7 @@ export function loadArt() {
   if (typeof window === "undefined" || typeof Image === "undefined") return Promise.resolve();
   if (pending) return pending;
   loadHeroArt();
+  loadHeroSlam();
   loadHeroCar();
   loadWrecks();
   // Завал теперь из отдельных машин — картинка завала не нужна.

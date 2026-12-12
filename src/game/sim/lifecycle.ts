@@ -272,6 +272,7 @@ export const lifecycleMethods = {
     this.skillCd = [0, 0, 0, 0];
     this.abilCd = [0, 0, 0];
     this.slamT = 0;
+    this.slamPost = 0;
     this.missiles = [];
     this.missileBooms = [];
     this.missileLaunch = [];

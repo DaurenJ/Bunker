@@ -1,5 +1,6 @@
 import type { Sim } from "../world";
 import { SLAM_AIR } from "../world";
+import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
@@ -423,10 +424,36 @@ const TAU = Math.PI * 2;
 export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   if (sim.heroHidden) return;
   if (!sim.coop) {
-    // Ульта: герой подпрыгивает и с силой опускается.
+    // Ульта: герой приседает, прыгает, летит вниз кулаком и бьёт в землю (нарисованные кадры).
     // Вверх плавно, вниз — резко (как будто герой с силой врезается в землю).
     const k = sim.slamT > 0 ? 1 - sim.slamT / SLAM_AIR : 0;
-    const lift = sim.slamT > 0 ? (k < 0.6 ? Math.sin((k / 0.6) * Math.PI * 0.5) : 1 - ((k - 0.6) / 0.4) ** 2) * 90 : 0;
+    const air = k < 0.15 ? 0 : (k - 0.15) / 0.85;
+    const lift = sim.slamT > 0 ? (air < 0.55 ? Math.sin((air / 0.55) * Math.PI * 0.5) : 1 - ((air - 0.55) / 0.45) ** 2) * 90 : 0;
+    const p = sim.player;
+    // Встать с ухмылкой — только если герой стоит; побежал — сразу обычный бег.
+    const runs = Math.hypot(p.vx, p.vy) > 60;
+    const post = sim.slamPost > 0 && (sim.slamPost > 0.26 || !runs);
+    if ((sim.slamT > 0 || post) && heroSlamReady() && p.alive && !p.dying) {
+      const flip = Math.cos(p.facing) < -0.2;
+      let f: number;
+      let squash = 0;
+      if (sim.slamT > 0) f = k < 0.15 ? 0 : air < 0.3 ? 1 : air < 0.6 ? 2 : 3;
+      else {
+        // После удара: кулак в земле, потом встаёт с ухмылкой.
+        f = sim.slamPost > 0.26 ? 4 : 5;
+        if (f === 4) squash = Math.max(0, (sim.slamPost - 0.42) / 0.12) * 0.12;
+      }
+      if (f === 0) squash = -0.08 * Math.sin((k / 0.15) * Math.PI);
+      ctx.save();
+      const sh = 1 - lift / 140;
+      ctx.fillStyle = `rgba(0,0,0,${0.3 * sh})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, 20 * sh, 8 * sh, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawHeroSlam(ctx, f, p.x, p.y, lift, flip, squash);
+      return;
+    }
     if (lift > 0) {
       ctx.save();
       const sh = 1 - lift / 140;
