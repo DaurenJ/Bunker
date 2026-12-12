@@ -3,6 +3,7 @@ import { SLAM_AIR } from "../world";
 import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
+import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
 import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } from "./heroSprite";
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
@@ -466,6 +467,17 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       ctx.fill();
       ctx.restore();
       drawHeroWin(ctx, WIN_SEQ[i]!, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
+      return;
+    }
+    // Долго стоит, а зомби рядом нет — скучает: косится по сторонам, зевает, чешет каску.
+    if (sim.idleT > IDLE_AFTER && sim.healT <= 0 && !runs && heroIdleReady() && p.alive && !p.dying) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawHeroIdle(ctx, idleFrame(sim.idleT - IDLE_AFTER), p.x, p.y, 0, false);
       return;
     }
     // Аптечка: если герой стоит — клеит пластырь и показывает палец; побежал — сразу обычный бег.

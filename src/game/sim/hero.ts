@@ -410,10 +410,24 @@ export const heroMethods = {
 
 
   /** Ульта: идёт прыжок; при приземлении — землетрясение, косит всех вокруг (герой не задет). */
+  /** Стоит без дела: не бежит, не стреляет, не чинит, не прыгает, и зомби далеко. */
+  stepIdle(this: Sim, dt: number): void {
+    const p = this.player;
+    const still = p.alive && !p.dying && !this.heroHidden && !this.coop && Math.hypot(p.vx, p.vy) < 20 && p.shootT <= 0 && this.slamT <= 0 && this.slamPost <= 0 && this.winT <= 0 && this.fixT <= 0 && this.intro === 0;
+    if (!still) {
+      this.idleT = 0;
+      return;
+    }
+    this.idleT += dt;
+    // Зомби рядом — не до скуки.
+    if (this.idleT > 2.5 && this.enemies.some((e) => e.alive && Math.abs(e.x - p.x) < 480 && Math.abs(e.y - p.y) < 560)) this.idleT = 0;
+  },
+
   stepSlam(this: Sim, dt: number, events: SimEvent[]): void {
     if (this.slamPost > 0) this.slamPost = Math.max(0, this.slamPost - dt);
     if (this.healT > 0) this.healT = Math.max(0, this.healT - dt);
     if (this.winT > 0) this.winT = Math.max(0, this.winT - dt);
+    this.stepIdle(dt);
     if (this.slamT <= 0) return;
     this.slamT -= dt;
     if (this.slamT > 0) return;
