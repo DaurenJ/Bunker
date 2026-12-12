@@ -781,7 +781,7 @@ export const locationsMethods = {
   /** Затор: машина поперёк, зомби только из тёмного конца. */
   enterTunnel(this: Sim): void {
     // Бульдозер стоит у стены носом к завалу; завал на месте.
-    this.dozer = { y: DOZER_Y, open: 0, moving: false, shake: 0, strain: 0, done: 0 };
+    this.dozer = { y: DOZER_Y, open: 0, moving: false, shake: 0, strain: 0, done: 0, coverY: DOZER_Y };
     this.jam = TUNNEL_JAM.map((j) => ({ x: j.x, y: j.y, ang: j.ang, z: 0, roll: 0, squash: 0, t: -1, jig: 0 }));
     this.indoors = true;
     this.street = false;
@@ -819,6 +819,8 @@ export const locationsMethods = {
         this.covers.push({ alive: true, x: car.x + Math.cos(car.ang) * span * k, y: car.y + Math.sin(car.ang) * span * k * 0.55, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, prop: -10 - ci });
       }
     }
+    // Бульдозер — не призрак: сквозь него не пройти ни герою, ни зомби.
+    this.placeDozerCovers();
     this.bunkerWait = false;
     this.fixT = 0;
     for (const e of this.enemies) e.alive = false;

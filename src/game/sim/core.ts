@@ -230,7 +230,7 @@ export class Sim {
   tunnelFuel = 0;
 
   /** Бульдозер в туннеле (после бензина): y, раскрытие завала 0..1 (1 — проезд свободен), едет ли. */
-  dozer = { y: 0, open: 0, moving: false, shake: 0, strain: 0, done: 0 };
+  dozer = { y: 0, open: 0, moving: false, shake: 0, strain: 0, done: 0, coverY: 0 };
   /** Машины пробки в туннеле: где сейчас, высота в прыжке, наклон, сколько прошло с удара (-1 — стоит). */
   jam: { x: number; y: number; ang: number; z: number; roll: number; squash: number; t: number; jig: number }[] = [];
 

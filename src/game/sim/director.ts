@@ -572,6 +572,7 @@ export const directorMethods = {
         d.shake = Math.sin(this.player.time * (d.strain > 0 ? 55 : 32)) * (d.strain > 0 ? 2.4 : 1);
         if (this.rng() < dt * (d.strain > 0 ? 18 : 6)) this.burst(DOZER_X + (this.rng() - 0.5) * 80, d.y - 46, 2, 150, 140, 120, 0.5, 70);
         if (d.y <= DOZER_STOP_Y + 0.5) d.moving = false;
+        if (Math.abs(d.y - d.coverY) > 6 || !d.moving) this.placeDozerCovers();
       } else d.shake *= 0.85;
       // Готово, когда все машины улеглись и бульдозер встал.
       if (!d.moving && this.jam.every((c, i) => c.t >= TUNNEL_JAM[i]!.dur)) {
