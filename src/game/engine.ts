@@ -912,6 +912,9 @@ export class PulsarEngine {
       this.cam.x += (tx - this.cam.x) * f;
       this.cam.y += (ty - this.cam.y) * f;
     }
+    // Что сейчас видно на экране (мир): плеваться можно только оттуда, где тебя видно.
+    const z = Math.max(0.05, this.cam.zoom);
+    this.sim.view = { x: this.cam.x, y: this.cam.y, hw: this.canvas.width / this.dpr / z / 2, hh: this.canvas.height / this.dpr / z / 2 };
     // Тряска: шум из нескольких синусов, сила — из настроек.
     const setting = useGameStore.getState().meta.settings.shake ?? 0.7;
     const amt = reduced || this.mode !== "play" ? 0 : Math.min(5, this.sim.shake) * setting;

@@ -391,7 +391,10 @@ export const enemiesMethods = {
           tx += -fy * e.speed * 0.85;
           ty += fx * e.speed * 0.85;
         }
-        if (e.cd <= 0 && dist < reach) {
+        // Плюётся только целиком в кадре: удар из-за края экрана раздражает и непонятен.
+        const v = this.view;
+        const inView = !v || (Math.abs(e.x - v.x) < v.hw - e.r - 16 && Math.abs(e.y - v.y) < v.hh - e.r - 40);
+        if (e.cd <= 0 && dist < reach && inView) {
           e.cd = outside ? 1.15 : 1.45;
           this.shootEnemy(e, fx, fy, outside ? 210 : 188);
         }
