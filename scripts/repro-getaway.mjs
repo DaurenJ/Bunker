@@ -15,7 +15,9 @@ await page.waitForTimeout(2500);
 await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.heroHidden = false; s.enemyCap = 0; for (const e of s.enemies) e.alive = false; window.__hold = setInterval(() => { s.player.hp = s.player.maxHp; for (const e of s.enemies) e.alive = false; }, 50); });
 await page.waitForTimeout(500);
 await shot(0);
-await page.evaluate(() => { const s = window.__engine.sim; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.25, a); s.winT = 1.8; });
-for (let k = 1; k <= 10; k++) { await page.waitForTimeout(650); console.log("K", k, await page.evaluate(() => window.__engine.sim.winT.toFixed(2))); await shot(k); }
+console.log("IDLE0", await page.evaluate(() => window.__engine.sim.idleT.toFixed(2)));
+for (let k = 1; k <= 8; k++) { await page.waitForTimeout(1100); console.log("K", k, await page.evaluate(() => window.__engine.sim.idleT.toFixed(2))); await shot(k); }
+await page.evaluate(() => { const s = window.__engine.sim; const st = s.step.bind(s); s.step = (dt, a) => st(dt * 0.15, a); s.abilCd[2] = 0; s.castAbility(2, []); });
+for (let k = 11; k <= 22; k++) { await page.waitForTimeout(450); await shot(k); }
 if (errors.length) console.log("ERRORS:\n" + [...new Set(errors)].join("\n"));
 await browser.close();
