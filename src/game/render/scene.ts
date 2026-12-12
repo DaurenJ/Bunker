@@ -71,22 +71,17 @@ export function drawTunnel(ctx: CanvasRenderingContext2D, fixT: number, sealing:
   // Бульдозер раздвигает завал: левая половина уезжает к левой стене, правая — к правой, посередине проезд.
   if (pileOpen > 0) {
     const sh = pileOpen * 0.85;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-TUNNEL_ART_HALF - 40, PILE_BOTTOM - 400, TUNNEL_ART_HALF + 40, 420);
-    ctx.clip();
-    ctx.translate(-PILE_W * 0.32 * sh, 0);
-    ctx.scale(1 - sh * 0.35, 1);
-    drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM);
-    ctx.restore();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, PILE_BOTTOM - 400, TUNNEL_ART_HALF + 40, 420);
-    ctx.clip();
-    ctx.translate(PILE_W * 0.32 * sh, 0);
-    ctx.scale(1 - sh * 0.35, 1);
-    drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM);
-    ctx.restore();
+    // Каждая половина картинки сжимается к своей стене; обрезка — в координатах картинки, после сдвига.
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * PILE_W * 0.3 * sh, 0);
+      ctx.scale(1 - sh * 0.45, 1);
+      ctx.beginPath();
+      ctx.rect(side < 0 ? -PILE_W : 0, PILE_BOTTOM - 400, PILE_W, 440);
+      ctx.clip();
+      drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM);
+      ctx.restore();
+    }
   } else if (!drawTunnelPile(ctx, 0, PILE_W, PILE_BOTTOM)) {
     // Пока картинка грузится — старые машины по отдельности, на том же месте наверху.
     ctx.save();
