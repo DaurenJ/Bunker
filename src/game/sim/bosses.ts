@@ -68,7 +68,8 @@ export const bossMethods = {
       this.sideBoss = null;
       this.bossAlive = false;
       this.bossName = null;
-      this.banner = `${(this.sideBossName ?? "БОСС").toUpperCase()} ПОВЕРЖЕН`;
+      const nm = this.sideBossName ?? "Босс";
+      this.banner = this.lang === "en" ? `${nm.toUpperCase()} DEFEATED` : `${nm.toUpperCase()} ${nm === "Тень" ? "ПОВЕРЖЕНА" : "ПОВЕРЖЕН"}`;
       this.bannerT = 2.4;
       this.winT = 1.8;
       return;
