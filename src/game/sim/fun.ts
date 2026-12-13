@@ -195,7 +195,7 @@ export const funMethods = {
   catRun(this: Sim): void {
     const p = this.player;
     const dir = this.rng() < 0.5 ? 1 : -1;
-    const y = p.y + 90 + (this.rng() - 0.5) * 60;
+    const y = p.y + 210 + (this.rng() - 0.5) * 50;
     this.cat = { x: p.x - dir * 520, y, y0: y, vx: dir * CAT_SPEED, t: 0, stop: 0, stopped: false };
   },
 };
