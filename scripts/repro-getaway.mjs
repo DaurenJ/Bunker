@@ -24,12 +24,12 @@ await page.evaluate(() => {
   }, 250);
 });
 let n = 0;
-for (let k = 0; k < 60; k++) {
+for (let k = 0; k < 62; k++) {
   await page.waitForTimeout(1000);
   const st = await page.evaluate(() => { const s = window.__engine.sim; const b = s.sideBoss; const held = s.enemies.filter((e) => e.alive && e.held > 0).length; const fly = s.enemies.filter((e) => e.alive && e.thrown).length; return { stage: s.stageN, loc: s.street ? "city" : s.tunnel ? "tunnel" : "other", city: s.cityBoss, boss: b ? { k: b.kind, hp: Math.round(b.hp), d: Math.round(Math.hypot(b.x - s.player.x, b.y - s.player.y)) } : null, name: s.bossName, held, fly, task: s.task ? +s.task.prog.toFixed(2) : null, banner: s.bannerT > 0 ? s.banner : "" }; });
   console.log("ST", k, JSON.stringify(st));
   if ((st.held || st.fly) && n < 4) await shot(++n);
-  if (st.city === 1 && k === 25) await page.evaluate(() => { const s = window.__engine.sim; s.hurtEnemy(s.sideBoss, 99999, 0, 0, [], false); });
+  if (st.city === 1 && k === 56) await page.evaluate(() => { const s = window.__engine.sim; s.hurtEnemy(s.sideBoss, 99999, 0, 0, [], false); });
   if (st.loc === "tunnel") break;
 }
 await shot(10);

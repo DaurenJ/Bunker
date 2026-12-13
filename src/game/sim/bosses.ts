@@ -31,7 +31,8 @@ export const bossMethods = {
     b.r = kit.r * (kind === "elite" ? 0.8 : 1);
     b.speed = kit.speed;
     b.dmg = kit.dmg;
-    b.skin = kit.skin;
+    // Городской Вожак попроще (два приёма вместо пяти): это ещё начало игры.
+    b.skin = kind === "elite" ? 0 : kit.skin;
     b.atk = 0;
     b.atkT = 1.4;
     b.cd = 2.5;
@@ -70,8 +71,6 @@ export const bossMethods = {
       this.banner = `${(this.sideBossName ?? "БОСС").toUpperCase()} ПОВЕРЖЕН`;
       this.bannerT = 2.4;
       this.winT = 1.8;
-      // Обычных боссов (не Вожака) уже засчитал бой.
-      if (b.skin >= 9) this.bossKills += 1;
       return;
     }
     if (b.kind !== "elite") return;
@@ -81,7 +80,7 @@ export const bossMethods = {
     b.throwCd = (b.throwCd ?? 2) - dt;
     if (held) return;
     const d = Math.hypot(p.x - b.x, p.y - b.y);
-    if (b.throwCd > 0 || d < 120 || d > 720 || !p.alive) return;
+    if (b.throwCd > 0 || d < 120 || d > 760 || !p.alive) return;
     let pick: Enemy | null = null;
     let pd = 190;
     for (const e of this.enemies) {

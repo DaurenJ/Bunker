@@ -88,7 +88,7 @@ export const enemiesMethods = {
         const waiting = this.waveSpawned >= this.waveBudget && !(this.bridgePhase > 0);
         const away = waiting && (Math.abs(e.x - pl.x) > 560 || Math.abs(e.y - pl.y) > 900);
         e.away = away ? (e.away ?? 0) + dt : 0;
-        if (e.away > 12 && !e.boss && !e.prize && e.kind !== "ape" && !this.heroHidden) {
+        if (e.away > 12 && (!e.boss || e === this.sideBoss) && !e.prize && e.kind !== "ape" && !this.heroHidden) {
           const q = this.offscreenPoint();
           e.x = q.x;
           e.y = q.y;
