@@ -16,6 +16,8 @@ await page.evaluate(() => {
   window.__frames = []; let last = performance.now();
   const f = (now) => { window.__frames.push(now - last); last = now; requestAnimationFrame(f); }; requestAnimationFrame(f);
 });
+const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
+let shotN = 1;
 const measure = async (off) => {
   await page.evaluate((off) => { window.__off = off; }, off);
   await page.waitForTimeout(500);
@@ -37,7 +39,11 @@ for (const [st, wait, tag] of cases) {
   const base2 = await measure({});
   const all = await measure(Object.fromEntries(flags[tag].map((f) => [f, true])));
   console.log("AB", tag, "база", base1, base2, "| без:", out.join(" "), "| всё выкл", all, "| canvas", await page.evaluate(() => window.__engine.canvas.width + "x" + window.__engine.canvas.height));
-  await page.evaluate(() => { window.__off = {}; window.__engine.sim.frozen = false; });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.evaluate(() => { window.__off = {}; });
+  await page.waitForTimeout(400);
+  await shot(shotN++);
+  await page.evaluate(() => { window.__engine.sim.frozen = false; });
 }
 console.log("ERRORS " + errors.length + "\n" + errors.slice(0, 8).join("\n"));
 await browser.close();

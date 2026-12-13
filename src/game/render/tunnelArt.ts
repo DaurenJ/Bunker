@@ -100,7 +100,14 @@ export function drawTunnelBeyond(ctx: CanvasRenderingContext2D, y0: number, y1: 
     if (!beyond) return false;
   }
   const edge = TUNNEL_ART_HALF;
-  const span = 3000;
+  // По высоте — только видимая часть экрана, по ширине — до края экрана.
+  const m = ctx.getTransform();
+  const vt = -m.f / m.d - 20;
+  const vb = vt + ctx.canvas.height / m.d + 40;
+  y0 = Math.max(y0, vt);
+  y1 = Math.min(y1, vb);
+  if (y1 <= y0) return true;
+  const span = Math.max(440, Math.min(3000, Math.abs(-m.e / m.a) + ctx.canvas.width / m.a));
   beyond.setTransform(new DOMMatrix().translate(edge, 0).scale(k, k));
   ctx.fillStyle = beyond;
   ctx.fillRect(edge - 1, y0, span, y1 - y0);
