@@ -180,14 +180,22 @@ export const gagMethods = {
       tx *= 0.22;
       ty *= 0.22;
     }
-    // Кот: все, кто рядом, бегут за ним.
+    // Кот: все, кто рядом, бросают героя и несутся за ним; кот убежал — ещё немного бегут по инерции.
     const cat = this.cat;
-    if (cat && Math.abs(cat.x - e.x) < 650 && Math.abs(cat.y - e.y) < 420) {
+    if (cat && Math.abs(cat.x - e.x) < 700 && Math.abs(cat.y - e.y) < 650) {
       const dx = cat.x - e.x;
       const dy = cat.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
-      const v = e.speed * 1.15;
+      e.catT = 1.4;
+      // Рядом с сидящим котом топчутся кругом, а не лезут в одну точку.
+      if (d < 60) return [-(dy / d) * e.speed, (dx / d) * e.speed];
+      const v = e.speed * 2;
       return [(dx / d) * v, (dy / d) * v];
+    }
+    if (e.catT && e.catT > 0) {
+      e.catT = Math.max(0, e.catT - dt);
+      const v = Math.hypot(e.vx, e.vy) || 1;
+      return [(e.vx / v) * e.speed * 1.6, (e.vy / v) * e.speed * 1.6];
     }
     // Сигнализация: ближние к машине зомби (кому герой не под носом) идут к ней.
     const p = this.player;

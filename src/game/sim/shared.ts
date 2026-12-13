@@ -209,6 +209,8 @@ export type Enemy = {
   prize: number;
   poke: number;
   gag: number;
+  /** Гонится за котом (и ещё немного по инерции после). */
+  catT?: number;
   told: number;
   gid: number;
   prevX: number;
