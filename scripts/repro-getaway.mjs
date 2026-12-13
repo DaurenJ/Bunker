@@ -1,4 +1,4 @@
-// Пули сквозь бульдозер: герой за бульдозером, плевуны с другой стороны.
+// Баланс: бот проходит игру с начала (уходит от зомби, идёт к заданиям), считаем потерянные сердца по уровням.
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "ru-RU" });
@@ -9,35 +9,63 @@ await page.evaluate(() => { localStorage.setItem("bunker.prologue", "1"); });
 await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
-const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 60 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.evaluate(() => {
   const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing");
-  const s = g.sim; s.intro = 0; s.startWave(3);
-  setInterval(() => { const p = window.__engine.sim.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 100);
+  const s = g.sim;
+  const W = (window.__bal = { stage: 1, t0: performance.now(), hurts: 0, saves: 0, stats: [], src: {} });
+  const hb = s.hurtBody.bind(s);
+  s.hurtBody = (body, dmg, ev, fx, fy) => {
+    if (body === s.player && body.iframes <= 0 && body.alive && !body.dying && !body.away && !s.attract) {
+      W.hurts++;
+      let who = "?";
+      if (fx != null) { let bd = 1e9; for (const e of s.enemies) { if (!e.alive) continue; const d = Math.hypot(e.x - fx, e.y - fy); if (d < bd) { bd = d; who = (e.boss ? "BOSS:" : "") + e.kind; } } if (bd > 20) who = "взрыв/снаряд"; }
+      W.src[who] = (W.src[who] || 0) + 1;
+    }
+    return hb(body, dmg, ev, fx, fy);
+  };
+  setInterval(() => {
+    const st = window.__store.getState();
+    if (st.screen === "levelup") window.__engine.pick(Math.floor(Math.random() * 3));
+    const p = s.player;
+    // Последнее сердце — «спасли» (считаем), чтобы пройти до конца.
+    if (p.alive && !p.dying && p.hp <= p.maxHp / 3 + 0.01) { p.hp = p.maxHp; W.saves++; }
+    if (s.stageN !== W.stage) {
+      W.stats.push({ stage: W.stage, sec: Math.round((performance.now() - W.t0) / 1000), hurts: W.hurts, saves: W.saves, src: W.src });
+      W.stage = s.stageN; W.t0 = performance.now(); W.hurts = 0; W.saves = 0; W.src = {};
+    }
+    // Управление.
+    const inp = window.__engine.input;
+    let mx = 0, my = 0;
+    const task = s.task;
+    let rx = 0, ry = 0, near = 0;
+    for (const e of s.enemies) {
+      if (!e.alive || e.prize) continue;
+      const dx = p.x - e.x, dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
+      const R = e.boss ? 330 : 190;
+      if (d > R) continue;
+      const w = (R - d) / R * (e.boss ? 2.2 : 1);
+      rx += (dx / d) * w; ry += (dy / d) * w; near++;
+    }
+    if (task) { const dx = task.x - p.x, dy = task.y - p.y; const d = Math.hypot(dx, dy) || 1; if (d > 18) { mx = dx / d; my = dy / d; } mx += rx * 0.5; my += ry * 0.5; }
+    else if (near) { mx = rx; my = ry; const c = Math.hypot(p.x - (s.view?.x ?? p.x), p.y - (s.view?.y ?? p.y)); mx += -p.x * 0.0006; my += -p.y * 0.0006; }
+    else { mx = Math.sin(performance.now() / 900) * 0.4; my = Math.cos(performance.now() / 1300) * 0.4; }
+    const m = Math.hypot(mx, my);
+    inp.touching = m > 0.05; inp.touchX = m ? mx / Math.max(1, m) : 0; inp.touchY = m ? my / Math.max(1, m) : 0;
+    if (near > 6 && Math.random() < 0.05) inp.dodgeQueued = true;
+  }, 50);
 });
-await page.waitForTimeout(8000);
-for (const [hx, hy] of [[0, -70], [0, -95], [-150, -60], [150, -60]]) {
-await page.evaluate(([hx, hy]) => { window.__hx = hx; window.__hy = hy; }, [hx, hy]);
-const res = await page.evaluate(async () => {
-  const s = window.__engine.sim; const p = s.player; const d = s.dozer;
-  const dz = s.covers.filter((c) => c.alive && c.prop === -4).map((c) => [Math.round(c.x), Math.round(c.y), c.r]);
-  for (const e of s.enemies) e.alive = false;
-  const HX = -78 + (window.__hx || 0), HY = d.y + (window.__hy || -100); s.player.x = HX; s.player.y = HY;
-  const freeze = setInterval(() => { p.x = HX; p.y = HY; p.vx = p.vy = 0; for (const e of s.enemies) if (e.alive && !e.fromTest) e.alive = false; }, 16);
-  const shooters = [];
-  for (const [x, y] of [[-260, 230], [-78, 230], [100, 230], [120, -60], [-260, -60]]) { const e = s.spawnEnemy("spitter", false, { x, y: d.y + y }, false, true); if (e) { e.fromTest = true; e.speed = 0; e.cd = 0; shooters.push(e); } }
-  const seen = new Map(); let passed = 0, blocked = 0;
-  const watch = setInterval(() => { for (const b of s.bullets) { if (!b.alive || b.friend) continue; const k = b.nid; const r = seen.get(k) || { minY: 1e9, x: b.x }; r.minY = Math.min(r.minY, b.y); r.x = b.x; seen.set(k, r); } for (const e of shooters) { e.x = e.x; } }, 8);
-  let hits = 0; const hb = s.hurtBody.bind(s); s.hurtBody = (body, ...a) => { if (body === p && true) hits++; return hb(body, ...a); };
-  await new Promise((r) => setTimeout(r, 6000));
-  clearInterval(watch); clearInterval(freeze);
-  for (const [, r] of seen) { if (r.minY < HY + 20) passed++; else blocked++; }
-  for (const e of shooters) e.alive = false;
-  s.hurtBody = hb;
-  return { dozerY: Math.round(d.y), moving: d.moving, dz, shooters: shooters.length, bullets: seen.size, passed, blocked, hits, samples: [...seen.values()].filter((r) => r.minY < HY + 20).slice(0, 6).map((r) => [Math.round(r.x), Math.round(r.minY)]) };
-});
-console.log("RES", hx, hy, JSON.stringify(res));
-await shot(100 + hx);
+const T0 = Date.now();
+let last = 0, stuck = 0, lastStage = 1;
+while (Date.now() - T0 < 46 * 60 * 1000) {
+  await page.waitForTimeout(5000);
+  const st = await page.evaluate(() => { const s = window.__engine.sim; return { stage: s.stageN, phase: s.phase, screen: window.__store.getState().screen, cleared: !!s.cleared, hp: s.player.hp, task: s.task ? 1 : 0, obj: s.objectiveText ? s.objectiveText() : null, enemies: s.enemies.filter((e) => e.alive).length, n: window.__bal.stats.length }; }).catch((e) => ({ err: String(e) }));
+  if (st.stage !== lastStage) { lastStage = st.stage; stuck = 0; } else stuck += 5;
+  if ((Date.now() - T0) / 1000 - last > 60) { last = (Date.now() - T0) / 1000; console.log("TICK", Math.round(last), JSON.stringify(st)); }
+  if (st.screen === "gameover" || st.screen === "victory" || st.cleared || (st.stage >= 11 && st.phase === "clear")) { console.log("END", JSON.stringify(st)); break; }
+  if (stuck > 300) { console.log("STUCK", JSON.stringify(st)); stuck = 0; await page.evaluate(() => { const s = window.__engine.sim; s.startWave(s.stageN + 1); }); }
 }
-console.log("ERRORS " + errors.length + "\n" + errors.slice(0, 5).join("\n"));
+await page.waitForTimeout(3000);
+const out = await page.evaluate(() => { const W = window.__bal; return [...W.stats, { stage: W.stage, sec: Math.round((performance.now() - W.t0) / 1000), hurts: W.hurts, saves: W.saves, src: W.src, open: true }]; });
+for (const r of out) console.log("BAL", JSON.stringify(r));
+console.log("ERRORS " + errors.length + "\n" + errors.slice(0, 8).join("\n"));
 await browser.close();
