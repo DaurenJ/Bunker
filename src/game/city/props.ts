@@ -101,7 +101,7 @@ export function paintCityProps(
     const wreck = isVehicle(p.type) && !standing(p);
     if (drawSmallArt(ctx, p)) continue;
     // Машины в 3/4 — картинкой нужного направления, без поворота.
-    if (isVehicle(p.type) && p.role !== "getaway" && car34Ready(p.type) && drawCar34(ctx, p.type, p.x, p.y, p.ang, wreck || p.dmg > 0.85)) continue;
+    if (isVehicle(p.type) && p.role !== "getaway" && car34Ready(p.type) && drawCar34(ctx, p.type, p.x, p.y, p.ang, wreck || p.dmg > 0.85, { stain: hashSeed(p.seed + 7) })) continue;
     const key = spriteKey(p, wreck);
     if (!sprites.has(key)) {
       if (spriteBudget.n >= budget) continue;

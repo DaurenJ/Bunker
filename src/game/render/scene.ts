@@ -89,7 +89,7 @@ function drawParked(ctx: CanvasRenderingContext2D, t: number) {
   const bottom = top + ctx.canvas.height / z + 320;
   for (const car of TUNNEL_PARKED) {
     if (car.y < top || car.y > bottom) continue;
-    if (!drawCar34(ctx, car.type, car.x, car.y, car.ang, false)) continue;
+    if (!drawCar34(ctx, car.type, car.x, car.y, car.ang, false, { stain: (Math.abs(Math.sin(car.y * 0.731)) * 9.13) % 1 })) continue;
     if (!car.hazard || Math.sin(t * 5.2 + car.y) < 0.15) continue;
     const sp = SPEC[car.type]!;
     const fy = (sp.len / 2) * CAR_DEPTH;

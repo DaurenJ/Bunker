@@ -371,7 +371,7 @@ export function generateCity(seed: number, hw: number, hh: number, gen = 1): Cit
   const add = (type: PropType, x: number, y: number, ang: number, o: Partial<CityProp> = {}, force = false): CityProp | null => {
     let solids: Circle[] = [];
     // Машины нарисованы в 8 направлениях — ставим их ровно по одному из них.
-    if (isVehicle(type) && o.role !== "getaway") ang = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+    // Угол не округляем: картинка берёт ближайший из 8 видов и чуть наклоняется (drawCar34) — машины стоят вразнобой.
     if (isVehicle(type)) solids = carCircles(type, x, y, ang, o.role !== "getaway");
     else if (type === "barrier") solids = [-1, 0, 1].map((k) => ({ x: x + Math.cos(ang) * 17 * k, y: y + Math.sin(ang) * 17 * k, r: 10 }));
     else if (type === "dumpster") solids = [-1, 1].map((k) => ({ x: x + Math.cos(ang) * 11 * k, y: y + Math.sin(ang) * 11 * k, r: 14 }));

@@ -107,14 +107,13 @@ export class PulsarEngine {
           if (this.hitstopCd > 0) this.hitstopCd -= dt;
           if (this.hitstop > 0) this.hitstop -= dt;
           else {
+            // Шаг под частоту экрана: на 90/120 Гц (Pixel 7 — 90) мир двигается каждый кадр, а не через раз —
+            // иначе при плавной камере зомби и герой подёргиваются. Длинный кадр делим на шаги не длиннее 1/60 с.
             this.acc += dt;
-            let steps = 0;
-            while (this.acc >= STEP && steps < 3) {
-              this.acc -= STEP;
-              steps += 1;
-              this.tick(STEP);
-            }
-            if (this.acc >= STEP) this.acc = 0;
+            const steps = Math.min(3, Math.max(1, Math.ceil(this.acc / STEP - 0.05)));
+            const h = Math.min(STEP, this.acc / steps);
+            for (let i = 0; i < steps; i++) this.tick(h);
+            this.acc = 0;
           }
         } catch (err) {
           this.acc = 0;

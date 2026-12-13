@@ -41,6 +41,8 @@ export const wavesMethods = {
     this.restT = 0;
     // Останки переходят с уровня на уровень (7 → 11), растут и в конце встают боссом.
     if (!remainsStage(n) || n === REMAINS_FROM) this.clearRemains();
+    // Задание с мостом — только на поле: на других этапах подсказка «Заложи заряд» не должна висеть.
+    if (n !== 4) this.bridgePhase = 0;
     if (n <= 2) this.enterStreet(n === 1);
     else if (n === 3) this.enterTunnel();
     else if (n === 4) this.enterFieldDrive();
