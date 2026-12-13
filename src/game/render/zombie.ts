@@ -2,6 +2,7 @@ import { drawHat } from "./fun";
 import { gagAfter, gagPose } from "./gags";
 import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
+import { BOSS_SWING, SWING_REACH } from "../sim/shared";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { drawZombie1, drawZombie1Corpse, drawZombieFrame, drawZombiePile, zombieArtFor } from "./zombieArt";
@@ -2585,6 +2586,52 @@ function drawApe(
 
 
 // Точка входа слоя: рисует всех живых врагов рядом с героем.
+/** Предупреждения на земле: замах босса (кольцо заполняется до удара) и куда упадёт брошенный зомби. */
+function drawBossWarnings(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  for (const e of sim.enemies) {
+    if (!e.alive) continue;
+    if (e.swing && e.swing > 0) {
+      const k = 1 - e.swing / BOSS_SWING;
+      const R = e.r + PLAYER_R + SWING_REACH;
+      ctx.save();
+      ctx.fillStyle = `rgba(255,40,30,${0.1 + 0.22 * k})`;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, R * k, R * k * 0.55, 0, 0, TAU);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(255,70,50,${0.55 + 0.4 * Math.abs(Math.sin(t * 18))})`;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, R, R * 0.55, 0, 0, TAU);
+      ctx.stroke();
+      ctx.font = "bold 30px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#1d130d";
+      ctx.fillStyle = "#ff4a3a";
+      const y = e.y - e.r * 2.9 - Math.abs(Math.sin(t * 14)) * 6;
+      ctx.strokeText("!", e.x, y);
+      ctx.fillText("!", e.x, y);
+      ctx.restore();
+    }
+    const th = e.thrown;
+    if (th) {
+      const k = Math.min(1, th.t / th.dur);
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(255,70,50,${0.5 + 0.45 * k})`;
+      ctx.fillStyle = `rgba(255,40,30,${0.08 + 0.2 * k})`;
+      ctx.beginPath();
+      ctx.ellipse(th.tx, th.ty, 58, 30, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(th.tx, th.ty, 58 * k, 30 * k, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
 export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   const px = sim.player.x;
   const py = sim.player.y;
@@ -2592,6 +2639,7 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
   for (const e of sim.enemies) if (e.alive) crowd++;
   drawCorpses(ctx, sim, t);
   drawRemains(ctx, sim, t, crowd > 75 ? 1 : 0);
+  drawBossWarnings(ctx, sim, t);
   for (const e of sim.enemies) {
     if (!e.alive || Math.abs(e.x - px) > 640 || Math.abs(e.y - py) > 1540) continue;
     if (e.kind === "blob") {

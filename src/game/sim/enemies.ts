@@ -1,8 +1,10 @@
+import { BOSS_SWING, SWING_REACH } from "./shared";
 import { stageDef } from "../stages";
 import { clampDisk, BUNKER_B, BUNKER_X, BUNKER_Y, PLAYER_R, CULL_R, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 
 // Поведение и движение врагов (stepEnemies)
+
 export const enemiesMethods = {
 
   stepEnemies(this: Sim, dt: number, events: SimEvent[]): void {
@@ -529,6 +531,10 @@ export const enemiesMethods = {
           ty *= 0.28;
         }
       }
+      if (e.swing && e.swing > 0) {
+        tx *= 0.15;
+        ty *= 0.15;
+      }
       if (e.bite > 0.12 && !e.boss && e.kind !== "bomber") {
         tx *= 0.4;
         ty *= 0.4;
@@ -631,11 +637,39 @@ export const enemiesMethods = {
       }
 
       if (e.bite > 0) e.bite = Math.max(0, e.bite - dt);
+      if (e.swing && e.swing > 0) {
+        e.swing -= dt;
+        if (e.swing <= 0 || !e.alive) {
+          e.swing = 0;
+          e.bite = 1.3;
+          const tgt = hunt && !toCar ? hunt : p;
+          const gx = tgt.x - e.x;
+          const gy = tgt.y - e.y;
+          const gd = Math.hypot(gx, gy) || 1;
+          this.burst(e.x + (gx / gd) * e.r, e.y + (gy / gd) * e.r, 12, 170, 150, 120, 0.5, 150);
+          this.kick(2.2, 3);
+          events.push({ type: "sfx", name: "slam" });
+          if (gd < e.r + PLAYER_R + SWING_REACH && tgt.alive && tgt.iframes <= 0) {
+            // Попал: сильно отбрасывает — второй удар подряд не прилетит.
+            tgt.vx += (gx / gd) * 620;
+            tgt.vy += (gy / gd) * 620;
+            tgt.hurtT = Math.max(tgt.hurtT, 0.3);
+            this.hurtBody(tgt, e.dmg, events, e.x, e.y);
+          } else if (tgt === p) {
+            this.pop(e.x, e.y - e.r * 2.5, ["МИМО!", "УВЕРНУЛСЯ!"], ["MISSED!", "DODGED!"]);
+          }
+        }
+      }
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
       const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.fall && e.fall > 0) && !e.thrown && !(e.held && e.held > 0) && !(e.kind === "ape" && e.phase >= 1);
       // Тень в туннеле толкает героя от задания вместо укуса.
       if (canScratch && hunt && !toCar && hunt === this.player && this.shadeShove(e, fx, fy, events)) {
         // толчок уже сделан
+      } else if (canScratch && hunt && !toCar && e.boss) {
+        // Босс не кусает мгновенно: замах с кольцом на земле — успел отбежать, значит мимо.
+        e.swing = BOSS_SWING;
+        e.bite = 9;
+        this.pop(e.x, e.y - e.r * 2.5, ["ЗАМАХ!", "А НУ!", "ЩАС!"], ["WINDUP!", "HERE IT COMES!", "BRACE!"]);
       } else if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);

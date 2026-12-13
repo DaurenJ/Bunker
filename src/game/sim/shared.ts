@@ -221,6 +221,8 @@ export type Enemy = {
   atkT: number;
   /** Сколько ещё длится бросок зомби на укус (для анимации). */
   bite: number;
+  /** Босс замахнулся для удара вплотную (с до удара) — видно кольцо, можно отбежать. */
+  swing?: number;
   ax: number;
   ay: number;
   seq: number;
@@ -670,3 +672,11 @@ export const makePlayer = () => ({
     away: false,
   });
 export type PlayerState = ReturnType<typeof makePlayer>;
+
+/** Замах босса перед ударом вплотную (с). */
+export const BOSS_SWING = 0.6;
+/** Насколько дальше касания достаёт удар босса. */
+export const SWING_REACH = 22;
+
+/** Сколько длится падение героя на банане (с). */
+export const SLIP_TIME = 1.6;

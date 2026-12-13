@@ -1,3 +1,4 @@
+import { SLIP_TIME } from "../sim/shared";
 import type { Sim } from "../world";
 import { SLAM_AIR } from "../world";
 import { drawHeroSlam, heroSlamReady } from "./heroSlam";
@@ -498,29 +499,79 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
-    // Поскользнулся на банане: падает на спину, лежит со звёздочками, встаёт.
+    // Поскользнулся на банане: ноги уезжают вперёд, взлетает, шлёпается на спину (сплющивание, отскок),
+    // лежит со звёздочками и дёргает ногой, потом рывком встаёт с перехлёстом.
     if (sim.heroSlip > 0 && lift <= 0 && p.alive && !p.dying) {
-      const left = sim.heroSlip;
-      const k = left > 0.9 ? (1.1 - left) / 0.2 : left < 0.25 ? left / 0.25 : 1;
+      const e = SLIP_TIME - sim.heroSlip;
+      const dir = sim.heroSlipDir;
+      let rot = 0;
+      let up = 0;
+      let sx = 1;
+      let sy = 1;
+      let slide = 0;
+      const lie = Math.PI * 0.5;
+      if (e < 0.26) {
+        // Ноги выбило: подлетает и заваливается назад.
+        const k = e / 0.26;
+        rot = lie * 1.08 * k * k;
+        up = Math.sin(Math.PI * k) * 26;
+        slide = k * 10;
+        sx = 1 - 0.06 * Math.sin(Math.PI * k);
+        sy = 1 + 0.08 * Math.sin(Math.PI * k);
+      } else if (e < 0.5) {
+        // Шлепок и отскок.
+        const k = (e - 0.26) / 0.24;
+        rot = lie * (1.08 - 0.08 * k);
+        up = Math.abs(Math.sin(Math.PI * k * 1.6)) * 8 * (1 - k);
+        const sq = Math.max(0, 1 - k * 2.4);
+        sx = 1 + 0.18 * sq;
+        sy = 1 - 0.2 * sq;
+        slide = 10;
+      } else if (e < SLIP_TIME - 0.42) {
+        // Лежит: дышит, дёргает ногой.
+        rot = lie + Math.sin(t * 9) * 0.03 + (Math.sin(t * 23) > 0.7 ? 0.05 : 0);
+        sy = 1 + Math.sin(t * 4) * 0.025;
+        slide = 10;
+      } else {
+        // Встаёт: рывком вверх, с перехлёстом вперёд.
+        const k = (e - (SLIP_TIME - 0.42)) / 0.42;
+        const c = 2.2;
+        const back = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
+        rot = lie * (1 - back);
+        up = Math.sin(Math.PI * k) * 14;
+        slide = 10 * (1 - k);
+        sx = 1 - 0.05 * Math.sin(Math.PI * k);
+        sy = 1 + 0.07 * Math.sin(Math.PI * k);
+      }
+      // Тень: на земле шире, в полёте меньше.
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(-sim.heroSlipDir * k * Math.PI * 0.5);
-      ctx.translate(-p.x, -p.y + k * 14);
+      const lying = Math.min(1, Math.abs(rot) / lie);
+      ctx.fillStyle = `rgba(0,0,0,${0.3 - up * 0.004})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x + dir * slide - dir * 22 * lying, p.y - 2, 18 + 16 * lying - up * 0.2, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(p.x + dir * slide, p.y - up + lying * 10);
+      ctx.rotate(-dir * rot);
+      ctx.scale(sx, sy);
+      ctx.translate(-p.x, -p.y);
       paintRobot(ctx, sim, sim.player, t, "#2c3440", "#7dffe8", -1);
       ctx.restore();
-      if (left > 0.25) {
+      if (e > 0.3 && e < SLIP_TIME - 0.3) {
         ctx.save();
         ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
+        const hx = p.x + dir * slide - dir * 44;
         for (let i = 0; i < 3; i++) {
           const a = t * 5 + (i / 3) * Math.PI * 2;
-          const sx = p.x - sim.heroSlipDir * 34 + Math.cos(a) * 16;
-          const sy = p.y - 12 + Math.sin(a) * 6;
+          const qx = hx + Math.cos(a) * 16;
+          const qy = p.y - 14 + Math.sin(a) * 6;
           ctx.lineWidth = 3;
           ctx.strokeStyle = "#1d130d";
           ctx.fillStyle = "#ffe14a";
-          ctx.strokeText("★", sx, sy);
-          ctx.fillText("★", sx, sy);
+          ctx.strokeText("★", qx, qy);
+          ctx.fillText("★", qx, qy);
         }
         ctx.restore();
       }

@@ -1,3 +1,4 @@
+import { SLIP_TIME } from "./shared";
 import type { Sim } from "./core";
 import type { Enemy, SimEvent } from "./shared";
 
@@ -22,6 +23,7 @@ const SLIP = ["ВЖУХ!", "ОП-ПА!", "ШЛЁП!", "АЙ-ЯЙ!"];
 const SLIP_EN = ["WHOOSH!", "OOPS!", "SPLAT!", "WHOA!"];
 const ALARM_POP = ["ВИУ-ВИУ!", "БИП-БИП!", "УИ-УИ!"];
 const ALARM_POP_EN = ["WEE-WOO!", "BEEP-BEEP!", "WOO-WOO!"];
+
 
 export const gagMethods = {
   /** В начале каждой волны: машины с музыкой (только в городе), шкурки и тревоги сбрасываются. */
@@ -74,12 +76,22 @@ export const gagMethods = {
       } else if (q.t > PEEL_LIFE) q.alive = false;
     }
     // Герой тоже скользит на своих шкурках (через секунду после броска, если бежит прямо по ней).
-    if (this.heroSlip > 0) this.heroSlip = Math.max(0, this.heroSlip - dt);
+    if (this.heroSlip > 0) {
+      const was = this.heroSlip;
+      this.heroSlip = Math.max(0, this.heroSlip - dt);
+      // Шлепок о землю: пыль, тряска, звук.
+      const hit = SLIP_TIME - 0.26;
+      if (was > hit && this.heroSlip <= hit) {
+        this.burst(p.x - this.heroSlipDir * 18, p.y, 12, 170, 150, 120, 0.5, 130);
+        this.kick(1.8, 2.6);
+        events.push({ type: "sfx", name: "slam" });
+      }
+    }
     else if (p.alive && !p.dying && !this.heroHidden && p.dodgeT <= 0 && Math.hypot(p.vx, p.vy) > 60) {
       for (const q of this.peels) {
         if (!q.alive || q.fly < 1 || q.t < 1 || Math.abs(q.x - p.x) > 16 || Math.abs(q.y - p.y) > 14) continue;
         q.alive = false;
-        this.heroSlip = 1.1;
+        this.heroSlip = SLIP_TIME;
         this.heroSlipDir = p.vx >= 0 ? 1 : -1;
         // Проезжает вперёд на спине.
         p.cruise = Math.max(p.cruise, 340);
