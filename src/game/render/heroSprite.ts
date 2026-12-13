@@ -34,13 +34,31 @@ export function loadHeroArt(): void {
     });
   };
   img.src = asset("sprites/hero.webp");
-  const img8 = new Image();
-  img8.onload = () => {
-    keepDecoded(img8, (src) => {
-      atlas8 = src;
+  // Главный лист героя разрезан на 4 полосы (YouTube советует файлы до 512 КиБ) — склеиваем обратно в один.
+  {
+    const ROWS = [0, 404, 892, 1359];
+    const parts: HTMLImageElement[] = [];
+    let left = ROWS.length;
+    const glue = () => {
+      const w = parts[0]!.naturalWidth;
+      const h = ROWS[ROWS.length - 1]! + parts[ROWS.length - 1]!.naturalHeight;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d")!;
+      parts.forEach((im, i) => g.drawImage(im, 0, ROWS[i]!));
+      if (typeof createImageBitmap === "function") void createImageBitmap(c).then((b) => (atlas8 = b), () => (atlas8 = c as unknown as Pic));
+      else atlas8 = c as unknown as Pic;
+    };
+    ROWS.forEach((_, i) => {
+      const im = new Image();
+      parts[i] = im;
+      im.onload = () => {
+        if (--left === 0) glue();
+      };
+      im.src = asset(`sprites/hero8-${i}.webp`);
     });
-  };
-  img8.src = asset("sprites/hero8.webp");
+  }
   const imgA = new Image();
   imgA.onload = () => {
     keepDecoded(imgA, (src) => {
