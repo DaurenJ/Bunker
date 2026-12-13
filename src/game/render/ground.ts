@@ -665,46 +665,176 @@ function drawStripSeg(ctx: CanvasRenderingContext2D, im: Pic, kind: ShoreStrip, 
   ctx.restore();
 }
 
+// ───────── Берег кусками ─────────
+const SCH = 256;
+const SPAD = 1;
+const SCAP = 40;
+/** Пикселей на единицу мира в кусках берега (резкость против памяти: ~0.4 МБ на кусок). */
+const SSK = 1.25;
+const shoreChunks = new Map<string, HTMLCanvasElement | null>();
+let shoreChunkR = 0;
+
+/** Все куски полосы берега, задевающие квадрат (x, y, SCH). */
+function paintStrips(g: CanvasRenderingContext2D, sh: ShoreCache, beach: Pic, cliffIm: Pic, x: number, y: number): number {
+  let n = 0;
+  const last = sh.x.length - 1;
+  for (let i = 0; i < last; i++) {
+    const sx = (sh.x[i]! + sh.x[i + 1]!) / 2;
+    const sy = (sh.y[i]! + sh.y[i + 1]!) / 2;
+    if (sx < x - 240 || sx > x + SCH + 240 || sy < y - 240 || sy > y + SCH + 240) continue;
+    const c = (sh.cliff[i]! + sh.cliff[i + 1]!) / 2;
+    if (c < 0.99) drawStripSeg(g, beach, "beach", sh, i);
+    if (c > 0.01) {
+      g.globalAlpha = c;
+      drawStripSeg(g, cliffIm, "cliff", sh, i);
+      g.globalAlpha = 1;
+    }
+    n++;
+  }
+  return n;
+}
+
+/** Готовит кусок берега; null — в этом квадрате берега нет. */
+function buildShoreChunk(sh: ShoreCache, beach: Pic, cliffIm: Pic, cx: number, cy: number): HTMLCanvasElement | null {
+  if (sh.r !== shoreChunkR) {
+    shoreChunks.clear();
+    shoreChunkR = sh.r;
+  }
+  const x = cx * SCH;
+  const y = cy * SCH;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil((SCH + SPAD * 2) * SSK);
+  cv.height = Math.ceil((SCH + SPAD * 2) * SSK);
+  const g = cv.getContext("2d")!;
+  g.scale(SSK, SSK);
+  g.translate(SPAD - x, SPAD - y);
+  const n = paintStrips(g, sh, beach, cliffIm, x, y);
+  return n ? cv : null;
+}
+
+let waterLayer: HTMLCanvasElement | null = null;
+
 export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
   const rim = rimFor(r);
   ctx.save();
   // Вода: плитка течёт; поверх — темнее вдали от берега.
-  const pat = waterPattern(ctx);
-  if (pat) {
-    const k = 0.82;
-    pat.setTransform(new DOMMatrix([k, 0, 0, k, (t * 7) % (512 * k), (t * 3.5) % (512 * k)]));
-    ctx.fillStyle = pat;
-  } else ctx.fillStyle = "#2f86a0";
-  ctx.fill(rim.outside, "evenodd");
-  const deep = ctx.createRadialGradient(0, 0, r * 0.95, 0, 0, r + 1100);
-  deep.addColorStop(0, "rgba(10, 60, 90, 0)");
-  deep.addColorStop(0.35, "rgba(10, 50, 85, 0.25)");
-  deep.addColorStop(1, "rgba(8, 30, 60, 0.7)");
-  ctx.fillStyle = deep;
-  ctx.fill(rim.outside, "evenodd");
+  // Это две заливки на весь экран — самое дорогое на поле. Поэтому: если воды на экране нет — не рисуем вовсе,
+  // а если есть — рисуем в слой вдвое меньшего разрешения и растягиваем (вода мягкая, разницы не видно).
+  const m = ctx.getTransform();
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const vx0 = -m.e / m.a;
+  const vy0 = -m.f / m.d;
+  const vx1 = vx0 + W / m.a;
+  const vy1 = vy0 + H / m.d;
+  const dry = (x: number, y: number) => Math.hypot(x, y) < edgeRad(r, Math.atan2(y, x)) - 40;
+  const mx = (vx0 + vx1) / 2;
+  const my = (vy0 + vy1) / 2;
+  const waterSeen = !(dry(vx0, vy0) && dry(vx1, vy0) && dry(vx0, vy1) && dry(vx1, vy1) && dry(mx, vy0) && dry(mx, vy1) && dry(vx0, my) && dry(vx1, my));
+  if (waterSeen) {
+    // Где на экране вода: сетка проб, рамка вокруг мокрых клеток — заливаем и переносим только её.
+    const GX = 8;
+    const GY = 14;
+    let bx0 = GX;
+    let by0 = GY;
+    let bx1 = -1;
+    let by1 = -1;
+    for (let j = 0; j <= GY; j++) {
+      for (let i = 0; i <= GX; i++) {
+        if (dry(vx0 + ((vx1 - vx0) * i) / GX, vy0 + ((vy1 - vy0) * j) / GY)) continue;
+        if (i < bx0) bx0 = i;
+        if (i > bx1) bx1 = i;
+        if (j < by0) by0 = j;
+        if (j > by1) by1 = j;
+      }
+    }
+    if (bx1 < 0) {
+      // Кромка между пробами: берём весь экран.
+      bx0 = 0;
+      by0 = 0;
+      bx1 = GX;
+      by1 = GY;
+    }
+    bx0 = Math.max(0, bx0 - 1);
+    by0 = Math.max(0, by0 - 1);
+    bx1 = Math.min(GX, bx1 + 1);
+    by1 = Math.min(GY, by1 + 1);
+    const lw = Math.max(1, Math.ceil(W / 2));
+    const lh = Math.max(1, Math.ceil(H / 2));
+    const cx0 = Math.floor((bx0 / GX) * lw);
+    const cy0 = Math.floor((by0 / GY) * lh);
+    const cw = Math.max(1, Math.ceil((bx1 / GX) * lw) - cx0);
+    const chh = Math.max(1, Math.ceil((by1 / GY) * lh) - cy0);
+    if (!waterLayer || waterLayer.width !== lw || waterLayer.height !== lh) {
+      waterLayer = document.createElement("canvas");
+      waterLayer.width = lw;
+      waterLayer.height = lh;
+    }
+    const g = waterLayer.getContext("2d")!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(cx0, cy0, cw, chh);
+    g.save();
+    g.beginPath();
+    g.rect(cx0, cy0, cw, chh);
+    g.clip();
+    g.setTransform(m.a / 2, 0, 0, m.d / 2, m.e / 2, m.f / 2);
+    const pat = waterPattern(g);
+    if (pat) {
+      const k = 0.82;
+      pat.setTransform(new DOMMatrix([k, 0, 0, k, (t * 7) % (512 * k), (t * 3.5) % (512 * k)]));
+      g.fillStyle = pat;
+    } else g.fillStyle = "#2f86a0";
+    g.fill(rim.outside, "evenodd");
+    const deep = g.createRadialGradient(0, 0, r * 0.95, 0, 0, r + 1100);
+    deep.addColorStop(0, "rgba(10, 60, 90, 0)");
+    deep.addColorStop(0.35, "rgba(10, 50, 85, 0.25)");
+    deep.addColorStop(1, "rgba(8, 30, 60, 0.7)");
+    g.fillStyle = deep;
+    g.fill(rim.outside, "evenodd");
+    g.restore();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(waterLayer, cx0, cy0, cw, chh, cx0 * 2, cy0 * 2, cw * 2, chh * 2);
+    ctx.setTransform(m);
+  }
   const beach = shorePic("beach");
   const cliffIm = shorePic("cliff");
   if (beach && cliffIm) {
-    // Полоса берега кусками вдоль кромки: только то, что видно.
+    // Полоса берега неподвижна: рисуем её кусками в запас (картинки по 512×512) и дальше только копируем.
+    // Раньше каждый кадр — десятки повёрнутых картинок вдоль кромки.
     const sh = shoreFor(r);
-    const n = sh.x.length - 1;
-    for (let i = 0; i < n; i++) {
-      const mx = (sh.x[i]! + sh.x[i + 1]!) / 2;
-      const my = (sh.y[i]! + sh.y[i + 1]!) / 2;
-      if (!nearView(sim, mx, my)) continue;
-      const c = (sh.cliff[i]! + sh.cliff[i + 1]!) / 2;
-      if (c < 0.99) drawStripSeg(ctx, beach, "beach", sh, i);
-      if (c > 0.01) {
-        ctx.globalAlpha = c;
-        drawStripSeg(ctx, cliffIm, "cliff", sh, i);
-        ctx.globalAlpha = 1;
+    const c0 = Math.floor((vx0 - 4) / SCH);
+    const c1 = Math.floor((vx1 + 4) / SCH);
+    const r0 = Math.floor((vy0 - 4) / SCH);
+    const r1 = Math.floor((vy1 + 4) / SCH);
+    let budget = 3;
+    for (let cy = r0; cy <= r1; cy++) {
+      for (let cx = c0; cx <= c1; cx++) {
+        const key = `${cx},${cy}`;
+        let ch = shoreChunks.get(key);
+        if (ch === undefined && budget > 0) {
+          budget--;
+          ch = buildShoreChunk(sh, beach, cliffIm, cx, cy);
+          shoreChunks.set(key, ch);
+          if (shoreChunks.size > SCAP) shoreChunks.delete(shoreChunks.keys().next().value!);
+        }
+        if (ch === null) continue;
+        if (ch) ctx.drawImage(ch, cx * SCH - SPAD, cy * SCH - SPAD, SCH + SPAD * 2, SCH + SPAD * 2);
+        else {
+          // Ещё не готов — этот кадр рисуем по-старому, только внутри куска.
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(cx * SCH, cy * SCH, SCH, SCH);
+          ctx.clip();
+          paintStrips(ctx, sh, beach, cliffIm, cx * SCH, cy * SCH);
+          ctx.restore();
+        }
       }
     }
     // Мелочи на берегу.
     const props = shorePic("props");
     if (props) {
       for (const p of sh.props) {
-        if (!nearView(sim, p.x, p.y)) continue;
+        if (p.x < vx0 - 150 || p.x > vx1 + 150 || p.y < vy0 - 60 || p.y > vy1 + 200) continue;
         const [sx, sy, sw, shh] = SHORE_PROPS[p.kind];
         const h = (shh / sw) * p.w;
         ctx.save();

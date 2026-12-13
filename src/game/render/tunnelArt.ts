@@ -48,8 +48,17 @@ export function drawTunnelArt(ctx: CanvasRenderingContext2D, y0: number, y1: num
   ctx.beginPath();
   ctx.rect(-ROAD_HALF - ww, y0, (ROAD_HALF + ww) * 2, y1 - y0);
   ctx.clip();
-  for (let y = y0; y < y1; y += rh - 0.5) ctx.drawImage(road, -ROAD_HALF, y, ROAD_HALF * 2, rh);
-  for (let y = y0; y < y1; y += wh - 0.5) {
+  // Только то, что на экране: туннель длинный, раньше каждый кадр рисовались все плитки на всю глубину.
+  const m = ctx.getTransform();
+  const vt = -m.f / m.d - 40;
+  const vb = vt + ctx.canvas.height / m.d + 80;
+  const rs = rh - 0.5;
+  const ws = wh - 0.5;
+  const ry0 = y0 + Math.max(0, Math.floor((vt - y0 - rh) / rs)) * rs;
+  const wy0 = y0 + Math.max(0, Math.floor((vt - y0 - wh * 1.3) / ws)) * ws;
+  const end = Math.min(y1, vb + wh);
+  for (let y = ry0; y < Math.min(y1, vb); y += rs) ctx.drawImage(road, -ROAD_HALF, y, ROAD_HALF * 2, rh);
+  for (let y = wy0; y < end; y += ws) {
     ctx.drawImage(wall, ROAD_HALF, y, ww, wh);
     // левая стена — зеркально, со сдвигом, чтобы лампы не стояли друг напротив друга
     ctx.save();
@@ -91,7 +100,14 @@ export function drawTunnelBeyond(ctx: CanvasRenderingContext2D, y0: number, y1: 
     if (!beyond) return false;
   }
   const edge = TUNNEL_ART_HALF;
-  const span = 3000;
+  // По высоте — только видимая часть экрана, по ширине — до края экрана.
+  const m = ctx.getTransform();
+  const vt = -m.f / m.d - 20;
+  const vb = vt + ctx.canvas.height / m.d + 40;
+  y0 = Math.max(y0, vt);
+  y1 = Math.min(y1, vb);
+  if (y1 <= y0) return true;
+  const span = Math.max(440, Math.min(3000, Math.abs(-m.e / m.a) + ctx.canvas.width / m.a));
   beyond.setTransform(new DOMMatrix().translate(edge, 0).scale(k, k));
   ctx.fillStyle = beyond;
   ctx.fillRect(edge - 1, y0, span, y1 - y0);
