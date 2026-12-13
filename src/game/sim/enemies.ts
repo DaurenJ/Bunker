@@ -297,7 +297,8 @@ export const enemiesMethods = {
             this.tele = { k: 1, x: e.x + fx * 36, y: e.y + fy * 36, r: 175, a: 0, t: Math.max(0, left), max: 0.7 };
           }
         }
-      } else if (e.kind === "elite" && e.boss) {
+      } else if (e.kind === "elite" && e.boss && e !== this.sideBoss) {
+        // Городской Вожак (sideBoss) без этого набора: только бросает зомби и бьёт вплотную с замахом.
         const rage = e.hp / e.maxHp < 0.34 ? 2 : e.hp / e.maxHp < 0.66 ? 1 : 0;
         const variant = e.skin >= 9 ? 2 : e.skin >= 6 ? 1 : 0;
         {

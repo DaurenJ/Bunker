@@ -16,13 +16,15 @@ await page.evaluate(() => {
   setInterval(() => { if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 300);
 });
 await page.waitForTimeout(3000);
-// Падение на банане: серия кадров вокруг героя.
-await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.heroSlip = 1.6; s.heroSlipDir = 1; });
-const t0 = Date.now();
-for (let i = 0; i < 10; i++) {
-  await shot(100 + i, { x: 106, y: 330, width: 200, height: 200 });
-  console.log("SLIPT", 100 + i, Date.now() - t0);
+// Падение на банане: держим нужный момент падения и снимаем кадр.
+await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; window.__slip = 1.6; s.heroSlipDir = 1; setInterval(() => { if (window.__slip != null) window.__engine.sim.heroSlip = window.__slip; }, 8); });
+const marks = [1.58, 1.5, 1.42, 1.34, 1.28, 1.22, 1.15, 0.9, 0.36, 0.26, 0.17, 0.08];
+for (let i = 0; i < marks.length; i++) {
+  await page.evaluate((v) => { window.__slip = v; }, marks[i]);
+  await page.waitForTimeout(160);
+  await shot(100 + i, { x: 90, y: 250, width: 220, height: 220 });
 }
+await page.evaluate(() => { window.__slip = null; window.__engine.sim.heroSlip = 0; });
 await page.waitForTimeout(1500);
 // Вожак рядом, герой стоит.
 await page.evaluate(() => {
