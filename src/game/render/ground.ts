@@ -665,23 +665,54 @@ function drawStripSeg(ctx: CanvasRenderingContext2D, im: Pic, kind: ShoreStrip, 
   ctx.restore();
 }
 
+let waterLayer: HTMLCanvasElement | null = null;
+
 export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t: number) {
   const rim = rimFor(r);
   ctx.save();
   // Вода: плитка течёт; поверх — темнее вдали от берега.
-  const pat = waterPattern(ctx);
-  if (pat) {
-    const k = 0.82;
-    pat.setTransform(new DOMMatrix([k, 0, 0, k, (t * 7) % (512 * k), (t * 3.5) % (512 * k)]));
-    ctx.fillStyle = pat;
-  } else ctx.fillStyle = "#2f86a0";
-  ctx.fill(rim.outside, "evenodd");
-  const deep = ctx.createRadialGradient(0, 0, r * 0.95, 0, 0, r + 1100);
-  deep.addColorStop(0, "rgba(10, 60, 90, 0)");
-  deep.addColorStop(0.35, "rgba(10, 50, 85, 0.25)");
-  deep.addColorStop(1, "rgba(8, 30, 60, 0.7)");
-  ctx.fillStyle = deep;
-  ctx.fill(rim.outside, "evenodd");
+  // Это две заливки на весь экран — самое дорогое на поле. Поэтому: если воды на экране нет — не рисуем вовсе,
+  // а если есть — рисуем в слой вдвое меньшего разрешения и растягиваем (вода мягкая, разницы не видно).
+  const m = ctx.getTransform();
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const vx0 = -m.e / m.a;
+  const vy0 = -m.f / m.d;
+  const vx1 = vx0 + W / m.a;
+  const vy1 = vy0 + H / m.d;
+  const dry = (x: number, y: number) => Math.hypot(x, y) < edgeRad(r, Math.atan2(y, x)) - 40;
+  const mx = (vx0 + vx1) / 2;
+  const my = (vy0 + vy1) / 2;
+  const waterSeen = !(dry(vx0, vy0) && dry(vx1, vy0) && dry(vx0, vy1) && dry(vx1, vy1) && dry(mx, vy0) && dry(mx, vy1) && dry(vx0, my) && dry(vx1, my));
+  if (waterSeen) {
+    const lw = Math.max(1, Math.ceil(W / 2));
+    const lh = Math.max(1, Math.ceil(H / 2));
+    if (!waterLayer || waterLayer.width !== lw || waterLayer.height !== lh) {
+      waterLayer = document.createElement("canvas");
+      waterLayer.width = lw;
+      waterLayer.height = lh;
+    }
+    const g = waterLayer.getContext("2d")!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, lw, lh);
+    g.setTransform(m.a / 2, 0, 0, m.d / 2, m.e / 2, m.f / 2);
+    const pat = waterPattern(g);
+    if (pat) {
+      const k = 0.82;
+      pat.setTransform(new DOMMatrix([k, 0, 0, k, (t * 7) % (512 * k), (t * 3.5) % (512 * k)]));
+      g.fillStyle = pat;
+    } else g.fillStyle = "#2f86a0";
+    g.fill(rim.outside, "evenodd");
+    const deep = g.createRadialGradient(0, 0, r * 0.95, 0, 0, r + 1100);
+    deep.addColorStop(0, "rgba(10, 60, 90, 0)");
+    deep.addColorStop(0.35, "rgba(10, 50, 85, 0.25)");
+    deep.addColorStop(1, "rgba(8, 30, 60, 0.7)");
+    g.fillStyle = deep;
+    g.fill(rim.outside, "evenodd");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(waterLayer, 0, 0, W, H);
+    ctx.setTransform(m);
+  }
   const beach = shorePic("beach");
   const cliffIm = shorePic("cliff");
   if (beach && cliffIm) {

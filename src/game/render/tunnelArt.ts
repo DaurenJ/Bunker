@@ -48,8 +48,17 @@ export function drawTunnelArt(ctx: CanvasRenderingContext2D, y0: number, y1: num
   ctx.beginPath();
   ctx.rect(-ROAD_HALF - ww, y0, (ROAD_HALF + ww) * 2, y1 - y0);
   ctx.clip();
-  for (let y = y0; y < y1; y += rh - 0.5) ctx.drawImage(road, -ROAD_HALF, y, ROAD_HALF * 2, rh);
-  for (let y = y0; y < y1; y += wh - 0.5) {
+  // Только то, что на экране: туннель длинный, раньше каждый кадр рисовались все плитки на всю глубину.
+  const m = ctx.getTransform();
+  const vt = -m.f / m.d - 40;
+  const vb = vt + ctx.canvas.height / m.d + 80;
+  const rs = rh - 0.5;
+  const ws = wh - 0.5;
+  const ry0 = y0 + Math.max(0, Math.floor((vt - y0 - rh) / rs)) * rs;
+  const wy0 = y0 + Math.max(0, Math.floor((vt - y0 - wh * 1.3) / ws)) * ws;
+  const end = Math.min(y1, vb + wh);
+  for (let y = ry0; y < Math.min(y1, vb); y += rs) ctx.drawImage(road, -ROAD_HALF, y, ROAD_HALF * 2, rh);
+  for (let y = wy0; y < end; y += ws) {
     ctx.drawImage(wall, ROAD_HALF, y, ww, wh);
     // левая стена — зеркально, со сдвигом, чтобы лампы не стояли друг напротив друга
     ctx.save();

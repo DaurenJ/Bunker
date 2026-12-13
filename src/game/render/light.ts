@@ -176,21 +176,20 @@ export function drawGrade(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: num
   g.beginPath();
   g.arc(sx, sy, r1, 0, Math.PI * 2);
   g.fill();
+  // Тёплое пятно фонаря у героя — прямо в этом же слое: на экран остаётся одно наложение вместо двух.
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 0.14;
+  const wr = r1 * 0.75;
+  const warm = g.createRadialGradient(sx, sy, 0, sx, sy, wr);
+  warm.addColorStop(0, "#ffb060");
+  warm.addColorStop(1, "rgba(255,150,60,0)");
+  g.fillStyle = warm;
+  g.fillRect(sx - wr, sy - wr, wr * 2, wr * 2);
+  g.globalAlpha = 1;
   ctx.save();
   ctx.globalAlpha = gradeK;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(gradeLayer, 0, 0, w, h);
-  // Тёплое пятно фонаря у героя — только в квадрате вокруг него, не на весь экран.
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.14 * gradeK;
-  const wx = sx * Q;
-  const wy = sy * Q;
-  const wr = r1 * Q * 0.75;
-  const warm = ctx.createRadialGradient(wx, wy, 0, wx, wy, wr);
-  warm.addColorStop(0, "#ffb060");
-  warm.addColorStop(1, "rgba(255,150,60,0)");
-  ctx.fillStyle = warm;
-  ctx.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
   ctx.restore();
 }
 

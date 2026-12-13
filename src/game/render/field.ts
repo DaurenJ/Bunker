@@ -41,9 +41,9 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     return;
   }
   if (sim.tunnel) {
-    drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open);
+    __T(ctx, "t.tunnel", () => { drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open); });
     drawGraffiti(ctx, sim, x0, y0, x1, y1);
-    drawTunnelJam(ctx, sim, nowS);
+    __T(ctx, "t.jam", () => { drawTunnelJam(ctx, sim, nowS); });
     return;
   }
   if (sim.ship) {
