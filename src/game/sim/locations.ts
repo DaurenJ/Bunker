@@ -124,8 +124,9 @@ export const locationsMethods = {
     this.heli = {
       stage: "in",
       t: 0,
-      x: p.x - 80,
-      y: p.y - 980,
+      // Подлетает сбоку по дуге (картинка вертолёта — вид сбоку, так он летит носом вперёд).
+      x: p.x + 46 - 1050,
+      y: p.y + 6 - 360,
       alt: 1,
       lx: p.x + 46,
       ly: p.y + 6,
@@ -134,6 +135,12 @@ export const locationsMethods = {
       gx: 0,
       gy: 0,
       gvx: 0,
+      vx: 0,
+      vy: 0,
+      pitch: 0,
+      face: 1,
+      sx: p.x + 46 - 1050,
+      sy: p.y + 6 - 360,
     };
     // Механик бежит к вертолёту от турели (или от двери бункера). Если далеко — появляется у края экрана.
     if (!this.indoors && !this.street && !this.tunnel && !this.ship) {
@@ -154,6 +161,23 @@ export const locationsMethods = {
   },
 
 
+  /** Скорость, наклон носа и разворот вертолёта — по тому, как он сдвинулся за кадр. */
+  heliPose(this: Sim, ox: number, oy: number, dt: number): void {
+    const h = this.heli;
+    if (!h || dt <= 0) return;
+    const vx = (h.x - ox) / dt;
+    const vy = (h.y - oy) / dt;
+    const ax = (vx - h.vx) / dt;
+    h.vx = vx;
+    h.vy = vy;
+    // Нос туда, куда летит по горизонтали; разворот плавный (через «вид в торец»).
+    if (Math.abs(vx) > 25) h.face += (Math.sign(vx) - h.face) * Math.min(1, dt * 5);
+    const dir = h.face >= 0 ? 1 : -1;
+    // Летит вперёд — нос вниз; тормозит — нос вверх; висит — ровно.
+    const want = Math.max(-0.22, Math.min(0.2, (vx * dir) / 2600 + (ax * dir) / 9000));
+    h.pitch += (want - h.pitch) * Math.min(1, dt * 4);
+  },
+
   stepHeli(this: Sim, dt: number, events: SimEvent[]): boolean {
     const h = this.heli;
     if (!h) return false;
@@ -173,21 +197,30 @@ export const locationsMethods = {
       h.gvx = dx / d;
       if (Math.hypot(h.x - h.gx, h.y - h.gy) < 14) h.gs = 2;
     }
+    const ox = h.x;
+    const oy = h.y;
     if (h.stage === "in") {
-      const dx = h.lx - h.x;
-      const dy = h.ly - h.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const step = Math.min(d, 460 * dt);
-      h.x += (dx / d) * step;
-      h.y += (dy / d) * step;
-      h.alt = Math.max(0.35, Math.min(1, d / 280));
-      if (d < 16) {
+      // Дуга: сбоку и сверху к месту посадки, к концу тормозит (задирает нос).
+      const u = Math.min(1, h.t / 2.6);
+      const e = 1 - (1 - u) ** 3;
+      const cx = h.lx - 380;
+      const cy = h.ly - 400;
+      const a = (1 - e) * (1 - e);
+      const b = 2 * (1 - e) * e;
+      const c = e * e;
+      h.x = a * h.sx + b * cx + c * h.lx;
+      h.y = a * h.sy + b * cy + c * h.ly;
+      h.alt = Math.max(0.35, 1 - e * 0.65);
+      const d = Math.hypot(h.lx - h.x, h.ly - h.y);
+      if (u >= 1 || d < 4) {
         h.x = h.lx;
         h.y = h.ly;
         h.stage = "land";
         h.t = 0;
       }
+      this.heliPose(ox, oy, dt);
     } else if (h.stage === "land") {
+      this.heliPose(ox, oy, dt);
       h.alt = Math.max(0, h.alt - dt * 1.4);
       if (h.t < 0.5) this.toss(h.x, h.y, 2, 150, 140, 110);
       if (h.alt <= 0.02) {
@@ -228,6 +261,7 @@ export const locationsMethods = {
         h.t = 0;
       }
     } else if (h.stage === "up") {
+      this.heliPose(ox, oy, dt);
       this.heroHidden = true;
       p.x = h.x;
       p.y = h.y;
@@ -239,11 +273,14 @@ export const locationsMethods = {
     } else if (h.stage === "away") {
       this.heroHidden = true;
       h.alt = 1;
-      h.y -= 420 * dt;
-      h.x += 36 * dt;
+      // Разгон вперёд-вправо и вверх, носом вниз (как настоящий вертолёт).
+      const sp = Math.min(620, 120 + h.t * 380);
+      h.x += sp * dt;
+      h.y -= sp * 0.42 * dt;
       p.x = h.x;
       p.y = h.y;
       p.facing = -Math.PI / 2;
+      this.heliPose(ox, oy, dt);
       // Пока корабль не готов, игра заканчивается победой: герой улетел.
       // Финал: рассвет, затем экран терминала (HUD, hud.finale) — и только потом итоги.
       if (h.t > 1.7 && !SHIP_READY) {

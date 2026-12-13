@@ -298,17 +298,18 @@ export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 
-export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number) {
+export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, pose?: { pitch: number; face: number }) {
   const lift = alt * 120;
+  // Тень на земле: чем выше, тем меньше и бледнее, и чуть сдвинута (солнце сбоку).
   ctx.save();
-  ctx.translate(x, y + 18);
-  ctx.fillStyle = `rgba(12, 14, 10, ${0.18 + (1 - alt) * 0.22})`;
+  ctx.translate(x + alt * 26, y + 18 + alt * 10);
+  ctx.fillStyle = `rgba(12, 14, 10, ${0.12 + (1 - alt) * 0.28})`;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 105 - alt * 20, 24 - alt * 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, (105 - alt * 32) * Math.max(0.3, Math.abs(pose?.face ?? 1)), 24 - alt * 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  if (drawHeliArt(ctx, x, y, alt, rotor, lift)) return;
+  if (drawHeliArt(ctx, x, y, alt, rotor, lift, pose)) return;
   ctx.save();
   ctx.translate(x, y - lift);
   ctx.rotate(-Math.PI / 2);

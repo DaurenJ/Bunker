@@ -1,5 +1,6 @@
 import type { Sim } from "./core";
 import type { SimEvent } from "./shared";
+import { stageDef } from "../stages";
 
 // Ещё приколы:
 // — от сильного удара с героя слетает каска: он стоит без неё с кружащимися звёздами, она падает обратно «дзынь»;
@@ -79,6 +80,17 @@ export const funMethods = {
           events.push({ type: "sfx", name: "preSneeze" });
           this.sneezeIn = this.tunnel ? 14 + this.rng() * 8 : 35 + this.rng() * 25;
         } else this.sneezeIn = 1;
+      }
+    }
+    // Уровень без боссовой схватки: «босс» (Матка роя) приходит посреди волны как обычный крупный зомби.
+    if (this.phase === "wave" && !this.queenDone && stageDef(this.stageN).noBoss && this.waveSpawned >= this.waveBudget * 0.45) {
+      this.queenDone = true;
+      const q = this.spawnEnemy(stageDef(this.stageN).boss, false);
+      if (q) {
+        q.hp = q.maxHp = 520;
+        q.r = 40;
+        q.speed = 46;
+        q.xp = 60;
       }
     }
     // Голуби.

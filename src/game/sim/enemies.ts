@@ -1,5 +1,5 @@
 import { stageDef } from "../stages";
-import { clampDisk, BUNKER_B, BUNKER_X, BUNKER_Y, PLAYER_R, CULL_R, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
+import { clampDisk, BUNKER_B, BUNKER_X, BUNKER_Y, PLAYER_R, CULL_R, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, type Enemy, type SimEvent, BRIDGE_HW, BRIDGE_X, BRIDGE_Y0 } from "./shared";
 import type { Sim } from "./core";
 
 // Поведение и движение врагов (stepEnemies)
@@ -41,6 +41,27 @@ export const enemiesMethods = {
       if (car && toCar) {
         ax = car.x + Math.max(-14, Math.min(14, e.x - car.x));
         ay = car.y + Math.max(-34, Math.min(34, e.y - car.y));
+      }
+      // Экран кинотеатра в поле — длинная стена: если он на пути, идут к ближнему (к цели) краю и огибают.
+      if (hunt && !this.indoors && !this.ship && !this.street && e.kind !== "ape" && Math.abs(e.x - CINEMA_X) < SCREEN_HALF + 260 && e.y > CINEMA_Y - SCREEN_TOP - 260 && e.y < CINEMA_Y + 120 && this.cinemaUp()) {
+        const l = CINEMA_X - SCREEN_HALF - 22;
+        const r = CINEMA_X + SCREEN_HALF + 22;
+        const t = CINEMA_Y - SCREEN_TOP - 22;
+        const b = CINEMA_Y - SCREEN_BOTTOM + 22;
+        let blocked = false;
+        for (let k = 1; k <= 8 && !blocked; k++) {
+          const sx = e.x + ((ax - e.x) * k) / 8;
+          const sy = e.y + ((ay - e.y) * k) / 8;
+          if (sx > l && sx < r && sy > t && sy < b) blocked = true;
+        }
+        if (blocked) {
+          // Огибаем с той стороны, где цель (обычно — к бункеру, вправо).
+          const side = ax >= CINEMA_X ? 1 : -1;
+          const cx = side > 0 ? r + 46 : l - 46;
+          const inX = e.x > l - 10 && e.x < r + 10;
+          ax = cx;
+          ay = inX ? e.y : ay > e.y ? b + 40 : t - 40;
+        }
       }
       // Здание бункера в поле — стена: если оно на пути к цели, обходят его сбоку, а не упираются.
       if (hunt && !this.indoors && !this.ship && e.kind !== "ape" && Math.abs(e.x - BUNKER_X) < 220 && Math.abs(e.y - BUNKER_Y) < 220) {
