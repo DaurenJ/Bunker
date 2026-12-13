@@ -73,6 +73,23 @@ export const bossMethods = {
       this.winT = 1.8;
       return;
     }
+    if (b.kind === "howler") {
+      // Тень: герой занят заданием — резкий выпад из темноты и толчок прочь.
+      const p = this.player;
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      b.throwCd = (b.throwCd ?? 1.5) - dt;
+      if (this.tunnelGuard && p.alive && b.throwCd <= 0 && d < 300) {
+        b.kx += (dx / d) * 980;
+        b.ky += (dy / d) * 980;
+        b.hide = 0;
+        b.throwCd = 2.4 + this.rng() * 1.2;
+        this.burst(b.x, b.y, 10, 40, 30, 70, 0.6, 140);
+      }
+      if (this.tunnelGuard && d < b.r + 40 && b.bite <= 0) this.shadeShove(b, dx / d, dy / d, events);
+      return;
+    }
     if (b.kind !== "elite") return;
     // Вожак: держит зомби над головой — бросает; иначе ищет, кого схватить.
     const p = this.player;
