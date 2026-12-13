@@ -11,6 +11,8 @@ import { drawPonds, drawScenery, paintTiles, edgeRad, traceEdge, drawShore, fill
 import { drawBridge } from "./bridge";
 
 // Основной слой поля
+
+const __T = (ctx: CanvasRenderingContext2D, n: string, f: () => void) => { const a = performance.now(); f(); ctx.getImageData(0, 0, 1, 1); const w = window as any; const r = w.__rt || (w.__rt = {}); r[n] = (r[n] || 0) + performance.now() - a; };
 export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: number, h: number, zoom: number, dpr = 1) {
   const tile = 320;
   const nowS = performance.now() / 1000;
@@ -99,7 +101,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ride = sim.arrival;
   const car = sim.tunnelCar;
   const warm = ride && car && ride.where === "field" ? (ride.stage === "drive" ? Math.max(0, car.y - 230) : 0) : -1;
-  sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm, baseArt);
+  __T(ctx, "f.ground", () => { sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm, baseArt); });
   if (sim.groundMix < 0.98) {
     // Смена вида земли между уровнями: старая основа тает поверх новой.
     ctx.save();
@@ -107,12 +109,12 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     paintTiles(ctx, sim.groundFrom, x0, y0, x1, y1, tile);
     ctx.restore();
   }
-  drawPonds(ctx, sim);
-  paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
+  __T(ctx, "f.ponds", () => { drawPonds(ctx, sim); });
+  __T(ctx, "f.grass", () => { paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`); });
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
     const own = sim.weapons.find((wp) => wp.id === "turret");
-    paintBunker(ctx, BUNKER_X, BUNKER_Y, nowS, {
+    __T(ctx, "f.bunker", () => paintBunker(ctx, BUNKER_X, BUNKER_Y, nowS, {
       alive: !!live,
       rise: live ? live.rise : 0,
       build: sim.turretRespawn > 0 ? 1 - sim.turretRespawn / TURRET_REBUILD : 1,
@@ -120,12 +122,12 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
       level: live ? live.level : own ? own.level : 0,
       tending: sim.stageN > 6,
       leaving: sim.exitWalk > 0 || sim.arrival?.stage === "door",
-    });
+    }));
   }
-  drawScenery(ctx, sim);
+  __T(ctx, "f.scenery", () => { drawScenery(ctx, sim); });
   // Поле — остров: вокруг вода, с юга мост (на уровне с машиной его взрывают).
-  drawShore(ctx, sim, ARENA, nowS);
-  drawBridge(ctx, sim, ft, fb, nowS);
+  __T(ctx, "f.shore", () => { drawShore(ctx, sim, ARENA, nowS); });
+  __T(ctx, "f.bridge", () => { drawBridge(ctx, sim, ft, fb, nowS); });
   if (sim.zoneR < 0.995) {
     const r = ARENA * sim.zoneR;
     fillOutsideZone(ctx, r, "rgba(168, 32, 22, 0.34)");

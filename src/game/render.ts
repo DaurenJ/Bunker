@@ -32,6 +32,8 @@ export { drawOrbit } from "./render/effects";
 let arriveFade = 0;
 let fadeAt = 0;
 
+
+const __T = (ctx: CanvasRenderingContext2D, n: string, f: () => void) => { const a = performance.now(); f(); ctx.getImageData(0, 0, 1, 1); const w = window as any; const r = w.__rt || (w.__rt = {}); r[n] = (r[n] || 0) + performance.now() - a; };
 export function renderWorld(
   ctx: CanvasRenderingContext2D,
   sim: Sim,
@@ -64,7 +66,7 @@ export function renderWorld(
   ctx.imageSmoothingQuality = "medium";
   ctx.setTransform(z, 0, 0, z, Math.round((w / 2) * dpr - cam.x * z), Math.round((h / 2) * dpr - cam.y * z));
 
-  drawField(ctx, sim, cam, w, h, zoom, dpr);
+  __T(ctx, "drawField", () => drawField(ctx, sim, cam, w, h, zoom, dpr));
   const ride = sim.ride ?? (sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null);
   const carWear = (s: Sim): 0 | 1 | 2 => {
     const cv = s.convoy;
@@ -74,35 +76,35 @@ export function renderWorld(
   };
   const burnt = !!sim.convoy && sim.convoy.hp <= 0 && convoyBurntReady();
   if (sim.tunnelCar && !burnt && !sim.street && (sim.tunnel || !sim.indoors)) drawTunnelCar(ctx, sim.tunnelCar.x, sim.tunnelCar.y, sim.tunnelCar.ang, ride, t, (!!sim.arrival && (sim.arrival.stage === "drive" || sim.arrival.stage === "depart" || sim.arrival.stage === "sit")) || (!!sim.convoy && sim.convoy.v > 1), (sim.tunnel && sim.tunnelHold > 0) || (!!sim.convoy && sim.convoy.hp <= 0), !!sim.tunnelCar.door, carWear(sim));
-  drawConvoyGround(ctx, sim);
-  drawCovers(ctx, sim);
+  __T(ctx, "drawConvoyGround", () => drawConvoyGround(ctx, sim));
+  __T(ctx, "drawCovers", () => drawCovers(ctx, sim));
   // Горящая земля — под зомби: они проходят сквозь огонь.
-  drawGroundFire(ctx, sim);
-  drawQuakeGround(ctx, sim, t);
-  drawWells(ctx, sim, t);
-  drawGems(ctx, sim, t);
-  drawDrops(ctx, sim, t);
-  drawFinds(ctx, sim, t);
-  drawForts(ctx, sim);
-  drawRMarks(ctx, sim, t);
-  drawPeels(ctx, sim, t);
-  drawEnemies(ctx, sim, t);
-  drawGagFx(ctx, sim, t);
-  drawPigeons(ctx, sim, t);
-  drawCat(ctx, sim, t);
-  drawConvoyCar(ctx, sim, t);
-  drawTaskMark(ctx, sim, t);
-  drawEnemyBullets(ctx, sim);
-  drawFriendBullets(ctx, sim, t);
-  drawTurrets(ctx, sim);
-  drawVeraFight(ctx, sim, t);
-  drawTele(ctx, sim);
-  drawOrbit(ctx, sim, t, 0);
+  __T(ctx, "drawGroundFire", () => drawGroundFire(ctx, sim));
+  __T(ctx, "drawQuakeGround", () => drawQuakeGround(ctx, sim, t));
+  __T(ctx, "drawWells", () => drawWells(ctx, sim, t));
+  __T(ctx, "drawGems", () => drawGems(ctx, sim, t));
+  __T(ctx, "drawDrops", () => drawDrops(ctx, sim, t));
+  __T(ctx, "drawFinds", () => drawFinds(ctx, sim, t));
+  __T(ctx, "drawForts", () => drawForts(ctx, sim));
+  __T(ctx, "drawRMarks", () => drawRMarks(ctx, sim, t));
+  __T(ctx, "drawPeels", () => drawPeels(ctx, sim, t));
+  __T(ctx, "drawEnemies", () => drawEnemies(ctx, sim, t));
+  __T(ctx, "drawGagFx", () => drawGagFx(ctx, sim, t));
+  __T(ctx, "drawPigeons", () => drawPigeons(ctx, sim, t));
+  __T(ctx, "drawCat", () => drawCat(ctx, sim, t));
+  __T(ctx, "drawConvoyCar", () => drawConvoyCar(ctx, sim, t));
+  __T(ctx, "drawTaskMark", () => drawTaskMark(ctx, sim, t));
+  __T(ctx, "drawEnemyBullets", () => drawEnemyBullets(ctx, sim));
+  __T(ctx, "drawFriendBullets", () => drawFriendBullets(ctx, sim, t));
+  __T(ctx, "drawTurrets", () => drawTurrets(ctx, sim));
+  __T(ctx, "drawVeraFight", () => drawVeraFight(ctx, sim, t));
+  __T(ctx, "drawTele", () => drawTele(ctx, sim));
+  __T(ctx, "drawOrbit", () => drawOrbit(ctx, sim, t, 0));
   // Струя вверх по экрану — за героем.
-  drawFlameJet(ctx, sim, true);
-  drawPlayer(ctx, sim, t);
-  drawHurtMarks(ctx, sim);
-  drawMissiles(ctx, sim, t);
+  __T(ctx, "drawFlameJet", () => drawFlameJet(ctx, sim, true));
+  __T(ctx, "drawPlayer", () => drawPlayer(ctx, sim, t));
+  __T(ctx, "drawHurtMarks", () => drawHurtMarks(ctx, sim));
+  __T(ctx, "drawMissiles", () => drawMissiles(ctx, sim, t));
   if (sim.indoors && !sim.street && !sim.tunnel) {
     const bodies = [{ x: sim.player.x, y: sim.player.y }];
     for (const e of sim.enemies) if (e.alive) bodies.push({ x: e.x, y: e.y });
@@ -116,15 +118,15 @@ export function renderWorld(
     drawGirl(ctx, moving ? "run" : "wave", Math.floor(t * (moving ? 12 : 6)), hl.gx, hl.gy, moving && hl.gvx < 0);
   }
   if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor, sim.heli);
-  drawFlameJet(ctx, sim);
-  drawLamp(ctx, sim);
-  drawOrbit(ctx, sim, t, 1);
-  drawQuakeWave(ctx, sim);
-  drawBolts(ctx, sim);
-  drawParticles(ctx, sim);
-  drawFloaters(ctx, sim);
-  drawGulls(ctx, sim, t);
-  drawPops(ctx, sim);
+  __T(ctx, "drawFlameJet", () => drawFlameJet(ctx, sim));
+  __T(ctx, "drawLamp", () => drawLamp(ctx, sim));
+  __T(ctx, "drawOrbit", () => drawOrbit(ctx, sim, t, 1));
+  __T(ctx, "drawQuakeWave", () => drawQuakeWave(ctx, sim));
+  __T(ctx, "drawBolts", () => drawBolts(ctx, sim));
+  __T(ctx, "drawParticles", () => drawParticles(ctx, sim));
+  __T(ctx, "drawFloaters", () => drawFloaters(ctx, sim));
+  __T(ctx, "drawGulls", () => drawGulls(ctx, sim, t));
+  __T(ctx, "drawPops", () => drawPops(ctx, sim));
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Экранные слои — плавные градиенты, растянутые на весь экран: простого сглаживания хватает.
@@ -132,7 +134,7 @@ export function renderWorld(
 
   // В поле днём края почти не затемняем: должно быть светло.
   const field = !sim.indoors && !sim.street && !sim.tunnel && sim.biome === "day";
-  drawVignette(ctx, w, h, sim.attract ? 0 : field ? 0.06 : 0.22 + sim.light * 0.15);
+  __T(ctx, "drawVignette", () => drawVignette(ctx, w, h, sim.attract ? 0 : field ? 0.06 : 0.22 + sim.light * 0.15));
   if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
   // Туннель, мотор заглох: аварийный красный свет пульсирует.
   if (sim.tunnel && sim.tunnelHold > 0 && !reduced) {
@@ -146,8 +148,8 @@ export function renderWorld(
     ctx.restore();
   }
   else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced, !sim.indoors && !sim.ship);
-  drawGrade(ctx, sim, cam, w, h, t, reduced);
-  drawScreenFx(ctx, sim, w, h, t, reduced);
+  __T(ctx, "drawGrade", () => drawGrade(ctx, sim, cam, w, h, t, reduced));
+  __T(ctx, "drawScreenFx", () => drawScreenFx(ctx, sim, w, h, t, reduced));
   // Приезд на поле: пока земля готовится — чёрный экран, потом мягко проявляется.
   const now = performance.now();
   const fdt = Math.min(0.1, (now - fadeAt) / 1000);
