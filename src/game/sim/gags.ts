@@ -128,6 +128,8 @@ export const gagMethods = {
    */
   gagSteer(this: Sim, e: Enemy, tx: number, ty: number, dt: number, events: SimEvent[]): [number, number] {
     if (this.carried(e, dt, events)) return [0, 0];
+    const home = this.blobHome(e);
+    if (home) return home;
     if (e.fall && e.fall > 0) {
       e.fall = Math.max(0, e.fall - dt);
       return [0, 0];

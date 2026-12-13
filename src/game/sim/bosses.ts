@@ -196,6 +196,103 @@ export const bossMethods = {
     events.push({ type: "sfx", name: "hit" });
     return true;
   },
+
+  /**
+   * Сгусток живёт по кругу: собран — ползёт и наваливается рывками; распад — зомби отрываются и бегут на героя;
+   * сбор — выжившие сбегаются обратно и прилипают. Убитые во время распада не возвращаются: гора тает.
+   */
+  stepBlobMoods(this: Sim, dt: number, events: SimEvent[]): void {
+    const b = this.enemies.find((e) => e.alive && e.boss && e.kind === "blob");
+    const st = this.blobMood;
+    if (!b || (b.hide ?? 0) >= 1) {
+      st.mode = 0;
+      st.t = 4;
+      return;
+    }
+    const p = this.player;
+    st.t -= dt;
+    if (st.mode === 0) {
+      // Собран: рывок-навал на героя время от времени.
+      st.roll -= dt;
+      const d = Math.hypot(p.x - b.x, p.y - b.y) || 1;
+      if (st.roll <= 0 && d < 420 && d > 90) {
+        b.kx += ((p.x - b.x) / d) * 760;
+        b.ky += ((p.y - b.y) / d) * 760;
+        st.roll = 4.5 + this.rng() * 2;
+        this.pop(b.x, b.y - b.r * 2, ["НАВАЛИВАЮСЬ!", "ОБНИМУ!", "ВСЕ НА ОДНОГО!"], ["PILE ON!", "GROUP HUG!", "ALL AT ONCE!"], true);
+        this.burst(b.x, b.y, 10, 150, 30, 44, 0.5, 120);
+        events.push({ type: "sfx", name: "dash" });
+      }
+      // Пора разлететься (если есть кем).
+      if (st.t <= 0 && this.blobBodies.length >= 6) {
+        st.mode = 1;
+        st.t = 6.5;
+        const n = Math.min(8, this.blobBodies.length - 3);
+        for (let i = 0; i < n; i++) {
+          const body = this.blobBodies.pop()!;
+          const a = (i / n) * Math.PI * 2 + this.rng() * 0.4;
+          const z = this.spawnEnemy(body.kind as Enemy["kind"], false, { x: b.x + Math.cos(a) * b.r * 0.6, y: b.y + Math.sin(a) * b.r * 0.4 }, false, true);
+          if (!z) {
+            this.blobBodies.push(body);
+            continue;
+          }
+          z.look = body.look;
+          z.army = body.army;
+          z.skin = body.skin;
+          z.fromBlob = true;
+          z.kx += Math.cos(a) * 520;
+          z.ky += Math.sin(a) * 420;
+          z.flash = 0.2;
+        }
+        this.pop(b.x, b.y - b.r * 2.2, ["РАЗБЕГАЙСЯ!", "В АТАКУ!", "ПО ОДНОМУ!"], ["SCATTER!", "CHARGE!", "SPLIT UP!"], true);
+        this.burst(b.x, b.y, 26, 150, 30, 44, 0.8, 220);
+        this.kick(2.4, 3);
+        events.push({ type: "sfx", name: "slam" });
+      }
+    } else if (st.mode === 1) {
+      // Распад: ядро ползёт медленно, оторвавшиеся воюют сами.
+      b.kx *= 0.9;
+      b.ky *= 0.9;
+      if (st.t <= 0) {
+        st.mode = 2;
+        st.t = 4.5;
+        this.pop(b.x, b.y - b.r * 2, ["КО МНЕ!", "СОБИРАЕМСЯ!", "ДОМОЙ!"], ["REGROUP!", "BACK TO ME!", "COME HOME!"], true);
+        events.push({ type: "sfx", name: "wind" });
+      }
+    } else {
+      // Сбор: выжившие бегут обратно и прилипают.
+      for (const z of this.enemies) {
+        if (!z.alive || !z.fromBlob) continue;
+        if (Math.hypot(z.x - b.x, z.y - b.y) < b.r * 0.9) {
+          z.alive = false;
+          this.blobBodies.push({ kind: z.kind, look: z.look, army: z.army, skin: z.skin % 10, seed: z.gid });
+          b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.01);
+          this.pop(z.x, z.y - 40, ["ШЛЁП!", "ПРИЛИП!", "ЧВЯК!"], ["SPLOT!", "STUCK!", "SQUELCH!"]);
+          this.burst(z.x, z.y, 6, 150, 30, 44, 0.4, 80);
+        }
+      }
+      if (st.t <= 0 || !this.enemies.some((z) => z.alive && z.fromBlob)) {
+        // Кто не успел — остаётся обычным зомби.
+        for (const z of this.enemies) if (z.alive && z.fromBlob) z.fromBlob = false;
+        st.mode = 0;
+        st.t = 9 + this.rng() * 4;
+        st.roll = 1.5;
+      }
+    }
+  },
+
+  /** Оторвавшийся от Сгустка зомби во время сбора бежит обратно к нему. */
+  blobHome(this: Sim, e: Enemy): [number, number] | null {
+    if (!e.fromBlob || this.blobMood.mode !== 2) return null;
+    const b = this.enemies.find((q) => q.alive && q.boss && q.kind === "blob");
+    if (!b) return null;
+    const dx = b.x - e.x;
+    const dy = b.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const v = Math.max(120, e.speed * 1.6);
+    return [(dx / d) * v, (dy / d) * v];
+  },
 };
 
 export type BossApi = typeof bossMethods;
+
