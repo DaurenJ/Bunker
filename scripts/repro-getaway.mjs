@@ -25,10 +25,10 @@ for (const [st, wait, tag] of cases) {
   await page.waitForTimeout(wait * 1000);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.waitForTimeout(800);
-  await page.evaluate(() => { window.__frames = []; window.__rt = {}; });
+  await page.evaluate(() => { window.__frames = []; window.__rt = {}; window.__ws = 0; });
   await page.waitForTimeout(4000);
-  const r = await page.evaluate(() => { const a = window.__frames.slice(1); const n = a.length; const avg = a.reduce((x, y) => x + y, 0) / n; const rt = Object.entries(window.__rt).map(([k, v]) => [k, v / n]).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, v]) => `${k} ${v.toFixed(2)}`); const s = window.__engine.sim; return { n, avg: avg.toFixed(1), enemies: s.enemies.filter((e) => e.alive).length, rt }; });
-  console.log("CASE", tag, "кадров", r.n, "средний мс", r.avg, "зомби", r.enemies);
+  const r = await page.evaluate(() => { const a = window.__frames.slice(1); const n = a.length; const avg = a.reduce((x, y) => x + y, 0) / n; const rt = Object.entries(window.__rt).map(([k, v]) => [k, v / n]).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, v]) => `${k} ${v.toFixed(2)}`); const s = window.__engine.sim; return { n, ws: window.__ws, avg: avg.toFixed(1), enemies: s.enemies.filter((e) => e.alive).length, rt }; });
+  console.log("CASE", tag, "кадров", r.n, "вода", r.ws, "средний мс", r.avg, "зомби", r.enemies);
   for (const l of r.rt) console.log("RT", tag, l);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await shot(n++);

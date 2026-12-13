@@ -684,6 +684,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
   const mx = (vx0 + vx1) / 2;
   const my = (vy0 + vy1) / 2;
   const waterSeen = !(dry(vx0, vy0) && dry(vx1, vy0) && dry(vx0, vy1) && dry(vx1, vy1) && dry(mx, vy0) && dry(mx, vy1) && dry(vx0, my) && dry(vx1, my));
+  (window as any).__ws = ((window as any).__ws || 0) + (waterSeen ? 1 : 0);
   if (waterSeen) {
     const lw = Math.max(1, Math.ceil(W / 2));
     const lh = Math.max(1, Math.ceil(H / 2));
@@ -720,9 +721,10 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
     const sh = shoreFor(r);
     const n = sh.x.length - 1;
     for (let i = 0; i < n; i++) {
-      const mx = (sh.x[i]! + sh.x[i + 1]!) / 2;
-      const my = (sh.y[i]! + sh.y[i + 1]!) / 2;
-      if (!nearView(sim, mx, my)) continue;
+      const sx = (sh.x[i]! + sh.x[i + 1]!) / 2;
+      const sy = (sh.y[i]! + sh.y[i + 1]!) / 2;
+      // Кусок берега — только если на экране (с запасом на ширину полосы).
+      if (sx < vx0 - 220 || sx > vx1 + 220 || sy < vy0 - 220 || sy > vy1 + 220) continue;
       const c = (sh.cliff[i]! + sh.cliff[i + 1]!) / 2;
       if (c < 0.99) drawStripSeg(ctx, beach, "beach", sh, i);
       if (c > 0.01) {
@@ -735,7 +737,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
     const props = shorePic("props");
     if (props) {
       for (const p of sh.props) {
-        if (!nearView(sim, p.x, p.y)) continue;
+        if (p.x < vx0 - 150 || p.x > vx1 + 150 || p.y < vy0 - 60 || p.y > vy1 + 200) continue;
         const [sx, sy, sw, shh] = SHORE_PROPS[p.kind];
         const h = (shh / sw) * p.w;
         ctx.save();
