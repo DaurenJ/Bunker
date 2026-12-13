@@ -666,10 +666,10 @@ function drawStripSeg(ctx: CanvasRenderingContext2D, im: Pic, kind: ShoreStrip, 
 }
 
 // ───────── Берег кусками ─────────
-const SCH = 512;
+const SCH = 256;
 const SPAD = 1;
-const SCAP = 12;
-/** Пикселей на единицу мира в кусках берега (резкость против памяти: ~1.7 МБ на кусок). */
+const SCAP = 40;
+/** Пикселей на единицу мира в кусках берега (резкость против памяти: ~0.4 МБ на кусок). */
 const SSK = 1.25;
 const shoreChunks = new Map<string, HTMLCanvasElement | null>();
 let shoreChunkR = 0;
@@ -809,7 +809,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
     const c1 = Math.floor((vx1 + 4) / SCH);
     const r0 = Math.floor((vy0 - 4) / SCH);
     const r1 = Math.floor((vy1 + 4) / SCH);
-    let budget = 2;
+    let budget = 3;
     for (let cy = r0; cy <= r1; cy++) {
       for (let cx = c0; cx <= c1; cx++) {
         const key = `${cx},${cy}`;
