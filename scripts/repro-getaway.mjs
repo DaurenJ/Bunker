@@ -24,11 +24,14 @@ for (let k = 0; k < 70; k++) {
   if (k % 5 === 0 || st.blob) console.log("ST", k, JSON.stringify(st));
   if (k === 2) { await page.evaluate(() => { const s = window.__engine.sim; const r = s.remains.filter((q) => q.alive && q.bodies.length).sort((a, b) => b.bodies.length - a.bodies.length)[0]; if (r) { s.player.x = r.x + 20; s.player.y = r.y + 150; } }); await page.waitForTimeout(400); await shot(1); }
   if (st.blob && st.blob.hide < 1) {
-    // Подводим героя поближе и снимаем: целый, потом раненый.
-    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); s.player.x = b.x + 30; s.player.y = b.y + 40; s.camHold = { x: b.x, y: b.y - 60 }; });
-    await page.waitForTimeout(600); await shot(2);
-    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); b.hp = b.maxHp * 0.4; });
-    await page.waitForTimeout(600); await shot(3);
+    await page.evaluate(() => { window.__kill = false; });
+    let shotN = 2, last = -1;
+    for (let j = 0; j < 30; j++) {
+      await page.waitForTimeout(800);
+      const m = await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); if (b) { s.player.x = b.x + 30; s.player.y = b.y + 150; s.camHold = { x: b.x, y: b.y - 20 }; } return { mode: s.blobMood.mode, t: +s.blobMood.t.toFixed(1), bodies: s.blobBodies.length, out: s.enemies.filter((e) => e.alive && e.fromBlob).length, hp: b ? Math.round(b.hp) : null }; });
+      console.log("MOOD", j, JSON.stringify(m));
+      if (m.mode !== last || j === 6) { last = m.mode; await shot(shotN++); }
+    }
     break;
   }
 }
