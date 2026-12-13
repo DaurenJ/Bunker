@@ -191,6 +191,8 @@ export class Input {
   };
 
   private onVis = () => {
+    // В YouTube Playables о сворачивании сообщает сам YouTube (onPause), Page Visibility API трогать нельзя.
+    if ((globalThis as { ytgame?: unknown }).ytgame) return;
     if (document.hidden) this.clear();
   };
 
