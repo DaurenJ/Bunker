@@ -1,4 +1,4 @@
-import { clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_CARRY, GUN_LEVEL, WEAPON_NAME_RU, isGun, type GunId, type Ally, type SimEvent } from "./shared";
+import { PLAYER_R, clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_CARRY, GUN_LEVEL, WEAPON_NAME_RU, isGun, type GunId, type Ally, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { Sim } from "./core";
 import type { WeaponId } from "../types";
@@ -61,7 +61,7 @@ export const lootMethods = {
     if (this.tunnel || this.drops.some((d) => d.alive)) return;
     const slot = this.drops.find((d) => !d.alive);
     if (!slot) return;
-    const spot = this.offScreen(x, y);
+    const spot = this.reachable(x, y);
     slot.alive = true;
     slot.kind = this.pickGun();
     slot.x = spot.x;
@@ -100,7 +100,7 @@ export const lootMethods = {
     const p = this.player;
     const ang = this.rng() * Math.PI * 2;
     const dist = 200 + this.rng() * 280;
-    const spot = this.offScreen(clampDisk(p.x + Math.cos(ang) * dist, p.y + Math.sin(ang) * dist, 24, this.arenaR()).x, clampDisk(p.x + Math.cos(ang) * dist, p.y + Math.sin(ang) * dist, 24, this.arenaR()).y);
+    const spot = this.reachable(p.x + Math.cos(ang) * dist, p.y + Math.sin(ang) * dist);
     g.alive = true;
     g.x = spot.x;
     g.y = spot.y;
@@ -120,7 +120,7 @@ export const lootMethods = {
     if (n >= 1) return;
     const g = this.gems.find((s) => !s.alive);
     if (!g) return;
-    const spot = this.offScreen(x, y);
+    const spot = this.reachable(x, y);
     g.alive = true;
     g.x = spot.x;
     g.y = spot.y;
@@ -229,10 +229,11 @@ export const lootMethods = {
       px = spot.x;
       py = spot.y;
     }
+    const ok = this.reachable(px, py);
     slot.alive = true;
     slot.kind = kind ?? this.pickGun();
-    slot.x = px;
-    slot.y = py;
+    slot.x = ok.x;
+    slot.y = ok.y;
   },
 
 
@@ -272,6 +273,33 @@ export const lootMethods = {
     this.float(WEAPON_NAME_RU[id] ?? "", this.player.x, this.player.y - 70, 255, 220, 140);
   },
 
+
+  /**
+   * Точка, до которой герой точно может дойти: те же границы, что у него (поле, остров, город, туннель, бункер),
+   * и не внутри домов, машин, деревьев, пруда и экрана кинотеатра. Для аптечек и выпавшего оружия.
+   */
+  reachable(this: Sim, x: number, y: number): { x: number; y: number } {
+    const body = { x, y, vx: 0, vy: 0 };
+    for (let i = 0; i < 4; i++) {
+      if (this.indoors) {
+        const c = this.clampBox(body.x, body.y, PLAYER_R + 22);
+        body.x = c.x;
+        body.y = c.y;
+      } else {
+        const lim = this.edgeR(body.x, body.y) - PLAYER_R - 24;
+        const d = Math.hypot(body.x, body.y);
+        if (d > lim && d > 0) {
+          body.x *= lim / d;
+          body.y *= lim / d;
+        }
+      }
+      this.shoveCover(body, 26);
+      const o = this.offScreen(body.x, body.y);
+      body.x = o.x;
+      body.y = o.y;
+    }
+    return { x: body.x, y: body.y };
+  },
 
   offScreen(this: Sim, x: number, y: number): { x: number; y: number; } {
     const left = CINEMA_X - SCREEN_HALF;

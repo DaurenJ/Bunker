@@ -26,6 +26,12 @@ export const movementMethods = {
     dodge: boolean,
   ): boolean {
     let popped = false;
+    // Поскользнулся на банане: не слушается, едет по инерции.
+    if (p === this.player && this.heroSlip > 0) {
+      mx = 0;
+      my = 0;
+      dodge = false;
+    }
     if (p === this.player && this.player.eat > 0) {
       mx *= 0.12;
       my *= 0.12;

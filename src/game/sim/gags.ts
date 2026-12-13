@@ -73,6 +73,23 @@ export const gagMethods = {
         q.y = q.sy + (q.ty - q.sy) * q.fly;
       } else if (q.t > PEEL_LIFE) q.alive = false;
     }
+    // Герой тоже скользит на своих шкурках (через секунду после броска, если бежит прямо по ней).
+    if (this.heroSlip > 0) this.heroSlip = Math.max(0, this.heroSlip - dt);
+    else if (p.alive && !p.dying && !this.heroHidden && p.dodgeT <= 0 && Math.hypot(p.vx, p.vy) > 60) {
+      for (const q of this.peels) {
+        if (!q.alive || q.fly < 1 || q.t < 1 || Math.abs(q.x - p.x) > 16 || Math.abs(q.y - p.y) > 14) continue;
+        q.alive = false;
+        this.heroSlip = 1.1;
+        this.heroSlipDir = p.vx >= 0 ? 1 : -1;
+        // Проезжает вперёд на спине.
+        p.cruise = Math.max(p.cruise, 340);
+        this.pop(p.x, p.y - 80, ["ОЙ-ОЙ!", "УПС!", "МОЙ БАНАН!"], ["OOPS!", "WHOA!", "MY BANANA!"], true);
+        this.burst(p.x, p.y, 6, 250, 220, 90, 0.4, 90);
+        events.push({ type: "sfx", name: "slip" });
+        this.kick(0.8, 1.4);
+        break;
+      }
+    }
     if (this.peels.length > 16) this.peels = this.peels.filter((q) => q.alive);
     for (const a of this.alarms) {
       a.t -= dt;
