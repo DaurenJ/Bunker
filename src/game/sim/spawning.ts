@@ -291,7 +291,8 @@ export const spawningMethods = {
 
   /** Зомби на поле. Стрелки за краем арену не держат. */
   fieldClear(this: Sim): boolean {
-    for (const e of this.enemies) if (e.alive && e.bits !== 1) return false;
+    // Обезьяна только пробегает мимо и удирает — её не ждём, иначе волна может не закончиться.
+    for (const e of this.enemies) if (e.alive && e.bits !== 1 && e.kind !== "ape") return false;
     return true;
   },
 
