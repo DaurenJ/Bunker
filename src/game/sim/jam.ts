@@ -1,5 +1,7 @@
 import type { Sim } from "./core";
-import { DOZER_X, TUNNEL_JAM, type SimEvent } from "./shared";
+import { DOZER_X, TUNNEL_JAM, coversNear, type Cover, type SimEvent } from "./shared";
+
+const shieldBuf: Cover[] = [];
 
 // Пробка в туннеле: бульдозер бьёт отвалом в нижние машины, те сшибают соседей, и все разлетаются к стенам.
 // Каждая машина — своя: толчок, скрежет с искрами, разворот, удар о стену; некоторые кувыркаются в воздухе.
@@ -42,6 +44,18 @@ export const jamMethods = {
       this.covers.push({ alive: true, x: DOZER_X + dx, y: y + dy, r, hp: 9999, max: 9999, hit: 0, burn: 0, tree: false, wall: true, solid: true, prop: -4 });
     }
     this.dozer.coverY = y;
+  },
+
+  /** Закрывает ли бульдозер (весь, как нарисован) или брошенная машина точку (x, y) от плевка. */
+  tunnelShield(this: Sim, x: number, y: number, r: number): boolean {
+    const dx = x - DOZER_X;
+    const dy = y - this.dozer.y;
+    if (Math.abs(dx) < 46 + r && dy > -84 - r && dy < 44 + r) return true;
+    for (const c of coversNear(this.covers, x, y, r, shieldBuf)) {
+      if (!c.alive || c.prop === undefined || c.prop > -10) continue;
+      if (Math.hypot(x - c.x, y - c.y) < c.r + r) return true;
+    }
+    return false;
   },
 
   stepJam(this: Sim, dt: number, events: SimEvent[]): void {

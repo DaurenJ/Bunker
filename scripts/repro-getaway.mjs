@@ -16,7 +16,7 @@ await page.evaluate(() => {
   setInterval(() => { const p = window.__engine.sim.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 100);
 });
 await page.waitForTimeout(8000);
-for (const [hx, hy] of [[0, -70], [0, -100], [-30, -95], [30, -95]]) {
+for (const [hx, hy] of [[0, -70], [0, -95], [-150, -60], [150, -60]]) {
 await page.evaluate(([hx, hy]) => { window.__hx = hx; window.__hy = hy; }, [hx, hy]);
 const res = await page.evaluate(async () => {
   const s = window.__engine.sim; const p = s.player; const d = s.dozer;
@@ -25,7 +25,7 @@ const res = await page.evaluate(async () => {
   const HX = -78 + (window.__hx || 0), HY = d.y + (window.__hy || -100); s.player.x = HX; s.player.y = HY;
   const freeze = setInterval(() => { p.x = HX; p.y = HY; p.vx = p.vy = 0; for (const e of s.enemies) if (e.alive && !e.fromTest) e.alive = false; }, 16);
   const shooters = [];
-  for (const x of [-260, -170, -78, 14, 100]) { const e = s.spawnEnemy("spitter", false, { x, y: d.y + 230 }, false, true); if (e) { e.fromTest = true; e.speed = 0; e.cd = 0; shooters.push(e); } }
+  for (const [x, y] of [[-260, 230], [-78, 230], [100, 230], [120, -60], [-260, -60]]) { const e = s.spawnEnemy("spitter", false, { x, y: d.y + y }, false, true); if (e) { e.fromTest = true; e.speed = 0; e.cd = 0; shooters.push(e); } }
   const seen = new Map(); let passed = 0, blocked = 0;
   const watch = setInterval(() => { for (const b of s.bullets) { if (!b.alive || b.friend) continue; const k = b.nid; const r = seen.get(k) || { minY: 1e9, x: b.x }; r.minY = Math.min(r.minY, b.y); r.x = b.x; seen.set(k, r); } for (const e of shooters) { e.x = e.x; } }, 8);
   let hits = 0; const hb = s.hurtBody.bind(s); s.hurtBody = (body, ...a) => { if (body === p && true) hits++; return hb(body, ...a); };
