@@ -498,6 +498,34 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
+    // Поскользнулся на банане: падает на спину, лежит со звёздочками, встаёт.
+    if (sim.heroSlip > 0 && lift <= 0 && p.alive && !p.dying) {
+      const left = sim.heroSlip;
+      const k = left > 0.9 ? (1.1 - left) / 0.2 : left < 0.25 ? left / 0.25 : 1;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(-sim.heroSlipDir * k * Math.PI * 0.5);
+      ctx.translate(-p.x, -p.y + k * 14);
+      paintRobot(ctx, sim, sim.player, t, "#2c3440", "#7dffe8", -1);
+      ctx.restore();
+      if (left > 0.25) {
+        ctx.save();
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        for (let i = 0; i < 3; i++) {
+          const a = t * 5 + (i / 3) * Math.PI * 2;
+          const sx = p.x - sim.heroSlipDir * 34 + Math.cos(a) * 16;
+          const sy = p.y - 12 + Math.sin(a) * 6;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#1d130d";
+          ctx.fillStyle = "#ffe14a";
+          ctx.strokeText("★", sx, sy);
+          ctx.fillText("★", sx, sy);
+        }
+        ctx.restore();
+      }
+      return;
+    }
     // Чих: «а-а…» — откидывается назад, дрожит и вытягивается; «АПЧХИ» — резкий кивок вперёд и сплющивание.
     const sneezing = sim.sneezeT > 0 || sim.sneezePost > 0;
     if (sneezing && lift <= 0 && sneezeReady() && p.alive && !p.dying) {
