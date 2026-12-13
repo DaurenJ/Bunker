@@ -54,12 +54,13 @@ import { comicMethods, type ComicApi, type Pop } from "./comic";
 import { jamMethods, type JamApi } from "./jam";
 import { gagMethods, type GagApi, type Peel, type Alarm } from "./gags";
 import { funMethods, type FunApi, type Pigeon, type Cat } from "./fun";
+import { bossMethods, type BossApi } from "./bosses";
 
 // Класс Sim хранит состояние; методы разложены по файлам рядом и подключаются к прототипу ниже.
 // Слияние класса и интерфейса с одним именем — сознательное: так TypeScript знает о методах,
 // которые подключаются к Sim.prototype из соседних файлов (см. Object.assign в конце файла).
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi, ConvoyApi, StoryApi, ComicApi, JamApi, GagApi, FunApi {}
+export interface Sim extends LifecycleApi, CoopApi, MovementApi, LoopApi, DirectorApi, LocationsApi, WavesApi, ObjectiveApi, HeroApi, SceneryApi, SpawningApi, EnemiesApi, WeaponsApi, ProjectilesApi, CombatApi, LootApi, ProgressApi, PersistenceApi, FxApi, RemainsApi, CorpsesApi, StyleApi, ConvoyApi, StoryApi, ComicApi, JamApi, GagApi, FunApi, BossApi {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sim {
@@ -349,6 +350,11 @@ export class Sim {
   sneezePost = 0;
   /** На уровне без босса «Матка» уже вышла в волне. */
   queenDone = false;
+  /** Босс посреди задания (Вожак в городе, Тень в туннеле). */
+  sideBoss: Enemy | null = null;
+  sideBossName: string | null = null;
+  /** Вожак в конце города: 0 — ещё не было, 1 — идёт бой, 2 — побеждён. */
+  cityBoss = 0;
   /** Огненное кольцо: фронт огня расходится от героя (r — радиус фронта, step — сколько колец уже разложено). */
   missiles: Missile[] = [];
   /** Взрывы ракет (рисуются нарисованной анимацией) и вспышки пуска над ранцем: сколько им секунд. */
@@ -635,4 +641,4 @@ export class Sim {
   }
 }
 
-Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods, convoyMethods, storyMethods, comicMethods, jamMethods, gagMethods, funMethods);
+Object.assign(Sim.prototype, lifecycleMethods, coopMethods, movementMethods, loopMethods, directorMethods, locationsMethods, wavesMethods, objectiveMethods, heroMethods, sceneryMethods, spawningMethods, enemiesMethods, weaponsMethods, projectilesMethods, combatMethods, lootMethods, progressMethods, persistenceMethods, fxMethods, remainsMethods, corpsesMethods, styleMethods, convoyMethods, storyMethods, comicMethods, jamMethods, gagMethods, funMethods, bossMethods);

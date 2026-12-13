@@ -109,7 +109,19 @@ export function drawGagFx(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
  * Поза зомби для приколов: лежит после шкурки (переворот набок, звёздочки) или пританцовывает.
  * Возвращает true, если нужно ctx.restore() после рисования зомби.
  */
-export function gagPose(ctx: CanvasRenderingContext2D, e: { x: number; y: number; r: number; fall?: number; fallDir?: number; dance?: number; gid: number }, t: number): boolean {
+export function gagPose(ctx: CanvasRenderingContext2D, e: { x: number; y: number; r: number; fall?: number; fallDir?: number; dance?: number; gid: number; lift?: number; spin?: number }, t: number): boolean {
+  if (e.lift && e.lift > 0) {
+    // Держат над головой или летит: тень на земле, сам выше и крутится.
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y, e.r * 0.9, e.r * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(e.x, e.y - e.lift - e.r);
+    ctx.rotate(e.spin ?? 0);
+    ctx.translate(-e.x, -e.y + e.r);
+    return true;
+  }
   if (e.fall && e.fall > 0) {
     const left = e.fall;
     // Падает за 0.2 с, встаёт за последние 0.25 с.

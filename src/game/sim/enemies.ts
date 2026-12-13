@@ -88,7 +88,7 @@ export const enemiesMethods = {
         const waiting = this.waveSpawned >= this.waveBudget && !(this.bridgePhase > 0);
         const away = waiting && (Math.abs(e.x - pl.x) > 560 || Math.abs(e.y - pl.y) > 900);
         e.away = away ? (e.away ?? 0) + dt : 0;
-        if (e.away > 12 && !e.boss && !e.prize && e.kind !== "ape" && !this.heroHidden) {
+        if (e.away > 12 && (!e.boss || e === this.sideBoss) && !e.prize && e.kind !== "ape" && !this.heroHidden) {
           const q = this.offscreenPoint();
           e.x = q.x;
           e.y = q.y;
@@ -632,8 +632,11 @@ export const enemiesMethods = {
 
       if (e.bite > 0) e.bite = Math.max(0, e.bite - dt);
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
-      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.fall && e.fall > 0) && !(e.kind === "ape" && e.phase >= 1);
-      if (canScratch && hunt && !toCar) {
+      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.fall && e.fall > 0) && !e.thrown && !(e.held && e.held > 0) && !(e.kind === "ape" && e.phase >= 1);
+      // Тень в туннеле толкает героя от задания вместо укуса.
+      if (canScratch && hunt && !toCar && hunt === this.player && this.shadeShove(e, fx, fy, events)) {
+        // толчок уже сделан
+      } else if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);
         hunt.vy += fy * (e.boss ? 40 : 86);

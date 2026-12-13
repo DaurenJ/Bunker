@@ -11,6 +11,7 @@ export const wavesMethods = {
 
   startWave(this: Sim, n: number): void {
     this.queenDone = false;
+    if (n === 1) this.cityBoss = 0;
     if (n !== this.gStage) {
       this.finishGrade();
       if (!this.attract) this.beginGrade(n);
