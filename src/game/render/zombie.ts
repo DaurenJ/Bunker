@@ -1994,6 +1994,92 @@ function drawRemains(ctx: Ctx, sim: Sim, t: number, lod: number) {
       }
     }
     ctx.restore();
+    // Сами тела: лежат и ползут к соседу, слипаясь — видно, кто именно сливается.
+    if (r.bodies.length && lod === 0) {
+      const n = Math.min(3, r.bodies.length);
+      const right = Math.cos(ha) >= 0;
+      for (let i = 0; i < n; i++) {
+        const b = r.bodies[r.bodies.length - 1 - i]!;
+        const ox = (i - (n - 1) / 2) * R * 0.5 + Math.sin(t * 3 + b.seed) * 1.5;
+        const oy = (i % 2 ? -R * 0.18 : R * 0.12);
+        const crawl = Math.sin(t * (sp > 40 ? 12 : 5) + b.seed) * 0.12;
+        drawPuppet(ctx, b, r.x + ox, r.y + oy, 10.5, (right ? 1 : -1) * (Math.PI * 0.5 + crawl), t, sp > 40 ? 90 : 20);
+      }
+    }
+  }
+}
+
+/** Тело из сгустка: тот же зомби, что был (вид, наряд, цвет), повёрнутый вокруг ног на rot. */
+function drawPuppet(ctx: Ctx, b: { kind: string; look?: string; army?: boolean; skin: number; seed: number }, x: number, y: number, r: number, rot: number, t: number, speed: number, flash = 0, reach = 0) {
+  const pv: ZombieView = { x, y, vx: Math.cos(rot) * speed, vy: 0, r, hp: 1, maxHp: 1, flash, burn: 0, boss: false, skin: b.skin, phase: t * 1.7 + (b.seed % 17), speed, kind: b.kind, look: b.look, army: b.army, gid: b.seed, atk: reach };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.translate(-x, -y);
+  drawZombie(ctx, pv, t, x + Math.cos(rot - Math.PI / 2) * 100, y + Math.sin(rot - Math.PI / 2) * 100, 1);
+  ctx.restore();
+}
+
+/**
+ * «Сгусток» из тех самых зомби: гора тел, слепленных слизью. Внизу лежат кругом (головами наружу), выше
+ * громоздятся наискосок, на вершине стоят и тянут руки. Чем меньше здоровья, тем меньше тел осталось.
+ */
+function drawBlobHeap(ctx: Ctx, e: ZombieView, bodies: { kind: string; look?: string; army?: boolean; skin: number; seed: number }[], t: number, px: number, py: number) {
+  const R = e.r;
+  const hpr = e.maxHp > 0 ? clamp01(e.hp / e.maxHp) : 1;
+  const rise = clamp01(1 - (e.hide ?? 0));
+  const mark = clamp01(e.mark ?? 0);
+  const show = Math.max(4, Math.round(bodies.length * (0.3 + 0.7 * hpr)));
+  const list = bodies.slice(0, show);
+  const br = 1 + Math.sin(t * 2.6) * 0.03 + mark * 0.08;
+  // Лужа слизи и «тесто», которым тела склеены.
+  ell(ctx, e.x, e.y + R * 0.2, R * 1.25, R * 0.48, "rgba(58, 14, 22, 0.5)");
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.scale(br * rise, (1 / br) * rise);
+  const goo = ctx.createRadialGradient(0, -R * 0.55, R * 0.1, 0, -R * 0.4, R * 1.05);
+  goo.addColorStop(0, mark > 0.2 ? "#a0304a" : "#7a2234");
+  goo.addColorStop(1, "rgba(60, 14, 24, 0.85)");
+  ctx.fillStyle = goo;
+  ctx.beginPath();
+  ctx.ellipse(0, -R * 0.45, R * 0.92, R * 0.85, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  // Раскладка по ярусам: [сколько, радиус кольца, высота, наклон].
+  const tiers: [number, number, number, number][] = [
+    [7, 0.92, 0, 1.45],
+    [5, 0.58, 0.55, 0.9],
+    [3, 0.3, 1.05, 0.35],
+    [2, 0.12, 1.5, 0.08],
+  ];
+  type Slot = { b: (typeof list)[number]; x: number; y: number; rot: number; tier: number; front: boolean; reach: number };
+  const slots: Slot[] = [];
+  let k = 0;
+  for (let ti = 0; ti < tiers.length && k < list.length; ti++) {
+    const [cnt, rr, h, tilt] = tiers[ti]!;
+    for (let i = 0; i < cnt && k < list.length; i++, k++) {
+      const b = list[k]!;
+      const a = (i / cnt) * TAU + ti * 0.6 + Math.sin(t * 0.8 + ti) * 0.08;
+      const cx = Math.cos(a);
+      const sy = Math.sin(a);
+      // Головой наружу: справа — вправо, слева — влево; шевелятся.
+      const wig = Math.sin(t * 3.2 + b.seed) * 0.14;
+      const rot = (cx >= 0 ? 1 : -1) * tilt * (0.75 + 0.25 * Math.abs(cx)) + wig;
+      slots.push({ b, x: e.x + cx * R * rr * br, y: e.y + sy * R * rr * 0.42 - R * h * rise, rot, tier: ti, front: sy > 0, reach: ti >= 2 ? 1 : 0 });
+    }
+  }
+  // Сзади наперёд: дальние нижние, потом верх, потом ближние нижние.
+  const order = (s: Slot) => (s.front ? 10 : 0) + (s.front ? -s.tier : s.tier) + s.y * 0.001;
+  slots.sort((a, b) => order(a) - order(b));
+  const size = R * 0.44 * rise;
+  for (const s of slots) drawPuppet(ctx, s.b, s.x, s.y, size, s.rot, t, 40, e.flash, s.reach);
+  // Глаза в слизи посередине: смотрят на героя; перед ударом горят ярче.
+  const look = Math.atan2(py - e.y, px - e.x);
+  const ex = Math.cos(look) * R * 0.12;
+  const ey = Math.sin(look) * R * 0.06;
+  for (const sx of [-1, 1]) {
+    dot(ctx, e.x + sx * R * 0.2 + ex, e.y - R * 0.62 * rise + ey, R * 0.11, `rgba(255, 60, 40, ${0.35 + mark * 0.4})`);
+    dot(ctx, e.x + sx * R * 0.2 + ex, e.y - R * 0.62 * rise + ey, R * 0.05, "#ffd25a");
   }
 }
 
@@ -2509,7 +2595,8 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
   for (const e of sim.enemies) {
     if (!e.alive || Math.abs(e.x - px) > 640 || Math.abs(e.y - py) > 1540) continue;
     if (e.kind === "blob") {
-      drawBlobBoss(ctx, e, t, px, py, crowd > 75 ? 1 : 0);
+      if (sim.blobBodies.length >= 3 && !(e.hide && e.hide >= 1)) drawBlobHeap(ctx, e, sim.blobBodies, t, px, py);
+      else drawBlobBoss(ctx, e, t, px, py, crowd > 75 ? 1 : 0);
       continue;
     }
     if (e.kind === "ape") {

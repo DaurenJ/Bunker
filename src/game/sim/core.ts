@@ -2,7 +2,7 @@ import type { DraftCard, EnemyKind } from "../types";
 import type { Biome, StagePhase } from "../stages";
 import type { City, CityProp } from "../city";
 import type { RunSave } from "../save";
-import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Missile, type Remain, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
+import { mulberry32, type Enemy, type Bullet, type Ally, type Cover, type SceneryBit, type Gem, type Well, type Scorch, type Glow, type Turret, type Particle, type Missile, type Remain, type BlobBody, type Corpse, type Floater, type Drop, type WeaponState, makePlayer, type PlayerState } from "./shared";
 import { lifecycleMethods } from "./lifecycle";
 import { FlowField } from "./flow";
 import { coopMethods } from "./coop";
@@ -100,6 +100,8 @@ export class Sim {
 
   /** Останки зомби на уровне с боссом-сгустком (см. sim/remains.ts). */
   remains: Remain[] = [];
+  /** Из каких зомби слеплен босс «Сгусток». */
+  blobBodies: BlobBody[] = [];
 
   /** Падающие и лежащие тела убитых зомби (см. sim/corpses.ts). */
   corpses: Corpse[] = [];

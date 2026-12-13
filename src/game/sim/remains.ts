@@ -1,5 +1,5 @@
 import { remainsStage, stageDef } from "../stages";
-import { clampDisk, type Enemy, type Remain, type SimEvent } from "./shared";
+import { clampDisk, type BlobBody, type Enemy, type Remain, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
 // Останки убитых зомби. На уровне с боссом-сгустком (stages.ts, boss: "blob") они тянутся друг к другу,
@@ -17,7 +17,7 @@ const live: Remain[] = [];
 export const remainsMethods = {
 
   mkRemain(this: Sim): Remain {
-    return { alive: false, x: 0, y: 0, vx: 0, vy: 0, mass: 1, skin: 0, age: 0, pop: 0, re: 0, tref: null, rush: false, seed: 0 };
+    return { alive: false, x: 0, y: 0, vx: 0, vy: 0, mass: 1, skin: 0, age: 0, pop: 0, re: 0, tref: null, rush: false, seed: 0, bodies: [] };
   },
 
 
@@ -35,6 +35,7 @@ export const remainsMethods = {
       r.tref = null;
     }
     this.blobWarned = false;
+    this.blobBodies = [];
   },
 
 
@@ -42,6 +43,8 @@ export const remainsMethods = {
   leaveRemains(this: Sim, e: Enemy): void {
     if (e.boss || e.prize || e.kind === "ape" || e.kind === "block" || !this.blobFight()) return;
     const mass = (e.kind === "elite" ? 4 : e.kind === "brute" ? 2.5 : e.kind === "swarm" ? 0.5 : 1) * 1.3;
+    // Запоминаем, кем он был: потом из этих тел и сложится Сгусток.
+    const body: BlobBody = { kind: e.kind, look: e.look, army: e.army, skin: e.skin % 10, seed: e.gid };
     // Отлетают ещё куски поменьше — потом сползаются обратно в общий ком.
     const bits = e.kind === "swarm" ? 0 : e.kind === "elite" || e.kind === "brute" ? 3 : 2;
     for (let i = 0; i < bits; i++) {
@@ -62,6 +65,7 @@ export const remainsMethods = {
       bit.tref = null;
       bit.rush = false;
       bit.seed = e.gid * 7 + i + 1;
+      bit.bodies = [];
     }
     const slot = this.remains.find((r) => !r.alive);
     if (!slot) {
@@ -78,6 +82,7 @@ export const remainsMethods = {
       if (best) {
         best.mass += mass;
         best.pop = 1;
+        if (best.bodies.length < 40) best.bodies.push(body);
       }
       return;
     }
@@ -94,6 +99,7 @@ export const remainsMethods = {
     slot.tref = null;
     slot.rush = false;
     slot.seed = e.gid;
+    slot.bodies = [body];
   },
 
 
@@ -142,6 +148,11 @@ export const remainsMethods = {
 
   /** Босс пробуждается: все останки на арене стремглав летят в него. */
   rushRemains(this: Sim): void {
+    // Все, кто слипся, — и есть тело босса (по кругу из разных комков, чтобы куча была пёстрой).
+    const lists = this.remains.filter((r) => r.alive && r.bodies.length).map((r) => r.bodies.slice());
+    const all: BlobBody[] = [];
+    for (let k = 0; all.length < 30 && lists.some((l) => l.length); k++) for (const l of lists) if (l.length && all.length < 30) all.push(l.pop()!);
+    this.blobBodies = all;
     let core: Remain | null = null;
     for (const r of this.remains) if (r.alive && (!core || r.mass > core.mass)) core = r;
     for (const r of this.remains) {
@@ -277,6 +288,7 @@ export const remainsMethods = {
         big.vy = (big.vy * big.mass + small.vy * small.mass) / m;
         big.mass = m;
         big.pop = 1;
+        if (small.bodies.length) big.bodies = big.bodies.concat(small.bodies).slice(-40);
         small.alive = false;
         small.tref = null;
         this.burst(big.x, big.y, 3, 160, 34, 46, 0.4, 44);
