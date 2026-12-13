@@ -16,8 +16,7 @@ await page.evaluate(() => {
   g.startRun(true);
   window.__store.getState().setScreen("playing");
   const s = g.sim;
-  g.sim.intro = 0;
-  g.sim.startWave(7);
+
   // Игра в 3 раза быстрее.
   const st = s.step.bind(s);
   s.step = (dt, a) => st(dt, a).concat(st(dt, a), st(dt, a));
@@ -43,13 +42,13 @@ await page.evaluate(() => {
 });
 const t0 = Date.now();
 let lastStage = -1, lastKey = "", sameSince = Date.now(), shotN = 0, stuckShots = 0;
-while (Date.now() - t0 < 30 * 60 * 1000) {
+while (Date.now() - t0 < 38 * 60 * 1000) {
   await page.waitForTimeout(4000);
   let st;
   try {
     st = await page.evaluate(() => {
       const s = window.__engine.sim; const store = window.__store.getState(); const p = s.player;
-      const loc = s.street ? "city" : s.tunnel ? "tunnel" : s.ship ? "ship" : s.indoors ? "indoors" : "field";
+      const loc = s.street ? "city" : s.tunnel ? "tunnel" : s.ship ? "ship" : s.indoors ? "indoors" : s.bridgePhase > 0 ? "bridge" + s.bridgePhase : "field";
       return { stage: s.stageN, phase: s.phase, loc, screen: store.screen, task: s.task ? [Math.round(s.task.x), Math.round(s.task.y), +(s.task.prog || 0).toFixed(2)] : null, goal: s.objectiveText ? String(JSON.stringify(s.objectiveText())).slice(0, 90) : "", en: s.enemies.filter((e) => e.alive).length, boss: s.bossAlive, hid: s.heroHidden, p: [Math.round(p.x), Math.round(p.y)], bot: window.__bot, fade: +(s.fade || 0).toFixed(2), ending: !!s.ending };
     });
   } catch (e) { console.log("EVAL FAIL", e.message); break; }
