@@ -439,6 +439,7 @@ export const spawningMethods = {
     slot.atk = 0;
     slot.atkT = 0;
     slot.bite = 0;
+    slot.swing = 0;
     slot.ax = 0;
     slot.ay = 0;
     slot.seq = 0;
