@@ -12,7 +12,7 @@ await page.waitForTimeout(2500);
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 55 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.evaluate(() => {
   const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing");
-  const s = g.sim; s.intro = 0; s.startWave(11);
+  const s = g.sim; s.intro = 0; s.startWave(11); setInterval(() => { window.__engine.sim.biome = "day"; }, 100);
   window.__kill = true;
   setInterval(() => { const s = window.__engine.sim; const p = s.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0);
     if (!window.__kill) return;
@@ -22,10 +22,10 @@ for (let k = 0; k < 70; k++) {
   await page.waitForTimeout(1000);
   const st = await page.evaluate(() => { const s = window.__engine.sim; const rs = s.remains.filter((r) => r.alive); const b = s.enemies.find((e) => e.alive && e.kind === "blob"); return { phase: s.phase, rem: rs.length, withBodies: rs.filter((r) => r.bodies.length).length, maxBodies: Math.max(0, ...rs.map((r) => r.bodies.length)), kinds: [...new Set(rs.flatMap((r) => r.bodies.map((x) => x.look || (x.army ? "army" : x.kind))))].slice(0, 8), blob: b ? { hp: Math.round(b.hp), max: Math.round(b.maxHp), r: Math.round(b.r), hide: b.hide } : null, bodies: s.blobBodies.length }; });
   if (k % 5 === 0 || st.blob) console.log("ST", k, JSON.stringify(st));
-  if (k === 25) await shot(1);
+  if (k === 2) { await page.evaluate(() => { const s = window.__engine.sim; const r = s.remains.filter((q) => q.alive && q.bodies.length).sort((a, b) => b.bodies.length - a.bodies.length)[0]; if (r) { s.player.x = r.x + 20; s.player.y = r.y + 150; } }); await page.waitForTimeout(400); await shot(1); }
   if (st.blob && st.blob.hide < 1) {
     // Подводим героя поближе и снимаем: целый, потом раненый.
-    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); s.player.x = b.x + 40; s.player.y = b.y + 260; });
+    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); s.player.x = b.x + 30; s.player.y = b.y + 170; });
     await page.waitForTimeout(600); await shot(2);
     await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); b.hp = b.maxHp * 0.4; });
     await page.waitForTimeout(600); await shot(3);
