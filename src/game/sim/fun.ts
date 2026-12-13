@@ -85,8 +85,12 @@ export const funMethods = {
     // Уровень без боссовой схватки: «босс» (Матка роя) приходит посреди волны как обычный крупный зомби.
     if (this.phase === "wave" && !this.queenDone && stageDef(this.stageN).noBoss && this.waveSpawned >= this.waveBudget * 0.45) {
       this.queenDone = true;
-      const q = this.spawnEnemy(stageDef(this.stageN).boss, false);
+      // Вид босса обычным зомби не заспавнить — ставим как босса и сразу делаем обычным.
+      this.allowBoss = true;
+      const q = this.spawnEnemy(stageDef(this.stageN).boss, true, undefined, false, true);
+      this.allowBoss = false;
       if (q) {
+        q.boss = false;
         q.hp = q.maxHp = 520;
         q.r = 40;
         q.speed = 46;

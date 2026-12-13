@@ -29,10 +29,16 @@ await page.evaluate(() => clearInterval(window.__kill));
 await page.waitForTimeout(8000);
 const info = await page.evaluate(() => { const s = window.__engine.sim; return { stage: s.stageN, en: s.enemies.filter((e) => e.alive).length, biome: s.biome, dprScale: window.__engine.dprScale }; });
 console.log("FRAME10", JSON.stringify(await measure()), JSON.stringify(info));
+await page.evaluate(() => { window.__engine.sim.biome = "day"; });
+await page.waitForTimeout(4000);
+console.log("FRAME10_NODARK", JSON.stringify(await measure()));
+await page.evaluate(() => { window.__engine.sim.biome = "night"; });
+await page.waitForTimeout(4000);
+console.log("FRAME10_DARK", JSON.stringify(await measure()));
 await shot(10);
 // Вертолёт: прилёт, посадка, взлёт, улёт.
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.enemyCap = 0; s.beginHeli(); });
+await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.enemyCap = 0; s.phase = "clear"; s.beginHeli(); });
 for (let k = 0; k < 16; k++) { await page.waitForTimeout(650); console.log("HELI", k, await page.evaluate(() => { const h = window.__engine.sim.heli; return h ? JSON.stringify({ st: h.stage, x: Math.round(h.x), y: Math.round(h.y), alt: +h.alt.toFixed(2), pitch: +h.pitch.toFixed(2), face: +h.face.toFixed(2) }) : "none"; })); await shot(100 + k); }
 console.log("ERRORS", errors.length, errors.slice(0, 3).join(" | "));
 await browser.close();
