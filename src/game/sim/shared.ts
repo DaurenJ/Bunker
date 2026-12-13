@@ -158,6 +158,14 @@ export type Enemy = {
   dance?: number;
   /** Сколько секунд подряд далеко от героя (страховка от застрявших). */
   away?: number;
+  /** Вожак держит его над головой (сколько ещё) / зомби летит, брошенный Вожаком. */
+  held?: number;
+  thrown?: { t: number; dur: number; sx: number; sy: number; tx: number; ty: number; h: number; z0: number };
+  /** Высота над землёй и вращение (держат, летит). */
+  lift?: number;
+  spin?: number;
+  /** Вожак: до следующего броска. */
+  throwCd?: number;
   /** Смешная шапка (1..8, 0 — нет): конус, ведро, кастрюля, корона, уточка, колпак, круг, фольга. */
   hat?: number;
   lx?: number;

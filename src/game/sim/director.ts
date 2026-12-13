@@ -184,6 +184,15 @@ export const directorMethods = {
           this.startWave(2);
           return;
         }
+        // Под конец города — Вожак со стаей: швыряет зомби в героя. Пока жив — к машине не уйти.
+        if (!this.ending && this.cityBoss === 0) {
+          this.cityBoss = 1;
+          if (this.spawnSideBoss("elite", "Вожак", 0.32)) return;
+        }
+        if (this.cityBoss === 1) {
+          if (this.sideBoss && this.sideBoss.alive) return;
+          this.cityBoss = 2;
+        }
         // Перед отъездом машину надо починить: пробито колесо.
         if (!this.ending && this.parkFix < 0) {
           this.startParkFix(events);
@@ -537,6 +546,8 @@ export const directorMethods = {
   /** Туннель зачищен, но бензин на нуле: слить у брошенной машины внизу и залить в свою. Зомби лезут снизу. */
   startTunnelHold(this: Sim, events: SimEvent[]): void {
     this.storyEvent("siphon");
+    // Пока герой возится с бензином и бульдозером — из темноты выходит Тень и мешает.
+    this.spawnSideBoss("howler", "Тень", 0.42);
     const car = this.tunnelCar;
     const cy = car ? car.y : 0;
     // Брошенная машина ниже нашей, не у самого въезда.

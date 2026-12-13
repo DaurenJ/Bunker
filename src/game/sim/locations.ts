@@ -101,6 +101,8 @@ export const locationsMethods = {
 
   /** Туннель зачищен: сесть в ту же машину и уехать. */
   beginTunnelLeave(this: Sim): void {
+    // Тень не догнала — уходит в темноту.
+    if (this.sideBoss && this.sideBoss.kind === "howler") this.dropSideBoss();
     if (this.arrival) return;
     if (!this.tunnelCar) this.tunnelCar = { x: 0, y: 188, ang: -Math.PI / 2 };
     this.bunkerWait = false;
