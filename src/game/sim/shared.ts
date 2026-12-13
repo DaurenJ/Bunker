@@ -451,7 +451,11 @@ export type Remain = {
   /** Рывок в босса при его пробуждении. */
   rush: boolean;
   seed: number;
+  /** Какие зомби слиплись в этот ком (вид, наряд, цвет) — их тела и видны. */
+  bodies: BlobBody[];
 };
+/** Тело зомби в сгустке/боссе «Сгусток»: каким он был при жизни. */
+export type BlobBody = { kind: string; look?: string; army?: boolean; skin: number; seed: number };
 /** Тело убитого зомби: красиво падает, лежит и тает. Только для вида, на игру не влияет. */
 export type Corpse = {
   alive: boolean;
