@@ -29,10 +29,14 @@ await page.evaluate(() => {
     // Добиваем зомби на экране честным уроном (чтобы срабатывали счётчики и смерть босса).
     for (const e of s.enemies) {
       if (!e.alive) continue;
-      if (Math.abs(e.x - p.x) < 480 && Math.abs(e.y - p.y) < 820) { s.hurtEnemy(e, 99999, e.x, e.y, [], false); window.__bot.kills++; }
+      const car = s.tunnelCar;
+      const nearCar = s.convoy && car && Math.abs(e.x - car.x) < 520 && Math.abs(e.y - car.y) < 700;
+      if (nearCar || (Math.abs(e.x - p.x) < 480 && Math.abs(e.y - p.y) < 820)) { s.hurtEnemy(e, 99999, e.x, e.y, [], false); window.__bot.kills++; }
     }
     // Есть задание — идём к нему (прямо на точку).
     if (s.task && !s.heroHidden) { p.x = s.task.x + 10; p.y = s.task.y + 24; window.__bot.tp++; }
+    // Сопровождаем машину по полю.
+    else if (s.convoy && s.tunnelCar && !s.heroHidden) { p.x = s.tunnelCar.x + 50; p.y = s.tunnelCar.y + 40; }
   }, 250);
 });
 const t0 = Date.now();
