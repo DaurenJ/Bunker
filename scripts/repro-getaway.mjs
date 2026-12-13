@@ -30,7 +30,7 @@ await page.evaluate(() => {
     // Последнее сердце — «спасли» (считаем), чтобы пройти до конца.
     if (p.alive && !p.dying && p.hp <= p.maxHp / 3 + 0.01) { p.hp = p.maxHp; W.saves++; }
     if (s.stageN !== W.stage) {
-      W.stats.push({ stage: W.stage, sec: Math.round((performance.now() - W.t0) / 1000), hurts: W.hurts, saves: W.saves, carSaves: W.carSaves || 0, src: W.src });
+      W.stats.push({ stage: W.stage, lvl: s.level ?? s.player.level ?? null, budget: s.waveBudget, spawned: s.waveSpawned, sec: Math.round((performance.now() - W.t0) / 1000), hurts: W.hurts, saves: W.saves, carSaves: W.carSaves || 0, src: W.src });
       W.stage = s.stageN; W.t0 = performance.now(); W.hurts = 0; W.saves = 0; W.carSaves = 0; W.src = {};
     }
     // Управление: держим зомби на дистанции стрельбы, идём к заданию, охраняем машину.
