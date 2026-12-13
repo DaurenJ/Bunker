@@ -19,6 +19,6 @@ await page.waitForTimeout(4000);
 // Вертолёт: прилёт, посадка, взлёт, улёт.
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 await page.evaluate(() => { const s = window.__engine.sim; for (const e of s.enemies) e.alive = false; s.enemyCap = 0; s.phase = "clear"; s.beginHeli(); });
-for (let k = 0; k < 18; k++) { await page.waitForTimeout(450); console.log("HELI", k, await page.evaluate(() => { const h = window.__engine.sim.heli; return h ? JSON.stringify({ st: h.stage, x: Math.round(h.x), y: Math.round(h.y), alt: +h.alt.toFixed(2), pitch: +h.pitch.toFixed(2), face: +h.face.toFixed(2), vx: Math.round(h.vx), vy: Math.round(h.vy) }) : "none"; })); await shot(100 + k); }
+for (let k = 0; k < 18; k++) { await page.waitForTimeout(450); console.log("HELI", k, await page.evaluate(() => { const h = window.__engine.sim.heli; const g = window.__engine; const c = g.cam; const W = innerWidth, H = innerHeight; const scr = h ? [Math.round(W / 2 + (h.x - c.x) * c.zoom), Math.round(H / 2 + (h.y - h.alt * 120 - c.y) * c.zoom), +c.zoom.toFixed(3)] : null; return h ? JSON.stringify({ scr, st: h.stage, x: Math.round(h.x), y: Math.round(h.y), alt: +h.alt.toFixed(2), pitch: +h.pitch.toFixed(2), face: +h.face.toFixed(2), vx: Math.round(h.vx), vy: Math.round(h.vy) }) : "none"; })); await shot(100 + k); }
 console.log("ERRORS", errors.length, errors.slice(0, 3).join(" | "));
 await browser.close();
