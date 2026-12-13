@@ -392,6 +392,13 @@ export const projectilesMethods = {
         b.alive = false;
         continue;
       }
+      // Туннель: плевок зомби бьётся о бульдозер целиком (он высокий — кабина закрывает и того, кто стоит за ней)
+      // и о брошенные машины у стен — за ними можно спрятаться.
+      if (this.tunnel && !b.friend && this.tunnelShield(b.x, b.y, b.r)) {
+        this.burst(b.x, b.y, 4, 180, 240, 90, 0.25, 60);
+        b.alive = false;
+        continue;
+      }
       if (b.friend && b.kind !== 3 && b.kind !== 4 && b.kind !== 5 && b.kind !== 7 && this.hitScenery(b.x, b.y, b.r, 8 + b.dmg * 0.22)) {
         if (b.pierce > 0) b.pierce -= 1;
         else {
