@@ -685,6 +685,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
   const my = (vy0 + vy1) / 2;
   const waterSeen = !(dry(vx0, vy0) && dry(vx1, vy0) && dry(vx0, vy1) && dry(vx1, vy1) && dry(mx, vy0) && dry(mx, vy1) && dry(vx0, my) && dry(vx1, my));
   (window as any).__ws = ((window as any).__ws || 0) + (waterSeen ? 1 : 0); (window as any).__wv = [vx0, vy0, vx1, vy1, r, m.a, m.d, W, H].map(Math.round);
+  const __a = performance.now();
   if (waterSeen) {
     const lw = Math.max(1, Math.ceil(W / 2));
     const lh = Math.max(1, Math.ceil(H / 2));
@@ -714,6 +715,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
     ctx.drawImage(waterLayer, 0, 0, W, H);
     ctx.setTransform(m);
   }
+  ctx.getImageData(0, 0, 1, 1); const __w = window as any; const __r = __w.__rt || (__w.__rt = {}); __r["s.water"] = (__r["s.water"] || 0) + performance.now() - __a; const __b = performance.now();
   const beach = shorePic("beach");
   const cliffIm = shorePic("cliff");
   if (beach && cliffIm) {
@@ -733,6 +735,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
         ctx.globalAlpha = 1;
       }
     }
+    ctx.getImageData(0, 0, 1, 1); __r["s.strips"] = (__r["s.strips"] || 0) + performance.now() - __b;
     // Мелочи на берегу.
     const props = shorePic("props");
     if (props) {
