@@ -99,12 +99,13 @@ export function drawCat(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   const c = sim.cat;
   const pic = pics.cat;
   if (!c || !pic) return;
-  const f = Math.floor(c.t * 14) % CAT.length;
+  // Сидит и дразнит — замирает и смотрит на толпу.
+  const f = c.stop > 0 ? 0 : Math.floor(c.t * 14) % CAT.length;
   ctx.fillStyle = "rgba(0,0,0,0.25)";
   ctx.beginPath();
   ctx.ellipse(c.x, c.y, 22, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  cell(ctx, pic, CAT[f]!, c.x, c.y + 2, 0.42, c.vx < 0);
+  cell(ctx, pic, CAT[f]!, c.x, c.y + 2 - (c.stop > 0 ? Math.abs(Math.sin(t * 8)) * 5 : 0), 0.42, c.stop > 0 ? c.vx > 0 : c.vx < 0);
 }
 
 export const sneezeReady = () => !!pics.sneeze;

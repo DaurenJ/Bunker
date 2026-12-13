@@ -8,12 +8,13 @@ import { stageDef } from "../stages";
 // — перед боссом пробегает рыжий кот, и зомби на пару секунд бегут за ним.
 
 export type Pigeon = { x: number; y: number; z: number; vx: number; vy: number; fly: number; t: number; peck: number; gift: boolean; alive: boolean };
-export type Cat = { x: number; y: number; vx: number; t: number };
+/** stop — сколько ещё сидит и дразнит зомби посреди экрана (с); stopped — уже останавливался. */
+export type Cat = { x: number; y: number; vx: number; t: number; y0: number; stop: number; stopped: boolean };
 
 /** Сколько длится анимация с каской (с). */
 export const KNOCK_TIME = 1.4;
 const KNOCK_CD = 14;
-const CAT_SPEED = 340;
+const CAT_SPEED = 230;
 /** «А… а-а…» перед чихом (с). */
 export const SNEEZE_WIND = 0.75;
 const SNEEZE_R = 190;
@@ -131,17 +132,29 @@ export const funMethods = {
       }
       if (g.fly > 5) g.alive = false;
     }
-    // Кот перед боссом.
+    // Кот перед боссом: пробегает, посреди экрана садится и дразнит («МЯУ!»), потом удирает — толпа за ним.
     const c = this.cat;
     if (c) {
       c.t += dt;
-      c.x += c.vx * dt;
-      if (c.t > 0.3 && c.t - dt <= 0.3) this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
-      if (c.t > 0.9 && c.t - dt <= 0.9) {
-        const z = this.enemies.find((e) => e.alive && !e.boss && Math.hypot(e.x - c.x, e.y - c.y) < 400);
+      if (c.stop > 0) {
+        c.stop -= dt;
+        if (c.stop <= 0) this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+      } else {
+        c.x += c.vx * dt * (c.stopped ? 1.5 : 1);
+        c.y = c.y0 + Math.sin(c.t * 3.2) * 26;
+        if (!c.stopped && (c.x - p.x) * Math.sign(c.vx) > 150) {
+          c.stopped = true;
+          c.stop = 1.1;
+          this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+        }
+      }
+      if (c.t > 0.4 && c.t - dt <= 0.4) this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+      // Несколько зомби кричат «КИСА!».
+      if (Math.floor(c.t / 0.7) !== Math.floor((c.t - dt) / 0.7)) {
+        const z = this.enemies.find((e) => e.alive && !e.boss && (e.catT ?? 0) > 0 && this.rng() < 0.5);
         if (z) this.pop(z.x, z.y - z.r * 3, KITTY, KITTY_EN);
       }
-      if (c.t > 3.6) this.cat = null;
+      if (Math.abs(c.x - p.x) > 900 || c.t > 9) this.cat = null;
     }
   },
 
@@ -182,7 +195,8 @@ export const funMethods = {
   catRun(this: Sim): void {
     const p = this.player;
     const dir = this.rng() < 0.5 ? 1 : -1;
-    this.cat = { x: p.x - dir * 520, y: p.y + 70 + (this.rng() - 0.5) * 60, vx: dir * CAT_SPEED, t: 0 };
+    const y = p.y + 210 + (this.rng() - 0.5) * 50;
+    this.cat = { x: p.x - dir * 520, y, y0: y, vx: dir * CAT_SPEED, t: 0, stop: 0, stopped: false };
   },
 };
 
