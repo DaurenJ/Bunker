@@ -82,7 +82,7 @@ function burntSprite(type: PropType, r: [number, number, number, number]): HTMLC
 }
 
 /** Рисует машину в (x, y) — центр её места на земле. false — картинки нет. */
-export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: number, isBurnt: boolean, fx2?: { lift?: number; roll?: number; squash?: number; jig?: number; tilt?: number }): boolean {
+export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: number, isBurnt: boolean, fx2?: { lift?: number; roll?: number; squash?: number; jig?: number; tilt?: number; stain?: number }): boolean {
   if (!img) return false;
   const pk = pick(type, ang);
   if (!pk) return false;
@@ -99,6 +99,19 @@ export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: n
   // Тень остаётся на земле и съёживается, когда машина в воздухе.
   const sh = 1 / (1 + lift / 70);
   ctx.save();
+  // Под частью брошенных машин — масляное пятно (не у летящих и не у той, что едет).
+  const seed = fx2?.stain ?? 1;
+  if (seed < 0.45) {
+    const ox = (seed - 0.22) * fx * 1.6;
+    ctx.fillStyle = "rgba(14,12,18,0.42)";
+    ctx.beginPath();
+    ctx.ellipse(x + ox, y + fy * 0.5 + 6, 12 + seed * 30, 5 + seed * 10, seed * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(120,140,190,0.12)";
+    ctx.beginPath();
+    ctx.ellipse(x + ox - 3, y + fy * 0.5 + 4, 5 + seed * 12, 2 + seed * 3, seed * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = `rgba(10,10,8,${(0.34 * sh).toFixed(3)})`;
   ctx.beginPath();
   ctx.ellipse(x + 3, y + 3, (fx + 4) * sh, (fy + 5) * sh, 0, 0, Math.PI * 2);
@@ -110,7 +123,10 @@ export function drawCar34(ctx: Ctx, type: PropType, x: number, y: number, ang: n
   const sq = fx2?.squash ?? 0;
   if (sq) ctx.scale(1 + sq * 0.6, 1 - sq);
   ctx.translate(0, -h / 2);
-  const roll = (fx2?.roll ?? 0) + (fx2?.tilt ?? 0);
+  // Нарисованных видов 8 (через 45°); остаток угла — лёгким наклоном картинки, чтобы машины не стояли «по линейке».
+  const resid = ang - Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+  const askew = Math.max(-0.16, Math.min(0.16, resid * 0.6));
+  const roll = (fx2?.roll ?? 0) + (fx2?.tilt ?? 0) + askew;
   if (roll) ctx.rotate(roll);
   ctx.scale(flip, 1);
   if (isBurnt) ctx.drawImage(burntSprite(type, r), -w / 2, -h / 2, w, h);

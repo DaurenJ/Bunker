@@ -122,14 +122,16 @@ export const TUNNEL_PARKED: { type: PropType; x: number; y: number; ang: number;
     // Глубже некоторые стоят наискосок — бросили как попало, носом в стену.
     const slant = deep && (type === "sedan" || type === "hatch" || type === "suv") && rnd() < 0.5;
     const up = rnd() < 0.7;
-    const ang = slant ? (up ? -Math.PI / 2 + side * 0.8 : Math.PI / 2 - side * 0.8) : up ? -Math.PI / 2 : Math.PI / 2;
+    // Ровно вдоль стены никто не паркуется: небольшой перекос и разный отступ.
+    const skew = (rnd() - 0.5) * 0.22;
+    const ang = (slant ? (up ? -Math.PI / 2 + side * 0.8 : Math.PI / 2 - side * 0.8) : up ? -Math.PI / 2 : Math.PI / 2) + skew;
     const len = SPEC_LEN[type] ?? 106;
-    const x = side * (slant ? 98 : 110);
+    const x = side * (slant ? 98 : 104 + rnd() * 10);
     out.push({ type, x, y: y + (slant ? 0 : len * 0.12), ang, hazard: !slant && rnd() < 0.35 });
     // Иногда — и на другой стороне рядом, но середина остаётся открытой.
     if (deep && rnd() < 0.25) {
       const t2 = kinds[Math.floor(rnd() * 8)]!;
-      out.push({ type: t2, x: -side * 110, y: y + 60 + rnd() * 50, ang: rnd() < 0.6 ? -Math.PI / 2 : Math.PI / 2, hazard: rnd() < 0.3 });
+      out.push({ type: t2, x: -side * (104 + rnd() * 10), y: y + 60 + rnd() * 50, ang: (rnd() < 0.6 ? -Math.PI / 2 : Math.PI / 2) + (rnd() - 0.5) * 0.2, hazard: rnd() < 0.3 });
     }
     side = rnd() < 0.7 ? -side : side;
   }
