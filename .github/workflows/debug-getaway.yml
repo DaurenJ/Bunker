@@ -19,4 +19,4 @@ jobs:
       - run: |
           npx vite preview --config playables/vite.config.ts > preview.log 2>&1 &
           sleep 6
-          node scripts/repro-getaway.mjs
+          node scripts/check-playables.mjs
