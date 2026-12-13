@@ -731,9 +731,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
   const mx = (vx0 + vx1) / 2;
   const my = (vy0 + vy1) / 2;
   const waterSeen = !(dry(vx0, vy0) && dry(vx1, vy0) && dry(vx0, vy1) && dry(vx1, vy1) && dry(mx, vy0) && dry(mx, vy1) && dry(vx0, my) && dry(vx1, my));
-  (window as any).__ws = ((window as any).__ws || 0) + (waterSeen ? 1 : 0); (window as any).__wv = [vx0, vy0, vx1, vy1, r, m.a, m.d, W, H].map(Math.round);
-  const OFF = (window as any).__off || {};
-  if (waterSeen && !OFF.water) {
+  if (waterSeen) {
     // Где на экране вода: сетка проб, рамка вокруг мокрых клеток — заливаем и переносим только её.
     const GX = 8;
     const GY = 14;
@@ -800,7 +798,6 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
   }
   const beach = shorePic("beach");
   const cliffIm = shorePic("cliff");
-  if (OFF.strips) { ctx.restore(); return; }
   if (beach && cliffIm) {
     // Полоса берега неподвижна: рисуем её кусками в запас (картинки по 512×512) и дальше только копируем.
     // Раньше каждый кадр — десятки повёрнутых картинок вдоль кромки.

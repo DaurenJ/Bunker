@@ -86,7 +86,7 @@ export function renderWorld(
   drawForts(ctx, sim);
   drawRMarks(ctx, sim, t);
   drawPeels(ctx, sim, t);
-  if (!((window as any).__off || {}).enemies) drawEnemies(ctx, sim, t);
+  drawEnemies(ctx, sim, t);
   drawGagFx(ctx, sim, t);
   drawPigeons(ctx, sim, t);
   drawCat(ctx, sim, t);
@@ -121,7 +121,7 @@ export function renderWorld(
   drawOrbit(ctx, sim, t, 1);
   drawQuakeWave(ctx, sim);
   drawBolts(ctx, sim);
-  if (!((window as any).__off || {}).particles) drawParticles(ctx, sim);
+  drawParticles(ctx, sim);
   drawFloaters(ctx, sim);
   drawGulls(ctx, sim, t);
   drawPops(ctx, sim);
@@ -146,7 +146,7 @@ export function renderWorld(
     ctx.restore();
   }
   else drawWeather(ctx, w, h, wx, lightningAt(sim.stageN, sim.stageT, wx.storm), sim.light, cam.x, cam.y, zoom, t, reduced, !sim.indoors && !sim.ship);
-  if (!((window as any).__off || {}).grade) drawGrade(ctx, sim, cam, w, h, t, reduced);
+  drawGrade(ctx, sim, cam, w, h, t, reduced);
   drawScreenFx(ctx, sim, w, h, t, reduced);
   // Приезд на поле: пока земля готовится — чёрный экран, потом мягко проявляется.
   const now = performance.now();

@@ -12,7 +12,6 @@ import { drawBridge } from "./bridge";
 
 // Основной слой поля
 export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: number, h: number, zoom: number, dpr = 1) {
-  const OFF = (window as any).__off || {};
   const tile = 320;
   const nowS = performance.now() / 1000;
   const vw = w / zoom + tile * 2;
@@ -40,9 +39,9 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     return;
   }
   if (sim.tunnel) {
-    if (!OFF.tunnel) drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open);
+    drawTunnel(ctx, sim.fixT, sim.bunkerWait, nowS, sim.dozer.open);
     drawGraffiti(ctx, sim, x0, y0, x1, y1);
-    if (!OFF.jam) drawTunnelJam(ctx, sim, nowS);
+    drawTunnelJam(ctx, sim, nowS);
     return;
   }
   if (sim.ship) {
@@ -100,7 +99,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ride = sim.arrival;
   const car = sim.tunnelCar;
   const warm = ride && car && ride.where === "field" ? (ride.stage === "drive" ? Math.max(0, car.y - 230) : 0) : -1;
-  if (!OFF.ground) sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm, baseArt);
+  sim.groundWait = paintStaticGround(ctx, sim, fl, ft, fr, fb, zoom * dpr, warm, baseArt);
   if (sim.groundMix < 0.98) {
     // Смена вида земли между уровнями: старая основа тает поверх новой.
     ctx.save();
@@ -109,7 +108,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     ctx.restore();
   }
   drawPonds(ctx, sim);
-  if (!OFF.grass) paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
+  paintLiveGrass(ctx, sim.ground, nowS, fl, ft, fr, fb, blocked, `${groundKey}|${Math.round(ARENA * sim.zoneR)}`);
   if (nearView(sim, BUNKER_X, BUNKER_Y)) {
     const live = sim.turrets.find((tu) => tu.alive);
     const own = sim.weapons.find((wp) => wp.id === "turret");
@@ -123,10 +122,10 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
       leaving: sim.exitWalk > 0 || sim.arrival?.stage === "door",
     });
   }
-  if (!OFF.scenery) drawScenery(ctx, sim);
+  drawScenery(ctx, sim);
   // Поле — остров: вокруг вода, с юга мост (на уровне с машиной его взрывают).
-  if (!OFF.shore) drawShore(ctx, sim, ARENA, nowS);
-  if (!OFF.bridge) drawBridge(ctx, sim, ft, fb, nowS);
+  drawShore(ctx, sim, ARENA, nowS);
+  drawBridge(ctx, sim, ft, fb, nowS);
   if (sim.zoneR < 0.995) {
     const r = ARENA * sim.zoneR;
     fillOutsideZone(ctx, r, "rgba(168, 32, 22, 0.34)");
