@@ -42,7 +42,7 @@ const LAUGH_EN = ["HEH-HEH!", "GOTCHA!", "BOO!"];
 /** Радиус приземления Вожака. */
 const LEAP_R = 120;
 /** Сколько Вожак целится перед прыжком и сколько летит (с). */
-const LEAP_AIM = 0.95;
+const LEAP_AIM = 1.15;
 const LEAP_AIR = 0.55;
 
 export const bossMethods = {
@@ -233,7 +233,7 @@ export const bossMethods = {
     // Кружит вокруг героя на расстоянии; в начале круга зовёт стаю.
     if (e.seq === 0 && e.cd <= 0) {
       e.cd = 999;
-      const n = rage ? 5 : 3;
+      const n = rage ? 3 : 2;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
         this.spawnEnemy("dart", false, { x: e.x + Math.cos(a) * 70, y: e.y + Math.sin(a) * 50 }, false, true);
@@ -321,7 +321,7 @@ export const bossMethods = {
     const d = Math.hypot(p.x - b.x, p.y - b.y);
     if (b.cd > 0 || held || !p.alive || d > 720) return false;
     b.seq += 1;
-    b.cd = b.hp < b.maxHp * 0.5 ? 5.5 : 7.5;
+    b.cd = b.hp < b.maxHp * 0.5 ? 7 : 9;
     if (b.seq % 2 === 1) {
       // Прыжок на героя (с упреждением): кольцо на месте приземления.
       const tx = p.x + p.vx * 0.5;

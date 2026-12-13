@@ -18,7 +18,8 @@ export const CARD: Record<string, { name: L; desc: L }> = {
 // в картах только гранаты и турель. Описания остались в CARD — для старых сохранений.
 export const CARD_CAP: Record<string, number> = {};
 
-export const WAVE_BUDGET = [26, 28, 24, 26, 32, 46, 40, 44, 40, 38, 48, 44];
+// Баланс по прогонам бота (4 прохода): поле с машиной (4) было тяжелее поздних уровней — легче; 9 и 10 почти без урона — плотнее.
+export const WAVE_BUDGET = [26, 28, 24, 22, 32, 46, 40, 44, 46, 44, 48, 44];
 
 export function waveBudget(stage: number) {
   return WAVE_BUDGET[Math.min(WAVE_BUDGET.length, Math.max(1, stage)) - 1] ?? 36;

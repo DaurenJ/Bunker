@@ -187,7 +187,7 @@ export const directorMethods = {
         // Под конец города — Вожак со стаей: швыряет зомби в героя. Пока жив — к машине не уйти.
         if (!this.ending && this.cityBoss === 0) {
           this.cityBoss = 1;
-          if (this.spawnSideBoss("elite", "Вожак", 0.32)) return;
+          if (this.spawnSideBoss("elite", "Вожак", 0.25)) return;
         }
         if (this.cityBoss === 1) {
           if (this.sideBoss && this.sideBoss.alive) return;
