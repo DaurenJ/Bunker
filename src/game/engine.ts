@@ -893,7 +893,8 @@ export class PulsarEngine {
     const p = this.focus();
     const short = Math.min(this.canvas.width, this.canvas.height) / this.dpr;
     const phone = this.canvas.height > this.canvas.width * 1.3;
-    const span = (this.sim.tunnel ? 400 : this.sim.ship ? 420 : CAM_SPAN) * (phone && this.mode === "play" ? 0.86 : 1);
+    // В игре камера чуть дальше (+5% обзора).
+    const span = (this.sim.tunnel ? 400 : this.sim.ship ? 420 : CAM_SPAN) * (phone && this.mode === "play" ? 0.86 : 1) * (this.mode === "play" ? 1.05 : 1);
     const wantZoom = Math.max(1, short) / span;
     // Лёгкий «удар» зоомом при взрывах и убийстве босса.
     const punch = reduced ? 0 : Math.min(0.06, this.sim.punch * 0.05);

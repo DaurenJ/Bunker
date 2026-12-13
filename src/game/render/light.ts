@@ -144,8 +144,11 @@ export function drawGrade(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: num
   if (sim.attract || sim.indoors) return;
   // Закатной красно-оранжевой окраски экрана больше нет: мешала смотреть.
   if (gradeK < 0.01) return;
-  const pw = Math.max(1, Math.ceil(w / 2));
-  const ph = Math.max(1, Math.ceil(h / 2));
+  // Темнота — один слой в четверть разрешения (она плавная) и одно наложение на экран.
+  // Раньше было три полноэкранных прохода (с «умножением») — на телефоне ночью это и тормозило.
+  const Q = 4;
+  const pw = Math.max(1, Math.ceil(w / Q));
+  const ph = Math.max(1, Math.ceil(h / Q));
   if (!gradeLayer || gradeLayer.width !== pw || gradeLayer.height !== ph) {
     gradeLayer = document.createElement("canvas");
     gradeLayer.width = pw;
@@ -154,42 +157,40 @@ export function drawGrade(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: num
   const g = gradeLayer.getContext("2d");
   if (!g) return;
   const p = sim.player;
-  const sx = (w / 2 + (p.x - cam.x) * cam.zoom) / 2;
-  const sy = (h / 2 + (p.y - 14 - cam.y) * cam.zoom) / 2;
+  const sx = (w / 2 + (p.x - cam.x) * cam.zoom) / Q;
+  const sy = (h / 2 + (p.y - 14 - cam.y) * cam.zoom) / Q;
   const flick = reduced ? 1 : 1 + Math.sin(t * 7.3) * 0.012 + Math.sin(t * 13.1) * 0.008;
   const r0 = Math.min(pw, ph) * 0.2 * flick;
   const r1 = Math.min(pw, ph) * 0.62 * flick;
   g.globalCompositeOperation = "source-over";
   g.clearRect(0, 0, pw, ph);
-  g.fillStyle = "rgba(6,10,26,0.8)";
+  // Холодная ночная синь; у героя не до конца прозрачная — лунный оттенок остаётся и рядом с ним.
+  g.fillStyle = "rgba(8,12,32,0.86)";
   g.fillRect(0, 0, pw, ph);
   g.globalCompositeOperation = "destination-out";
   const hole = g.createRadialGradient(sx, sy, r0, sx, sy, r1);
-  hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.5, "rgba(0,0,0,0.55)");
+  hole.addColorStop(0, "rgba(0,0,0,0.7)");
+  hole.addColorStop(0.5, "rgba(0,0,0,0.4)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = hole;
   g.beginPath();
   g.arc(sx, sy, r1, 0, Math.PI * 2);
   g.fill();
   ctx.save();
-  // Холодный лунный оттенок всего кадра.
-  ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.5 * gradeK;
-  ctx.fillStyle = "#5a6c9e";
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = gradeK;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(gradeLayer, 0, 0, w, h);
-  // Тёплое пятно фонаря у героя.
+  // Тёплое пятно фонаря у героя — только в квадрате вокруг него, не на весь экран.
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.16 * gradeK;
-  const warm = ctx.createRadialGradient(sx * 2, sy * 2, 0, sx * 2, sy * 2, r1 * 1.2);
+  ctx.globalAlpha = 0.14 * gradeK;
+  const wx = sx * Q;
+  const wy = sy * Q;
+  const wr = r1 * Q * 0.75;
+  const warm = ctx.createRadialGradient(wx, wy, 0, wx, wy, wr);
   warm.addColorStop(0, "#ffb060");
   warm.addColorStop(1, "rgba(255,150,60,0)");
   ctx.fillStyle = warm;
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
   ctx.restore();
 }
 
