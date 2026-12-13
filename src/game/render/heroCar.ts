@@ -297,7 +297,7 @@ let heliFaceLeft = false;
 let heliLastX = 0;
 
 /** Корпус и винт. (x, y) — земля у двери, lift — высота над землёй, rotor — угол лопастей. false — картинки не готовы. */
-export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, lift = 0): boolean {
+export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, lift = 0, pose?: { pitch: number; face: number }): boolean {
   if (!heliBody || !heliRotor) return false;
   // Нос туда, куда летит (по горизонтали).
   const dx = x - heliLastX;
@@ -305,9 +305,18 @@ export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number,
   heliLastX = x;
   const w = HELI_LEN;
   const h = (heliBody.height / heliBody.width) * w;
-  const sx = heliFaceLeft ? -1 : 1;
+  // Разворот: face от −1 до 1 (через узкий «вид в торец»), иначе — по последнему сдвигу.
+  const face = pose ? (Math.abs(pose.face) < 0.18 ? 0.18 * (pose.face < 0 ? -1 : 1) : pose.face) : heliFaceLeft ? -1 : 1;
+  const sx = face;
   ctx.save();
   ctx.translate(x, y + 26 - lift);
+  // Наклон носа вокруг втулки винта: летит — нос вниз, тормозит — вверх.
+  if (pose && pose.pitch) {
+    const py = -h * SKID_Y + h * 0.5;
+    ctx.translate(0, py);
+    ctx.rotate(pose.pitch * (face >= 0 ? 1 : -1));
+    ctx.translate(0, -py);
+  }
   ctx.scale(sx, 1);
   ctx.drawImage(heliBody, -w * DOOR_X, -h * SKID_Y, w, h);
   // Винт: диск в перспективе (сплющен по высоте), два смазанных положения лопастей.

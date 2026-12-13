@@ -1,67 +1,42 @@
-// Временная проверка: бот проходит все уровни подряд (бессмертный, сам выбирает улучшения, идёт к заданиям).
+// Профиль: кадры на уровнях 8, 9, 10 при замедленном в 4 раза процессоре; самые тяжёлые функции на 9-м.
 import { chromium } from "playwright";
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "ru-RU" });
+const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true, locale: "ru-RU" });
 const errors = [];
-page.on("pageerror", (e) => errors.push("pageerror: " + (e.stack || e.message).slice(0, 600)));
-page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text().slice(0, 300)); });
+page.on("pageerror", (e) => errors.push(e.message));
 await page.goto("http://127.0.0.1:8080/");
 await page.evaluate(() => { localStorage.setItem("bunker.prologue", "1"); });
 await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
+const cdp = await page.context().newCDPSession(page);
+await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 45 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
-await page.evaluate(() => {
-  const g = window.__engine;
-  g.startRun(true);
-  window.__store.getState().setScreen("playing");
-  const s = g.sim;
-
-  // Игра в 3 раза быстрее.
-  const st = s.step.bind(s);
-  s.step = (dt, a) => st(dt, a).concat(st(dt, a), st(dt, a));
-  window.__bot = { picks: 0, kills: 0, tp: 0 };
-  setInterval(() => {
-    const s = window.__engine.sim;
-    const store = window.__store.getState();
-    if (store.screen === "levelup") { window.__engine.pick(0); window.__bot.picks++; }
-    const p = s.player;
-    p.hp = p.maxHp;
-    // Добиваем зомби на экране честным уроном (чтобы срабатывали счётчики и смерть босса).
-    for (const e of s.enemies) {
-      if (!e.alive) continue;
-      const car = s.tunnelCar;
-      const nearCar = s.convoy && car && Math.abs(e.x - car.x) < 520 && Math.abs(e.y - car.y) < 700;
-      if (nearCar || (Math.abs(e.x - p.x) < 480 && Math.abs(e.y - p.y) < 820)) { s.hurtEnemy(e, 99999, e.x, e.y, [], false); window.__bot.kills++; }
-    }
-    // Есть задание — идём к нему (прямо на точку).
-    if (s.task && !s.heroHidden) { p.x = s.task.x + 10; p.y = s.task.y + 24; window.__bot.tp++; }
-    // Сопровождаем машину по полю.
-    else if (s.convoy && s.tunnelCar && !s.heroHidden) { p.x = s.tunnelCar.x + 50; p.y = s.tunnelCar.y + 40; }
-  }, 250);
-});
-const t0 = Date.now();
-let lastStage = -1, lastKey = "", sameSince = Date.now(), shotN = 0, stuckShots = 0;
-while (Date.now() - t0 < 38 * 60 * 1000) {
-  await page.waitForTimeout(4000);
-  let st;
-  try {
-    st = await page.evaluate(() => {
-      const s = window.__engine.sim; const store = window.__store.getState(); const p = s.player;
-      const loc = s.street ? "city" : s.tunnel ? "tunnel" : s.ship ? "ship" : s.indoors ? "indoors" : s.bridgePhase > 0 ? "bridge" + s.bridgePhase : "field";
-      return { stage: s.stageN, phase: s.phase, loc, screen: store.screen, task: s.task ? [Math.round(s.task.x), Math.round(s.task.y), +(s.task.prog || 0).toFixed(2)] : null, goal: s.objectiveText ? String(JSON.stringify(s.objectiveText())).slice(0, 90) : "", en: s.enemies.filter((e) => e.alive).length, boss: s.bossAlive, hid: s.heroHidden, p: [Math.round(p.x), Math.round(p.y)], bot: window.__bot, fade: +(s.fade || 0).toFixed(2), ending: !!s.ending };
-    });
-  } catch (e) { console.log("EVAL FAIL", e.message); break; }
-  const sec = Math.round((Date.now() - t0) / 1000);
-  console.log("ST", sec, JSON.stringify(st));
-  if (st.en > 0 && st.en < 4 && sec % 20 < 4) console.log("EN", await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return JSON.stringify(s.enemies.filter((e) => e.alive).map((e) => ({ k: e.kind, look: e.look, x: Math.round(e.x), y: Math.round(e.y), d: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), hide: e.hide, prize: e.prize, bits: e.bits, sp: Math.round(e.speed), v: Math.round(Math.hypot(e.vx, e.vy)), gag: +(e.gag || 0).toFixed(1), fall: e.fall, dance: e.dance, stuck: e.stuckT }))); }));
-  if (st.stage !== lastStage) { lastStage = st.stage; await shot(`${++shotN}_stage${st.stage}`); }
-  const key = JSON.stringify([st.stage, st.phase, st.loc, st.task, st.goal, st.p, st.hid]);
-  if (key !== lastKey) { lastKey = key; sameSince = Date.now(); }
-  else if (Date.now() - sameSince > 60000 && stuckShots < 6) { console.log("STUCK?", sec); await shot(`${++shotN}_stuck`); stuckShots++; sameSince = Date.now(); }
-  if (st.screen === "gameover" || st.ending && st.stage >= 11 && st.phase === "cleared") { console.log("END", st.screen); await shot(`${++shotN}_end`); break; }
-  if (errors.length > 40) break;
+await page.evaluate(() => { const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing"); setInterval(() => { const p = g.sim.player; p.hp = p.maxHp; }, 200); });
+const measure = async () => page.evaluate(() => new Promise((res) => { const ts = []; let last = performance.now(); const f = (t) => { ts.push(t - last); last = t; if (ts.length < 240) requestAnimationFrame(f); else { ts.sort((a, b) => a - b); res({ avg: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1), p90: +ts[Math.floor(ts.length * 0.9)].toFixed(1), max: +ts[ts.length - 1].toFixed(1) }); } }; requestAnimationFrame(f); }));
+for (const n of [8, 9, 10]) {
+  await page.evaluate((n) => { const s = window.__engine.sim; s.intro = 0; s.startWave(n); }, n);
+  await page.waitForTimeout(9000);
+  const info = await page.evaluate(() => { const s = window.__engine.sim; return { en: s.enemies.filter((e) => e.alive).length, biome: s.biome, weather: s.weather?.kind ?? s.rain ?? null, parts: s.particles?.length, dpr: window.__engine.dpr, dprScale: window.__engine.dprScale }; });
+  const m = await measure();
+  console.log("FRAME", n, JSON.stringify(m), JSON.stringify(info));
+  await shot(n);
+  if (n === 9) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 500 });
+    await cdp.send("Profiler.start");
+    await page.waitForTimeout(5000);
+    const { profile } = await cdp.send("Profiler.stop");
+    const self = new Map();
+    const dtot = profile.timeDeltas.reduce((a, b) => a + b, 0);
+    const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+    const counts = new Map();
+    for (const s of profile.samples) counts.set(s, (counts.get(s) || 0) + 1);
+    for (const [id, c] of counts) { const nd = byId.get(id); const cf = nd.callFrame; const key = (cf.functionName || "(anon)") + " " + (cf.url.split("/").pop() || "") + ":" + cf.lineNumber; self.set(key, (self.get(key) || 0) + c); }
+    const tot = profile.samples.length;
+    const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${(100 * v / tot).toFixed(1)}% ${k}`);
+    console.log("PROFILE\n" + top.join("\n"));
+  }
 }
-await shot(`${++shotN}_final`);
-console.log("ERRORS " + errors.length + ":\n" + [...new Set(errors)].slice(0, 25).join("\n"));
+console.log("ERRORS", errors.length, errors.slice(0, 3).join(" | "));
 await browser.close();
