@@ -114,6 +114,7 @@ export const loopMethods = {
     this.stepGags(dt, events);
     this.stepFun(dt, events);
     this.stepSideBoss(dt, events);
+    this.stepBlobMoods(dt, events);
     if (this.coop) {
       for (const ally of this.allies) {
         if (!ally.connected || !ally.alive || ally.dying) continue;

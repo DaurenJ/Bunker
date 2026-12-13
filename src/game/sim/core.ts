@@ -102,6 +102,8 @@ export class Sim {
   remains: Remain[] = [];
   /** Из каких зомби слеплен босс «Сгусток». */
   blobBodies: BlobBody[] = [];
+  /** Сгусток: 0 — собран (атакует), 1 — распался, 2 — собирается; t — до смены, roll — до рывка. */
+  blobMood = { mode: 0, t: 6, roll: 3 };
 
   /** Падающие и лежащие тела убитых зомби (см. sim/corpses.ts). */
   corpses: Corpse[] = [];
