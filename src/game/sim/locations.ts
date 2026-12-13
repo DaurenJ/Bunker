@@ -124,9 +124,9 @@ export const locationsMethods = {
     this.heli = {
       stage: "in",
       t: 0,
-      // Подлетает сбоку по дуге (картинка вертолёта — вид сбоку, так он летит носом вперёд).
-      x: p.x + 46 - 1050,
-      y: p.y + 6 - 360,
+      // Подлетает сверху-справа по дуге, носом к нам (вид спереди), садится боком.
+      x: p.x + 46 + 520,
+      y: p.y + 6 - 1000,
       alt: 1,
       lx: p.x + 46,
       ly: p.y + 6,
@@ -139,8 +139,8 @@ export const locationsMethods = {
       vy: 0,
       pitch: 0,
       face: 1,
-      sx: p.x + 46 - 1050,
-      sy: p.y + 6 - 360,
+      sx: p.x + 46 + 520,
+      sy: p.y + 6 - 1000,
     };
     // Механик бежит к вертолёту от турели (или от двери бункера). Если далеко — появляется у края экрана.
     if (!this.indoors && !this.street && !this.tunnel && !this.ship) {
@@ -174,7 +174,8 @@ export const locationsMethods = {
     if (Math.abs(vx) > 25) h.face += (Math.sign(vx) - h.face) * Math.min(1, dt * 5);
     const dir = h.face >= 0 ? 1 : -1;
     // Летит вперёд — нос вниз; тормозит — нос вверх; висит — ровно.
-    const want = Math.max(-0.22, Math.min(0.2, (vx * dir) / 2600 + (ax * dir) / 9000));
+    const sp = Math.hypot(vx, vy);
+    const want = Math.max(-0.22, Math.min(0.2, (Math.abs(vx) > Math.abs(vy) ? vx * dir : sp) / 2600 + (ax * dir) / 9000));
     h.pitch += (want - h.pitch) * Math.min(1, dt * 4);
   },
 
@@ -203,8 +204,8 @@ export const locationsMethods = {
       // Дуга: сбоку и сверху к месту посадки, к концу тормозит (задирает нос).
       const u = Math.min(1, h.t / 2.6);
       const e = 1 - (1 - u) ** 3;
-      const cx = h.lx - 380;
-      const cy = h.ly - 400;
+      const cx = h.lx + 380;
+      const cy = h.ly - 420;
       const a = (1 - e) * (1 - e);
       const b = 2 * (1 - e) * e;
       const c = e * e;
@@ -273,10 +274,10 @@ export const locationsMethods = {
     } else if (h.stage === "away") {
       this.heroHidden = true;
       h.alt = 1;
-      // Разгон вперёд-вправо и вверх, носом вниз (как настоящий вертолёт).
+      // Разгон вверх по экрану и чуть вправо — хвостом к нам (вид сзади), носом вниз.
       const sp = Math.min(620, 120 + h.t * 380);
-      h.x += sp * dt;
-      h.y -= sp * 0.42 * dt;
+      h.x += sp * 0.5 * dt;
+      h.y -= sp * dt;
       p.x = h.x;
       p.y = h.y;
       p.facing = -Math.PI / 2;

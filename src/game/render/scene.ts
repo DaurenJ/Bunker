@@ -298,7 +298,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 
-export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, pose?: { pitch: number; face: number }) {
+export function drawHeli(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, pose?: { pitch: number; face: number; vx: number; vy: number; stage: string }) {
   const lift = alt * 120;
   // Тень на земле: чем выше, тем меньше и бледнее, и чуть сдвинута (солнце сбоку).
   ctx.save();
