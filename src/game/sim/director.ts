@@ -170,8 +170,13 @@ export const directorMethods = {
       this.stepParkFix(dt, events);
       return;
     }
+    // Отъезд из города уже начался — доигрываем его, что бы ни бегало вокруг (раньше живая обезьяна замораживала затемнение).
+    if (this.street && this.ending) {
+      this.stepGetaway(dt, events);
+      return;
+    }
     if (this.waveSpawned >= this.waveBudget && this.fieldClear()) {
-      for (const e of this.enemies) if (e.alive && e.bits === 1) e.alive = false;
+      for (const e of this.enemies) if (e.alive && (e.bits === 1 || e.kind === "ape")) e.alive = false;
       if (this.street) {
         if (this.stageN < 2) {
           // Передышка перед второй волной: лечение и сброс способностей, как между остальными уровнями.

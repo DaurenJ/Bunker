@@ -59,6 +59,26 @@ export const enemiesMethods = {
           ay = Math.abs(e.x - BUNKER_X) < 125 ? e.y : BUNKER_Y + (goS ? 80 : -130);
         }
       }
+      // Страховка: обычный зомби слишком долго торчит далеко от героя (застрял у края карты или за препятствием) —
+      // переносим его за край экрана рядом с героем. Иначе уровень, который ждёт «убей всех», не закончится.
+      {
+        const pl = this.player;
+        // Только когда уровень уже ждёт последних зомби, и не на мосту (там идут издалека нарочно).
+        const waiting = this.waveSpawned >= this.waveBudget && !(this.bridgePhase > 0);
+        const away = waiting && (Math.abs(e.x - pl.x) > 560 || Math.abs(e.y - pl.y) > 900);
+        e.away = away ? (e.away ?? 0) + dt : 0;
+        if (e.away > 12 && !e.boss && !e.prize && e.kind !== "ape" && !this.heroHidden) {
+          const q = this.offscreenPoint();
+          e.x = q.x;
+          e.y = q.y;
+          e.vx = 0;
+          e.vy = 0;
+          e.away = 0;
+          e.stuckT = 0;
+          e.lx = undefined;
+          e.ly = undefined;
+        }
+      }
       let fx = ax - e.x;
       let fy = ay - e.y;
       const dist = Math.hypot(fx, fy) || 1;
