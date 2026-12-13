@@ -32,5 +32,16 @@ export default defineConfig(({ command }) => ({
     modulePreload: { polyfill: false },
     assetsInlineLimit: 8192,
     sourcemap: false,
+    // YouTube советует файлы до 512 КиБ: библиотеки, логика и отрисовка — отдельными файлами.
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes("node_modules")) return "vendor";
+          if (id.includes("/src/game/sim/")) return "sim";
+          if (id.includes("/src/game/render/") || id.includes("/src/game/city/")) return "render";
+          return undefined;
+        },
+      },
+    },
   },
 }));

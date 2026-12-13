@@ -32,9 +32,19 @@ await page.addInitScript(() => {
   const fake = { game: { firstFrameReady() {}, gameReady() { window.__ready(); }, loadData: async () => "", saveData: async () => {} }, system: { isAudioEnabled: () => true, onPause() { return () => {}; }, onResume() { return () => {}; }, onAudioEnabledChange() { return () => {}; }, getLanguage: async () => "ru" }, engagement: { sendScore: async () => {} }, IN_PLAYABLES_ENV: true, SDK_VERSION: "test" };
   Object.defineProperty(window, "ytgame", { get: () => fake, set: () => {}, configurable: true });
 });
+await page.route(/youtube\.com\/game_api/, (r) => r.abort());
 await page.goto("http://127.0.0.1:8080/");
-await page.waitForTimeout(12000);
+for (let i = 0; i < 40 && readyAt === null; i++) await page.waitForTimeout(500);
+await page.waitForTimeout(1500);
 console.log("READY_MS", readyAt, "REQS", n, "INITIAL_RAW_MiB", (raw / 1048576).toFixed(2), "INITIAL_GZ_MiB", (gz / 1048576).toFixed(2));
 const shot = (await page.screenshot({ type: "jpeg", quality: 45 })).toString("base64");
 for (let i = 0; i < shot.length; i += 4000) console.log("SHOTyt:" + shot.slice(i, i + 4000));
+// Короткий бой: не упала ли игра после разбиения кода на файлы.
+const errs = [];
+page.on("pageerror", (e) => errs.push(e.message));
+await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => /играть|play/i.test(x.textContent || "")); b?.click(); });
+await page.waitForTimeout(15000);
+console.log("PLAY_ERRORS", errs.length, JSON.stringify(errs.slice(0, 5)));
+const shot2 = (await page.screenshot({ type: "jpeg", quality: 45 })).toString("base64");
+for (let i = 0; i < shot2.length; i += 4000) console.log("SHOTplay:" + shot2.slice(i, i + 4000));
 await browser.close();
