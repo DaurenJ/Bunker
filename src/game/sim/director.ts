@@ -218,10 +218,6 @@ export const directorMethods = {
         return;
       }
       if (this.bossRetry > 0) return;
-      if (stageDef(this.stageN).noBoss) {
-        this.nextWave(events);
-        return;
-      }
       const came = this.stageN >= STAGE_COUNT ? this.beginFinal(events) : this.beginStageBoss(events);
       if (!came) this.bossMissed();
       return;

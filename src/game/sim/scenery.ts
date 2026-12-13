@@ -354,12 +354,6 @@ export const sceneryMethods = {
   },
 
 
-  /** Стоит ли экран кинотеатра (он есть только в поле). */
-  cinemaUp(this: Sim): boolean {
-    for (const bit of this.scenery) if (bit.k === 7 && bit.alive) return true;
-    return false;
-  },
-
   shoveScreen(this: Sim, body: { x: number; y: number; vx: number; vy: number }, bit: SceneryBit, rad: number): void {
     const left = bit.x - SCREEN_HALF - rad;
     const right = bit.x + SCREEN_HALF + rad;

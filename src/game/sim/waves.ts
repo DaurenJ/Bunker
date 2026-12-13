@@ -10,7 +10,6 @@ import type { Sim } from "./core";
 export const wavesMethods = {
 
   startWave(this: Sim, n: number): void {
-    this.queenDone = false;
     if (n !== this.gStage) {
       this.finishGrade();
       if (!this.attract) this.beginGrade(n);

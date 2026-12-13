@@ -115,7 +115,7 @@ export function renderWorld(
     const moving = hl.stage === "walk" || hl.stage === "board";
     drawGirl(ctx, moving ? "run" : "wave", Math.floor(t * (moving ? 12 : 6)), hl.gx, hl.gy, moving && hl.gvx < 0);
   }
-  if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor, sim.heli);
+  if (sim.heli) drawHeli(ctx, sim.heli.x, sim.heli.y, sim.heli.alt, sim.heli.rotor);
   drawFlameJet(ctx, sim);
   drawLamp(ctx, sim);
   drawOrbit(ctx, sim, t, 1);

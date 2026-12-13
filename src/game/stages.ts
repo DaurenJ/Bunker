@@ -12,8 +12,6 @@ export type StageDef = {
   boss: EnemyKind;
   bossTitle: { ru: string; en: string };
   rule: StageRule;
-  /** Без боссовой схватки: «босс» приходит в волне как обычный (крупный) зомби. */
-  noBoss?: boolean;
 };
 
 export const STAGE_COUNT = 12;
@@ -31,7 +29,7 @@ export const STAGE_LOOP: StageDef[] = [
   { biome: "day", name: { ru: "Глубины бункера", en: "Bunker Depths" }, wave: 44, boss: "howler", bossTitle: { ru: "Ревун", en: "The Howler" }, rule: "fat" },
   { biome: "day", name: { ru: "Трясина", en: "The Mire" }, wave: 30, boss: "elite", bossTitle: { ru: "Вожак", en: "The Alpha" }, rule: "slow" },
   { biome: "dusk", name: { ru: "Сумеречный рывок", en: "Dusk Rush" }, wave: 40, boss: "hydra", bossTitle: { ru: "Рывок", en: "The Rush" }, rule: "fast" },
-  { biome: "dusk", name: { ru: "Кислотный дождь", en: "Acid Rain" }, wave: 36, boss: "core", bossTitle: { ru: "Матка роя", en: "Swarm Mother" }, rule: "spit", noBoss: true },
+  { biome: "dusk", name: { ru: "Кислотный дождь", en: "Acid Rain" }, wave: 36, boss: "core", bossTitle: { ru: "Матка роя", en: "Swarm Mother" }, rule: "spit" },
   { biome: "night", name: { ru: "Ночь гигантов", en: "Night of Giants" }, wave: 32, boss: "howler", bossTitle: { ru: "Тень", en: "The Shade" }, rule: "fat" },
   { biome: "night", name: { ru: "Последний рубеж", en: "Last Stand" }, wave: 44, boss: "blob", bossTitle: { ru: "Сгусток", en: "The Mass" }, rule: "mix" },
   { biome: "day", name: { ru: "Палуба", en: "The Deck" }, wave: 36, boss: "titan", bossTitle: { ru: "Капитан", en: "The Captain" }, rule: "mix" },
