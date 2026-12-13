@@ -2047,10 +2047,10 @@ function drawBlobHeap(ctx: Ctx, e: ZombieView, bodies: { kind: string; look?: st
   ctx.restore();
   // Раскладка по ярусам: [сколько, радиус кольца, высота, наклон].
   const tiers: [number, number, number, number][] = [
-    [8, 0.85, 0, 1.45],
-    [6, 0.55, 0.5, 0.9],
-    [4, 0.28, 0.95, 0.35],
-    [3, 0.1, 1.35, 0.08],
+    [7, 0.92, 0, 1.45],
+    [5, 0.58, 0.55, 0.9],
+    [3, 0.3, 1.05, 0.35],
+    [2, 0.12, 1.5, 0.08],
   ];
   type Slot = { b: (typeof list)[number]; x: number; y: number; rot: number; tier: number; front: boolean; reach: number };
   const slots: Slot[] = [];
@@ -2071,7 +2071,7 @@ function drawBlobHeap(ctx: Ctx, e: ZombieView, bodies: { kind: string; look?: st
   // Сзади наперёд: дальние нижние, потом верх, потом ближние нижние.
   const order = (s: Slot) => (s.front ? 10 : 0) + (s.front ? -s.tier : s.tier) + s.y * 0.001;
   slots.sort((a, b) => order(a) - order(b));
-  const size = R * 0.34 * rise;
+  const size = R * 0.44 * rise;
   for (const s of slots) drawPuppet(ctx, s.b, s.x, s.y, size, s.rot, t, 40, e.flash, s.reach);
   // Глаза в слизи посередине: смотрят на героя; перед ударом горят ярче.
   const look = Math.atan2(py - e.y, px - e.x);

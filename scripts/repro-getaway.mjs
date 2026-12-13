@@ -25,7 +25,7 @@ for (let k = 0; k < 70; k++) {
   if (k === 2) { await page.evaluate(() => { const s = window.__engine.sim; const r = s.remains.filter((q) => q.alive && q.bodies.length).sort((a, b) => b.bodies.length - a.bodies.length)[0]; if (r) { s.player.x = r.x + 20; s.player.y = r.y + 150; } }); await page.waitForTimeout(400); await shot(1); }
   if (st.blob && st.blob.hide < 1) {
     // Подводим героя поближе и снимаем: целый, потом раненый.
-    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); s.player.x = b.x + 30; s.player.y = b.y + 170; });
+    await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); s.player.x = b.x + 30; s.player.y = b.y + 40; s.camHold = { x: b.x, y: b.y - 60 }; });
     await page.waitForTimeout(600); await shot(2);
     await page.evaluate(() => { const s = window.__engine.sim; const b = s.enemies.find((e) => e.alive && e.kind === "blob"); b.hp = b.maxHp * 0.4; });
     await page.waitForTimeout(600); await shot(3);
