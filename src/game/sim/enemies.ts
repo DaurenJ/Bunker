@@ -164,23 +164,7 @@ export const enemiesMethods = {
           events.push({ type: "sfx", name: "explode" });
         }
       } else if (e.kind === "hydra" && e.boss) {
-        const beat = Math.floor(e.phase / 1.15);
-        const dash = beat % 3 === 2;
-        const dashK = this.stageN === 8 ? 2.5 : 3.1;
-        tx = fx * e.speed * (dash ? dashK : 0.85);
-        ty = fy * e.speed * (dash ? dashK : 0.85);
-        if (dash && beat !== Math.floor((e.phase - dt) / 1.15)) {
-          this.ringBurst(e.x, e.y, 36);
-          this.fan(e, fx, fy, 6, 1.15, 280);
-          this.tele = null;
-        }
-        if (beat % 3 === 1) {
-          const left = 1.15 - (e.phase % 1.15);
-          tx = fx * e.speed * 0.12;
-          ty = fy * e.speed * 0.12;
-          this.arm(e, left, 0.7);
-          this.tele = { k: 2, x: e.x, y: e.y, r: 460, a: Math.atan2(fy, fx), t: Math.max(0, left), max: 0.7 };
-        } else if (!dash) this.tele = null;
+        [tx, ty] = this.stepRush(e, fx, fy, dist, dt, events);
       } else if (e.kind === "core" && e.boss) {
         if (e.cd <= 0) {
           e.cd = 2.4;
@@ -264,7 +248,7 @@ export const enemiesMethods = {
             this.tele = null;
           }
         }
-      } else if (e.kind === "howler" && e.boss) {
+      } else if (e.kind === "howler" && e.boss && e !== this.sideBoss) {
         const cycle = e.phase % 7;
         // Невидимым не кусает (enemies: canScratch); вблизи героя проявляется — удар должен быть виден.
         const cloaked = cycle > 4.6 && dist > e.r + PLAYER_R + 60;
@@ -536,6 +520,20 @@ export const enemiesMethods = {
         tx *= 0.15;
         ty *= 0.15;
       }
+      if (e.weak && e.weak > 0) e.weak = Math.max(0, e.weak - dt);
+      // Босс готовит приём (прыжок, выпад) — стоит на месте.
+      if (e.freeze && e.freeze > 0) {
+        e.freeze = Math.max(0, e.freeze - dt);
+        tx = 0;
+        ty = 0;
+        e.cruise = 0;
+      }
+      // Вожак поднял стаю — бегут злее.
+      if (e.rally && e.rally > 0) {
+        e.rally = Math.max(0, e.rally - dt);
+        tx *= 1.55;
+        ty *= 1.55;
+      }
       if (e.bite > 0.12 && !e.boss && e.kind !== "bomber") {
         tx *= 0.4;
         ty *= 0.4;
@@ -662,7 +660,7 @@ export const enemiesMethods = {
         }
       }
       const touching = dist < e.r + PLAYER_R + (e.atk === 6 ? 10 : 2);
-      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.fall && e.fall > 0) && !e.thrown && !(e.held && e.held > 0) && !(e.kind === "ape" && e.phase >= 1);
+      const canScratch = touching && !e.prize && e.hide < 1 && e.bite <= 0 && !(e.lift && e.lift > 0) && !(e.fall && e.fall > 0) && !e.thrown && !(e.held && e.held > 0) && !(e.kind === "ape" && e.phase >= 1);
       // Тень в туннеле толкает героя от задания вместо укуса.
       if (canScratch && hunt && !toCar && hunt === this.player && this.shadeShove(e, fx, fy, events)) {
         // толчок уже сделан

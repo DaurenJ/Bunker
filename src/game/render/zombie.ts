@@ -2632,6 +2632,69 @@ function drawBossWarnings(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   }
 }
 
+/** Над головами: «×2» у открывшегося босса, глаза Тени, искры поднятых кличем. Рисуется поверх зомби. */
+function drawBossOverhead(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  for (const e of sim.enemies) {
+    if (!e.alive) continue;
+    // Босс выдохся / открылся: звёзды над головой и «×2» — сейчас бить выгоднее всего.
+    if (e.boss && e.weak && e.weak > 0) {
+      const top = e.y - e.r * 2.5 - (e.lift ?? 0);
+      ctx.save();
+      ctx.font = "bold 15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#1d130d";
+      for (let i = 0; i < 4; i++) {
+        const a = t * 4 + (i / 4) * TAU;
+        const sx = e.x + Math.cos(a) * e.r * 0.7;
+        const sy = top + Math.sin(a) * 7;
+        ctx.fillStyle = "#ffe14a";
+        ctx.strokeText("★", sx, sy);
+        ctx.fillText("★", sx, sy);
+      }
+      ctx.font = "bold 22px sans-serif";
+      ctx.lineWidth = 5;
+      ctx.fillStyle = "#7dff6a";
+      const s = 1 + Math.abs(Math.sin(t * 7)) * 0.15;
+      ctx.translate(e.x, top - 24);
+      ctx.scale(s, s);
+      ctx.strokeText("×2", 0, 0);
+      ctx.fillText("×2", 0, 0);
+      ctx.restore();
+    }
+    // Тень невидимкой: в темноте видны только красные глаза; перед выпадом вспыхивают.
+    if (e === sim.sideBoss && e.kind === "howler" && (e.hide ?? 0) >= 1) {
+      const glint = e.atk === 31;
+      const blink = Math.sin(t * 2.3 + e.gid) > 0.94 ? 0.2 : 1;
+      const hx = e.x;
+      const hy = e.y - e.r * 1.7;
+      ctx.save();
+      for (const sgn of [-1, 1]) {
+        const ex = hx + sgn * e.r * 0.22;
+        const g = ctx.createRadialGradient(ex, hy, 0, ex, hy, glint ? 18 : 10);
+        g.addColorStop(0, `rgba(255,60,40,${(glint ? 1 : 0.85) * blink})`);
+        g.addColorStop(1, "rgba(255,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ex, hy, glint ? 18 : 10, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,230,200,${blink})`;
+        ctx.beginPath();
+        ctx.ellipse(ex, hy, glint ? 4 : 3, (glint ? 2.4 : 1.6) * blink, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Поднятые кличем Вожака — красная искра над головой.
+    if (e.rally && e.rally > 0 && !e.boss) {
+      ctx.fillStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(t * 12 + e.gid)})`;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - e.r * 2.6, 4, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
 export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
   const px = sim.player.x;
   const py = sim.player.y;
@@ -2678,4 +2741,5 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
     if (posed) ctx.restore();
     if (e.fall || e.dance) gagAfter(ctx, e, t);
   }
+  drawBossOverhead(ctx, sim, t);
 }

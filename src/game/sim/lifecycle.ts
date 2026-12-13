@@ -283,6 +283,7 @@ export const lifecycleMethods = {
     this.sideBossName = null;
     this.cityBoss = 0;
     this.heroSlip = 0;
+    this.leap = null;
     this.sneezeT = 0;
     this.sneezeIn = 20;
     this.missiles = [];

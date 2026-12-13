@@ -134,6 +134,8 @@ export const combatMethods = {
         }
       }
     }
+    // Босс выдохся или открылся после приёма — бьём вдвое больнее.
+    if (e.weak && e.weak > 0) dmg *= 2;
     const focus = this.passives.focus ?? 0;
     if (focus > 0 && e.mark > 0.15) dmg *= 1 + focus * 0.22;
     const crit = this.critFlash;
