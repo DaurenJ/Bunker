@@ -258,6 +258,16 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, x: number, y: number,
 let heliBody: HTMLImageElement | null = null;
 let heliRotor: HTMLImageElement | null = null;
 let heliStarted = false;
+/** Виды вполоборота: сзади (нос вверх-вправо) и спереди (нос вниз-влево). Отражённые — ещё два направления. */
+const heliViews: { back: HTMLImageElement | null; front: HTMLImageElement | null } = { back: null, front: null };
+/** Точки на картинках вида (в пикселях): втулка винта и земля под вертолётом. 3.2 пикселя на игровую единицу. */
+const VIEW_PT = { back: { hub: [443, 20], gnd: [470, 340] }, front: { hub: [205, 160], gnd: [280, 460] } } as const;
+const VIEW_PX = 3.2;
+type HeliView = "sideR" | "sideL" | "backR" | "backL" | "frontL" | "frontR";
+let heliView: HeliView = "sideR";
+let heliPrev: HeliView = "sideR";
+let heliMix = 1;
+let heliClock = 0;
 
 export function loadHeli(): void {
   if (heliStarted || typeof Image === "undefined") return;
@@ -273,6 +283,18 @@ export function loadHeli(): void {
       });
   };
   b.src = asset("sprites/heli34.webp");
+  for (const [k, file] of [["back", "heliback"], ["front", "helifront"]] as const) {
+    const im = new Image();
+    im.onload = () => {
+      void im
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          heliViews[k] = im;
+        });
+    };
+    im.src = asset(`sprites/${file}.webp`);
+  }
   const r = new Image();
   r.onload = () => {
     // Распаковываем заранее: иначе первый показ картинки даёт рывок.
@@ -296,47 +318,107 @@ const SKID_Y = 0.97;
 let heliFaceLeft = false;
 let heliLastX = 0;
 
-/** Корпус и винт. (x, y) — земля у двери, lift — высота над землёй, rotor — угол лопастей. false — картинки не готовы. */
-export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, lift = 0, pose?: { pitch: number; face: number }): boolean {
-  if (!heliBody || !heliRotor) return false;
-  // Нос туда, куда летит (по горизонтали).
-  const dx = x - heliLastX;
-  if (Math.abs(dx) > 0.4 && Math.abs(dx) < 60) heliFaceLeft = dx < 0;
-  heliLastX = x;
-  const w = HELI_LEN;
-  const h = (heliBody.height / heliBody.width) * w;
-  // Разворот: face от −1 до 1 (через узкий «вид в торец»), иначе — по последнему сдвигу.
-  const face = pose ? (Math.abs(pose.face) < 0.18 ? 0.18 * (pose.face < 0 ? -1 : 1) : pose.face) : heliFaceLeft ? -1 : 1;
-  const sx = face;
-  ctx.save();
-  ctx.translate(x, y + 26 - lift);
-  // Наклон носа вокруг втулки винта: летит — нос вниз, тормозит — вверх.
-  if (pose && pose.pitch) {
-    const py = -h * SKID_Y + h * 0.5;
-    ctx.translate(0, py);
-    ctx.rotate(pose.pitch * (face >= 0 ? 1 : -1));
-    ctx.translate(0, -py);
+/** Какой вид по скорости: вбок — сбоку, вверх по экрану — сзади, вниз — спереди; на земле — сбоку (видна дверь). */
+function pickView(pose: { vx: number; vy: number; face: number; landed: boolean }): HeliView {
+  const right = pose.face >= 0;
+  if (pose.landed) return right ? "sideR" : "sideL";
+  const sp = Math.hypot(pose.vx, pose.vy);
+  if (sp < 60) return heliView;
+  const ax = Math.abs(pose.vx);
+  if (pose.vy < -ax * 0.55) return pose.vx >= 0 ? "backR" : "backL";
+  if (pose.vy > ax * 0.55) return pose.vx <= 0 ? "frontL" : "frontR";
+  return pose.vx >= 0 ? "sideR" : "sideL";
+}
+
+/** Один вид вертолёта: корпус и крутящийся винт. */
+function drawHeliView(ctx: CanvasRenderingContext2D, view: HeliView, x: number, y: number, alt: number, rotor: number, lift: number, pitch: number, face: number) {
+  if (view === "sideR" || view === "sideL") {
+    const body = heliBody!;
+    const w = HELI_LEN;
+    const h = (body.height / body.width) * w;
+    // Разворот: face от −1 до 1 (через узкий «вид в торец»).
+    const f = Math.abs(face) < 0.18 ? 0.18 * (face < 0 ? -1 : 1) : face;
+    ctx.save();
+    ctx.translate(x, y + 26 - lift);
+    // Наклон носа: летит — нос вниз, тормозит — вверх.
+    if (pitch) {
+      const py = -h * SKID_Y + h * 0.5;
+      ctx.translate(0, py);
+      ctx.rotate(pitch * (f >= 0 ? 1 : -1));
+      ctx.translate(0, -py);
+    }
+    ctx.scale(f, 1);
+    ctx.drawImage(body, -w * DOOR_X, -h * SKID_Y, w, h);
+    rotorAt(ctx, -w * DOOR_X + w * HUB_X, -h * SKID_Y + h * HUB_Y, w * 0.98, 0.4, rotor, alt);
+    ctx.restore();
+    return;
   }
-  ctx.scale(sx, 1);
-  ctx.drawImage(heliBody, -w * DOOR_X, -h * SKID_Y, w, h);
-  // Винт: диск в перспективе (сплющен по высоте), два смазанных положения лопастей.
-  const hx = -w * DOOR_X + w * HUB_X;
-  const hy = -h * SKID_Y + h * HUB_Y;
-  const d = w * 0.98;
+  const back = view === "backR" || view === "backL";
+  const img = back ? heliViews.back : heliViews.front;
+  if (!img) return;
+  const pt = back ? VIEW_PT.back : VIEW_PT.front;
+  const mirror = view === "backL" || view === "frontR";
+  const k = 1 / VIEW_PX;
+  ctx.save();
+  ctx.translate(x, y + 20 - lift);
+  // Лёгкий крен в сторону полёта.
+  if (pitch) ctx.rotate(pitch * 0.35 * (mirror ? -1 : 1));
+  ctx.scale(mirror ? -k : k, k);
+  ctx.drawImage(img, -pt.gnd[0], -pt.gnd[1]);
+  rotorAt(ctx, pt.hub[0] - pt.gnd[0], pt.hub[1] - pt.gnd[1], HELI_LEN * 0.98 * VIEW_PX, 0.45, rotor, alt);
+  ctx.restore();
+}
+
+/** Винт: диск в перспективе (сплющен по высоте), два смазанных положения лопастей. */
+function rotorAt(ctx: CanvasRenderingContext2D, hx: number, hy: number, d: number, squash: number, rotor: number, alt: number) {
   const blur = 0.35 + alt * 0.45;
+  ctx.save();
   ctx.translate(hx, hy);
-  ctx.scale(1, 0.4);
+  ctx.scale(1, squash);
+  const a0 = ctx.globalAlpha;
   for (const [da, a] of [
     [0, 0.55 + blur * 0.4],
     [0.22, blur * 0.45],
   ] as const) {
     ctx.save();
     ctx.rotate(rotor + da);
-    ctx.globalAlpha = a;
-    ctx.drawImage(heliRotor, -d / 2, -d / 2, d, d);
+    ctx.globalAlpha = a0 * a;
+    ctx.drawImage(heliRotor!, -d / 2, -d / 2, d, d);
     ctx.restore();
   }
   ctx.restore();
+}
+
+/** Корпус и винт. (x, y) — земля у двери, lift — высота над землёй, rotor — угол лопастей. false — картинки не готовы. */
+export function drawHeliArt(ctx: CanvasRenderingContext2D, x: number, y: number, alt: number, rotor: number, lift = 0, pose?: { pitch: number; face: number; vx: number; vy: number; stage: string }): boolean {
+  if (!heliBody || !heliRotor) return false;
+  // Без данных о полёте: нос туда, куда сдвинулся по горизонтали.
+  const dx = x - heliLastX;
+  if (Math.abs(dx) > 0.4 && Math.abs(dx) < 60) heliFaceLeft = dx < 0;
+  heliLastX = x;
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.1, Math.max(0, now - heliClock));
+  heliClock = now;
+  const face = pose ? pose.face : heliFaceLeft ? -1 : 1;
+  const landed = !pose || pose.stage === "land" || pose.stage === "walk" || pose.stage === "board" || pose.stage === "up" || pose.stage === "off";
+  let want = pose ? pickView({ vx: pose.vx, vy: pose.vy, face, landed }) : face >= 0 ? "sideR" : "sideL";
+  if ((want.startsWith("back") && !heliViews.back) || (want.startsWith("front") && !heliViews.front)) want = face >= 0 ? "sideR" : "sideL";
+  // Смена вида — плавная (полсекунды перетекает), как будто вертолёт поворачивается.
+  if (want !== heliView) {
+    heliPrev = heliView;
+    heliView = want;
+    heliMix = 0;
+  }
+  heliMix = Math.min(1, heliMix + dt * 2.2);
+  const pitch = pose?.pitch ?? 0;
+  if (heliMix < 1) {
+    ctx.save();
+    ctx.globalAlpha = 1 - heliMix;
+    drawHeliView(ctx, heliPrev, x, y, alt, rotor, lift, pitch, face);
+    ctx.globalAlpha = heliMix;
+    drawHeliView(ctx, heliView, x, y, alt, rotor, lift, pitch, face);
+    ctx.restore();
+  } else drawHeliView(ctx, heliView, x, y, alt, rotor, lift, pitch, face);
   return true;
 }
 
