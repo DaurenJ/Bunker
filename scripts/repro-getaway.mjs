@@ -43,7 +43,7 @@ await page.evaluate(() => {
 });
 const t0 = Date.now();
 let lastStage = -1, lastKey = "", sameSince = Date.now(), shotN = 0, stuckShots = 0;
-while (Date.now() - t0 < 4 * 60 * 1000) {
+while (Date.now() - t0 < 30 * 60 * 1000) {
   await page.waitForTimeout(4000);
   let st;
   try {
@@ -55,7 +55,7 @@ while (Date.now() - t0 < 4 * 60 * 1000) {
   } catch (e) { console.log("EVAL FAIL", e.message); break; }
   const sec = Math.round((Date.now() - t0) / 1000);
   console.log("ST", sec, JSON.stringify(st));
-  if (sec > 40) console.log("EN", await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return JSON.stringify(s.enemies.filter((e) => e.alive).map((e) => ({ k: e.kind, look: e.look, x: Math.round(e.x), y: Math.round(e.y), d: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), hide: e.hide, prize: e.prize, bits: e.bits, sp: Math.round(e.speed), v: Math.round(Math.hypot(e.vx, e.vy)), gag: +(e.gag || 0).toFixed(1), fall: e.fall, dance: e.dance, stuck: e.stuckT }))); }));
+  if (st.en > 0 && st.en < 4 && sec % 20 < 4) console.log("EN", await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return JSON.stringify(s.enemies.filter((e) => e.alive).map((e) => ({ k: e.kind, look: e.look, x: Math.round(e.x), y: Math.round(e.y), d: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), hide: e.hide, prize: e.prize, bits: e.bits, sp: Math.round(e.speed), v: Math.round(Math.hypot(e.vx, e.vy)), gag: +(e.gag || 0).toFixed(1), fall: e.fall, dance: e.dance, stuck: e.stuckT }))); }));
   if (st.stage !== lastStage) { lastStage = st.stage; await shot(`${++shotN}_stage${st.stage}`); }
   const key = JSON.stringify([st.stage, st.phase, st.loc, st.task, st.goal, st.p, st.hid]);
   if (key !== lastKey) { lastKey = key; sameSince = Date.now(); }
