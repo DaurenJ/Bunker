@@ -710,3 +710,12 @@ export const SWAP_TIME = 0.9;
 export const HURT_ANIM = 0.45;
 /** Посадка в машину / выход из неё по кадрам herocarin (с). */
 export const CAR_IN = 1.1;
+/** Где стоит герой у водительской двери машины героя (размеры как в render/heroCar: длина 106, ширина 48, сжатие 0.55). */
+export function carDoorSpot(x: number, y: number, ang: number): { x: number; y: number } {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  // Левый бок по ходу машины и чуть вперёд к носу — там водительская дверь.
+  const side = 48 / 2 + 14;
+  const fwd = 106 * 0.08;
+  return { x: x + sa * side + ca * fwd, y: y + (-ca * side + sa * fwd) * 0.55 + 4 };
+}

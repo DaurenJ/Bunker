@@ -1,4 +1,4 @@
-import { CAR_IN } from "./shared";
+import { CAR_IN, carDoorSpot } from "./shared";
 import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
@@ -727,11 +727,10 @@ export const locationsMethods = {
         car.drive = 0;
       }
     } else if (e.stage === "walk") {
-      const nx = -Math.sin(car.ang);
-      const ny = Math.cos(car.ang);
-      const side = (p.x - car.x) * nx + (p.y - car.y) * ny >= 0 ? 1 : -1;
-      const tx = car.x + nx * side * 36;
-      const ty = car.y + ny * side * 36;
+      // Идёт к водительской двери (там нарисована открытая дверь).
+      const spot = carDoorSpot(car.x, car.y, car.ang);
+      const tx = spot.x;
+      const ty = spot.y;
       const d = Math.hypot(tx - p.x, ty - p.y);
       const ux = d > 1 ? (tx - p.x) / d : 0;
       const uy = d > 1 ? (ty - p.y) / d : 0;
@@ -1011,8 +1010,9 @@ export const locationsMethods = {
       // Выходит по кадрам посадки задом наперёд: машет, вылезает, ставит ногу — и только потом идёт.
       if (ride.t < CAR_IN) {
         car.door = ride.t < CAR_IN * 0.85;
-        p.x = car.x - 48;
-        p.y = car.y + 6;
+        const spot = carDoorSpot(car.x, car.y, car.ang);
+        p.x = spot.x;
+        p.y = spot.y;
         p.vx = 0;
         p.vy = 0;
         return;
