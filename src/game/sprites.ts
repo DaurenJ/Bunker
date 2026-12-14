@@ -2,6 +2,7 @@ import { loadFunArt } from "./render/fun";
 import { loadHeroIdle } from "./render/heroIdle";
 import { loadHeroWin } from "./render/heroWin";
 import { loadHeroHeal } from "./render/heroHeal";
+import { loadHeroReload } from "./render/heroReload";
 import { loadHeroSlam } from "./render/heroSlam";
 import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
@@ -56,6 +57,7 @@ export function loadArt() {
   loadHeroArt();
   loadHeroSlam();
   loadHeroHeal();
+  loadHeroReload();
   loadHeroWin();
   loadHeroIdle();
   loadFunArt();

@@ -1403,6 +1403,17 @@ export class AudioSys {
     this.noiseAt(t + 0.5, 1.0, 0.05, 300, 500, 1, "lowpass");
   }
 
+  /** Батарейка бластера: щелчок защёлки, потом нарастающий писк заряда. */
+  recharge() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("recharge", 0.5)) return;
+    const t = this.now();
+    this.blip(t, 1400, 0.025, this.sfx, 0.06);
+    this.noiseAt(t, 0.05, 0.06, 3000, 2000, 2);
+    this.blip(t + 0.42, 900, 0.03, this.sfx, 0.06);
+    this.tone(t + 0.5, 0.35, 500, 1900, 0.035, "square");
+  }
+
   wind() {
     this.unlock();
     const t = this.now();

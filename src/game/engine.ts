@@ -652,6 +652,7 @@ export class PulsarEngine {
         if (ev.name === "flap") this.audio.flap();
         if (ev.name === "door") this.audio.door();
         if (ev.name === "engine") this.audio.engineStart();
+        if (ev.name === "recharge") this.audio.recharge();
         if (ev.name === "zgroan") this.audio.zGroan(ev.vol, ev.big);
         if (ev.name === "zhurt") this.audio.zHurt(ev.vol);
         if (ev.name === "zdie") this.audio.zDie(ev.vol, ev.big);

@@ -3,6 +3,8 @@ import type { Sim } from "../world";
 import { SLAM_AIR } from "../world";
 import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
+import { drawHeroReload, heroReloadReady } from "./heroReload";
+import { SWAP_TIME } from "../sim/shared";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
 import { drawKnock, knockReady, drawSneeze, sneezeReady } from "./fun";
@@ -497,6 +499,18 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       ctx.fill();
       ctx.restore();
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
+      return;
+    }
+    // Меняет батарейку в бластере (стоя; побежал — обычный бег).
+    if (sim.swapT > 0 && sim.slamT <= 0 && sim.healT <= 0 && !runs && heroReloadReady() && p.alive && !p.dying && sim.heroSlip <= 0) {
+      const f = Math.min(5, Math.floor(((SWAP_TIME - sim.swapT) / SWAP_TIME) * 6));
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawHeroReload(ctx, f, p.x, p.y, Math.cos(p.facing) < -0.2);
       return;
     }
     // Поскользнулся на банане: ноги уезжают вперёд, взлетает, шлёпается на спину (сплющивание, отскок),

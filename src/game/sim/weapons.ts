@@ -1,3 +1,4 @@
+import { BATT_SHOTS, SWAP_TIME } from "./shared";
 import { clampDisk, isGun, WEAPON_NAME_RU, PLAYER_R, BUNKER_X, BUNKER_Y, BUNKER_MOUNT_Y, TURRET_REBUILD, type Enemy, type SimEvent } from "./shared";
 import type { Sim } from "./core";
 
@@ -213,6 +214,11 @@ export const weaponsMethods = {
           w.cd = 0.1;
           continue;
         }
+        // Меняет батарейку — не стреляет.
+        if (this.swapT > 0) {
+          w.cd = 0.05;
+          continue;
+        }
         const burst = (this.skillLeft[this.shotOwner] ?? 0) > 0;
         const gap = 0.52 * (burst ? 0.55 : 1);
         const vel = this.passives["c-ss"] ?? 0;
@@ -221,7 +227,11 @@ export const weaponsMethods = {
         const count = 1 + p.extra + (burst ? 1 : 0);
         const fired = this.fireAimed(spd, 13 + (burst ? 3 : 0), 3.2, 0.46 * (1 + 0.1 * vel), pierce, 0, count, events, burst ? "auto" : "blaster", 330 + 30 * vel);
         w.cd = fired ? gap * haste : 0.1;
-        if (fired) this.showGun("pulse", 0.3);
+        if (fired) {
+          this.showGun("pulse", 0.3);
+          this.batt -= 1;
+          if (this.batt <= 0) this.startSwap(events, true);
+        }
       } else if (w.id === "mg") {
         const fired = this.fireAimed(700, 7 + lv, 3.2, 0.5, 1, 0, 1, events, "auto");
         if (!fired) {
@@ -321,7 +331,11 @@ export const weaponsMethods = {
       if (next && !guns.some((w) => !w.stow)) {
         delete next.stow;
         this.float("ПАТРОНЫ ВСЁ — " + (WEAPON_NAME_RU[next.id] ?? "").toUpperCase(), this.player.x, this.player.y - 70, 255, 210, 120);
-      } else this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
+      } else {
+        this.float("ПАТРОНЫ ВСЁ", this.player.x, this.player.y - 70, 255, 210, 120);
+        // Снова бластер — вставляет свежую батарейку.
+        this.startSwap(events, false);
+      }
     }
     // Обе гранаты брошены — граната пропадает до следующей карточки.
     if (this.weapons.some((w) => w.id === "nova" && w.ammo <= 0)) this.weapons = this.weapons.filter((w) => w.id !== "nova" || w.ammo > 0);
@@ -362,6 +376,28 @@ export const weaponsMethods = {
 
 
   /** Запускает действие героя на экране. Короткий удар ножом не перебивает бросок и перезарядку. */
+  /** Замена батарейки бластера: анимация, звук; в бою — надпись. */
+  startSwap(this: Sim, events: SimEvent[], fight: boolean): void {
+    if (this.swapT > 0) return;
+    this.swapT = SWAP_TIME;
+    this.batt = BATT_SHOTS;
+    events.push({ type: "sfx", name: "recharge" });
+    if (fight) this.pop(this.player.x, this.player.y - 96, ["ЗАРЯДКА!", "БАТАРЕЙКА!", "МИНУТКУ!"], ["RECHARGE!", "BATTERY!", "ONE SEC!"]);
+  },
+
+  /** Батарейка: таймер замены; в затишье полупустую меняет сам, не дожидаясь боя. */
+  stepBattery(this: Sim, dt: number, events: SimEvent[]): void {
+    if (this.swapT > 0) {
+      this.swapT = Math.max(0, this.swapT - dt);
+      return;
+    }
+    if (this.batt >= BATT_SHOTS * 0.5 || this.attract || this.heroHidden) return;
+    const p = this.player;
+    if (!p.alive || p.dying) return;
+    for (const e of this.enemies) if (e.alive && Math.abs(e.x - p.x) < 420 && Math.abs(e.y - p.y) < 520) return;
+    this.startSwap(events, false);
+  },
+
   heroDo(this: Sim, kind: string, dur: number): void {
     if (this.heroActT > 0 && kind === "melee" && this.heroAct !== "melee") return;
     this.heroAct = kind;

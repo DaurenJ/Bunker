@@ -553,7 +553,7 @@ export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
   | { type: "sfx"; name: "boss"; cry?: string }
   | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
-  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" | "slip" | "alarm" | "sneeze" | "preSneeze" | "meow" | "pant" | "dirt" | "whoosh" | "heal" | "victory" | "flap" | "door" | "engine" }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" | "slip" | "alarm" | "sneeze" | "preSneeze" | "meow" | "pant" | "dirt" | "whoosh" | "heal" | "victory" | "flap" | "door" | "engine" | "recharge" }
   | { type: "sfx"; name: "giggle"; big?: boolean }
   | { type: "levelup"; slot: number; cards: DraftCard[] }
   | { type: "gameover"; stats: RunStats }
@@ -703,3 +703,6 @@ export const SLIP_TIME = 1.6;
 export const LAST_FEW = 4;
 /** Сколько зомби вылезает из земли, если появился на виду (с). */
 export const RISE_TIME = 0.7;
+/** Батарейка бластера: столько выстрелов, потом герой меняет её (SWAP_TIME с не стреляет). */
+export const BATT_SHOTS = 30;
+export const SWAP_TIME = 0.9;
