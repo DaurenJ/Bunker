@@ -21,6 +21,23 @@ import { FpsMeter } from "@/components/game/fps-meter";
 import { Prologue } from "@/components/prologue";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
 
+// Переводчик браузера заменяет текст на свои узлы <font>. React потом пытается убрать или
+// вставить узел рядом с уже заменённым и падает. Здесь такие случаи просто пропускаются.
+if (typeof Node === "function" && !(Node.prototype as { __trSafe?: boolean }).__trSafe) {
+  const proto = Node.prototype as Node & { __trSafe?: boolean };
+  proto.__trSafe = true;
+  const removeChild = proto.removeChild;
+  proto.removeChild = function <T extends Node>(this: Node, child: T): T {
+    if (child.parentNode !== this) return child;
+    return removeChild.call(this, child) as T;
+  };
+  const insertBefore = proto.insertBefore;
+  proto.insertBefore = function <T extends Node>(this: Node, node: T, ref: Node | null): T {
+    if (ref && ref.parentNode !== this) return insertBefore.call(this, node, null) as T;
+    return insertBefore.call(this, node, ref) as T;
+  };
+}
+
 export function GameApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PulsarEngine | null>(null);
@@ -234,6 +251,12 @@ export function GameApp() {
 
   const inRun = screen === "playing" || screen === "paused" || screen === "levelup";
   const showFps = useGameStore((s) => !!s.meta.settings.fps);
+
+  // Язык страницы = язык игры. Если у игрока система на другом языке (корейский, немецкий…),
+  // браузер сам предложит перевести игру или переведёт её автоматически — без лишних файлов в сборке.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-bg touch-none" onContextMenu={(e) => e.preventDefault()}>

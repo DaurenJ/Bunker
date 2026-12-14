@@ -3,7 +3,7 @@ import { STAGE_LOOP } from "./stages";
 export type Lang = "ru" | "en";
 
 export const STR = {
-  title: { ru: "Прорыв к бункеру", en: "Break for the Bunker" },
+  title: { ru: "Прорыв", en: "Breakthrough" },
   tagline: {
     ru: "С ружьём через город, туннель и поле — до бункера.",
     en: "Shotgun in hand, through the city, tunnel and field, to the bunker.",

@@ -86,7 +86,7 @@ export function Epilogue({ ru, kills, bosses, mins, onDone }: { ru: boolean; kil
       </div>
       {t >= END_AT ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center" style={{ opacity: endK }}>
-          <div className="font-cond text-xs uppercase tracking-[0.5em] text-[#f3c58a]">{ru ? "Прорыв к бункеру" : "Bunker Breakthrough"}</div>
+          <div className="font-cond text-xs uppercase tracking-[0.5em] text-[#f3c58a]">{ru ? "Прорыв" : "Breakthrough"}</div>
           <h2 className="title-fire mt-2 font-display text-6xl uppercase sm:text-8xl" style={{ transform: `scale(${1.08 - endK * 0.08})` }}>
             {ru ? "Конец" : "The End"}
           </h2>

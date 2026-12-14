@@ -50,7 +50,9 @@ export function Hud({ onPause, onAbility, onGun, coarse }: { onPause: () => void
   const low = hp < 0.34;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 select-none pt-[max(10px,env(safe-area-inset-top))] pr-[max(10px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(10px,env(safe-area-inset-left))] sm:p-4">
+    // translate="no": цифры HUD меняются каждый кадр, переводчик браузера их бы «заморозил».
+    // Тексты (задание, реплики, баннеры) помечены translate="yes" и пересоздаются при смене.
+    <div translate="no" className="pointer-events-none absolute inset-0 z-10 select-none pt-[max(10px,env(safe-area-inset-top))] pr-[max(10px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(10px,env(safe-area-inset-left))] sm:p-4">
       {/* Верхняя полоса: слева пауза и счёт, справа здоровье и оружие (flex-row-reverse) */}
       <div className="flex flex-row-reverse items-start justify-between gap-2">
         {/* Уровень (опыт — кольцом вокруг цифры) и здоровье тремя сердечками — справа */}
@@ -197,7 +199,7 @@ const StageBlock = memo(function StageBlock({ lang }: { lang: Lang }) {
         <div className="mt-1.5 font-cond text-xs font-bold uppercase tracking-[0.2em] text-danger pulse-soft text-stroke">{ru ? "Босс близко" : "Boss incoming"}</div>
       ) : null}
       {hud.goal ? (
-        <div className="hud-chip mt-1.5 max-w-[60vw] truncate rounded-full px-3 py-1 text-[11px] font-medium text-accent-2">{hud.goal}</div>
+        <div key={hud.goal} translate="yes" className="hud-chip mt-1.5 max-w-[60vw] truncate rounded-full px-3 py-1 text-[11px] font-medium text-accent-2">{hud.goal}</div>
       ) : null}
       <ModChip lang={lang} />
     </div>
@@ -228,7 +230,7 @@ const CarDock = memo(function CarDock({ lang }: { lang: Lang }) {
         </div>
         <Flag className="size-3 shrink-0 text-accent-2" strokeWidth={2.2} />
       </div>
-      {hud.goal ? <div className={cn("text-[10px] font-medium leading-tight", car.wait ? "text-danger" : "text-accent-2")}>{hud.goal}</div> : null}
+      {hud.goal ? <div key={hud.goal} translate="yes" className={cn("text-[10px] font-medium leading-tight", car.wait ? "text-danger" : "text-accent-2")}>{hud.goal}</div> : null}
     </div>
   );
 });
@@ -277,6 +279,7 @@ const Caption = memo(function Caption() {
     <div className="pointer-events-none absolute inset-x-0 bottom-[12%] z-40 flex justify-center px-3">
       <div
         key={line.id}
+        translate="yes"
         className={cn(
           "banner-in flex max-w-md items-center gap-2.5 rounded-xl border px-2.5 py-2 shadow-lg backdrop-blur-sm",
           term ? "border-emerald-500/40 bg-black/85" : "border-white/10 bg-black/65",
@@ -360,7 +363,7 @@ const Banner = memo(function Banner() {
   return (
     // Надпись сверху, под панелью уровня: центр экрана (герой и зомби вокруг) остаётся открытым.
     <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-4 ${boss ? "top-[31%] sm:top-[24%] short:top-[31%]" : "top-[23%] sm:top-[18%] short:top-[24%]"}`}>
-      <div key={shown.id} className="banner-in text-center">
+      <div key={shown.id} translate="yes" className="banner-in text-center">
         <div className="mx-auto mb-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
         <p className="title-fire font-display text-lg uppercase leading-tight opacity-90 sm:text-2xl">{shown.text}</p>
         <div className="mx-auto mt-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
