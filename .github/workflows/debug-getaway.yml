@@ -29,7 +29,7 @@ jobs:
           path: playables.zip
       - name: Bot playthrough
         run: |
-          sed -i '75a\        (window as any).__engine = engine; (window as any).__store = useGameStore;' src/components/game-app.tsx
+          sed -i '/engineRef.current = engine;/a\        (window as any).__engine = engine; (window as any).__store = useGameStore;' src/components/game-app.tsx
           npm run build:playables
           npx vite preview --config playables/vite.config.ts > preview.log 2>&1 &
           sleep 6
