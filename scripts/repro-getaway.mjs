@@ -9,7 +9,7 @@ await page.evaluate(() => { localStorage.setItem("bunker.prologue", "1"); });
 await page.reload();
 await page.waitForFunction(() => window.__engine && window.__store, null, { timeout: 30000 });
 await page.waitForTimeout(2500);
-const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 70, scale: "css", clip: { x: 56, y: 250, width: 300, height: 380 } }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
+const shot = async (n) => { const [hx, hy] = await page.evaluate(() => { const e = window.__engine; const p = e.sim.player; return [Math.round(206 + (p.x - e.cam.x) * e.cam.zoom), Math.round(457 + (p.y - e.cam.y) * e.cam.zoom)]; }); const b = await page.screenshot({ type: "jpeg", quality: 70, scale: "css", clip: { x: Math.max(0, Math.min(212, hx - 100)), y: Math.max(0, Math.min(715, hy - 120)), width: 200, height: 200 } }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.evaluate(() => {
   const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing");
   setInterval(() => { const p = window.__engine.sim.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 100);

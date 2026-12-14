@@ -26,7 +26,7 @@ export function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: 
  * Солнце на улице (город, поле днём): низкое, слева сверху — тени длинные и косые, вправо-вниз, как на обложке.
  * В туннеле, бункере и ночью свет от ламп — круглое пятно под ногами. Ставит renderWorld каждый кадр.
  */
-export const SUN = { on: false, dx: 0.86, dy: 0.5, len: 2.4 };
+export const SUN = { on: false, dx: 0.86, dy: 0.5, len: 3.6 };
 const SUN_ANG = Math.atan2(0.5 * 0.55, 0.86);
 
 /** Тень под телом шириной rx: днём на улице — короткое тёмное пятно у ног и длинный косой след от солнца. */
@@ -39,7 +39,7 @@ export function sunShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r
     return;
   }
   const L = rx * SUN.len;
-  ctx.fillStyle = `rgba(30, 20, 40, ${alpha * 0.62})`;
+  ctx.fillStyle = `rgba(30, 20, 40, ${alpha * 0.85})`;
   ctx.beginPath();
   ctx.ellipse(x + SUN.dx * L * 0.5, y + SUN.dy * L * 0.3, L * 0.55 + rx * 0.35, ry * 1.05, SUN_ANG, 0, Math.PI * 2);
   ctx.fill();
