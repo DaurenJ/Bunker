@@ -138,6 +138,8 @@ export const directorMethods = {
       const moving = Math.hypot(this.player.vx, this.player.vy) > 36;
       this.stillT = moving ? Math.max(0, this.stillT - dt * 2.2) : Math.min(2.4, this.stillT + dt);
     } else this.stillT = 0;
+    // Пока идёт бой с боссом посреди уровня, обезьяна не приходит: две угрозы сразу — перебор (по прогонам бота).
+    if (this.sideBoss && this.player.time >= this.nextApe) this.nextApe = this.player.time + 8;
     if ((!this.indoors || this.street || this.tunnel) && this.player.time >= this.nextApe) {
       let hasApe = false;
       for (const e of this.enemies) {
@@ -187,7 +189,7 @@ export const directorMethods = {
         // Под конец города — Вожак со стаей: швыряет зомби в героя. Пока жив — к машине не уйти.
         if (!this.ending && this.cityBoss === 0) {
           this.cityBoss = 1;
-          if (this.spawnSideBoss("elite", "Вожак", 0.25)) return;
+          if (this.spawnSideBoss("elite", "Вожак", 0.2)) return;
         }
         if (this.cityBoss === 1) {
           if (this.sideBoss && this.sideBoss.alive) return;
