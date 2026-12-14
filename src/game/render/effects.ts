@@ -1,4 +1,4 @@
-import { tx } from "../i18n";
+import { displayFont, tx } from "../i18n";
 import { liveText } from "../copy";
 import { Sim, SLAM_AIR, QUAKE_LIFE } from "../world";
 import { paintTurret } from "../bunker";
@@ -513,7 +513,7 @@ function floatSprite(text: string, size: number, line: number, color: string) {
   if (hit) return hit;
   const cv = document.createElement("canvas");
   const g = cv.getContext("2d")!;
-  const font = `400 ${size * FLOAT_RES}px "Russo One", Roboto, sans-serif`;
+  const font = displayFont(size * FLOAT_RES);
   g.font = font;
   const tw = Math.ceil(g.measureText(text).width + line * 2 * FLOAT_RES + 4);
   const th = Math.ceil(size * 1.4 * FLOAT_RES + line * 2 * FLOAT_RES);
@@ -532,7 +532,7 @@ function floatSprite(text: string, size: number, line: number, color: string) {
   // Пока шрифт игры не загрузился, картинку не запоминаем: иначе цифры так и остались бы запасным шрифтом.
   let fontReady = true;
   try {
-    fontReady = document.fonts?.check?.(`16px "Russo One"`) ?? true;
+    fontReady = document.fonts?.check?.(displayFont(16)) ?? true;
   } catch {
     fontReady = true;
   }
