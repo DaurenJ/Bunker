@@ -116,6 +116,7 @@ export const loopMethods = {
     this.stepFun(dt, events);
     this.stepCrows(dt, events);
     this.stepBattery(dt, events);
+    if (this.hurtAnim > 0) this.hurtAnim = Math.max(0, this.hurtAnim - dt);
     if (this.flyers.length && this.player.time - this.flyers[0]!.at > 1) this.flyers = this.flyers.filter((q) => this.player.time - q.at <= 1);
     this.stepSideBoss(dt, events);
     this.stepBlobMoods(dt, events);

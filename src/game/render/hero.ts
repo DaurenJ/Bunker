@@ -5,6 +5,8 @@ import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
 import { drawHeroReload, heroReloadReady } from "./heroReload";
 import { drawHeroSlip, heroSlipReady, slipFrame, SLIP_AT } from "./heroSlip";
+import { drawHeroSheet, sheetReady } from "./heroSheets";
+import { CAR_IN, HURT_ANIM } from "../sim/shared";
 import { SWAP_TIME } from "../sim/shared";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
@@ -441,6 +443,27 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     // Встать с ухмылкой — только если герой стоит; побежал — сразу обычный бег.
     const runs = Math.hypot(p.vx, p.vy) > 60;
     const post = sim.slamPost > 0 && (sim.slamPost > 0.26 || !runs);
+    // Выбился из сил (вместо смерти): шатается, роняет бластер, падает лицом вниз, звёзды, белый флажок.
+    if (p.dying && sheetReady("faint")) {
+      const k = clamp(1 - Math.max(0, p.deadT) / 1.2, 0, 1);
+      const at = [0, 0.16, 0.32, 0.46, 0.66, 0.86];
+      let f = 0;
+      for (let i = 0; i < at.length; i++) if (k >= at[i]!) f = i;
+      drawHeroSheet(ctx, "faint", f, p.x, p.y, Math.cos(p.facing) < -0.2, f >= 3 ? 34 : 22);
+      return;
+    }
+    // Садится в машину (город) и выходит из неё (туннель, поле): кадры herocarin, машина справа от героя.
+    const end = sim.ending;
+    if (end && end.stage === "board" && end.t <= CAR_IN && sheetReady("car") && !sim.heroHidden) {
+      const car = sim.city && sim.city.getaway >= 0 ? sim.city.props[sim.city.getaway] : null;
+      drawHeroSheet(ctx, "car", (end.t / CAR_IN) * 6, p.x, p.y, car ? car.x < p.x : false);
+      return;
+    }
+    const arr = sim.arrival;
+    if (arr && arr.stage === "out" && arr.t < CAR_IN && sheetReady("car") && !sim.heroHidden) {
+      drawHeroSheet(ctx, "car", 5.999 - (arr.t / CAR_IN) * 6, p.x, p.y, false);
+      return;
+    }
     if ((sim.slamT > 0 || post) && heroSlamReady() && p.alive && !p.dying) {
       const flip = Math.cos(p.facing) < -0.2;
       let f: number;
@@ -500,6 +523,11 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       ctx.fill();
       ctx.restore();
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
+      return;
+    }
+    // Получил удар: отшатнулся, схватился за бок, встряхнулся (стоя; на бегу — обычный бег с миганием).
+    if (sim.hurtAnim > 0 && sim.slamT <= 0 && sim.knockT <= 0 && !runs && sheetReady("hurt") && p.alive && !p.dying && sim.heroSlip <= 0) {
+      drawHeroSheet(ctx, "hurt", ((HURT_ANIM - sim.hurtAnim) / HURT_ANIM) * 4, p.x, p.y, Math.cos(p.facing) < -0.2);
       return;
     }
     // Меняет батарейку в бластере (стоя; побежал — обычный бег).

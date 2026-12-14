@@ -4,6 +4,7 @@ import { loadHeroWin } from "./render/heroWin";
 import { loadHeroHeal } from "./render/heroHeal";
 import { loadHeroReload } from "./render/heroReload";
 import { loadHeroSlip } from "./render/heroSlip";
+import { loadHeroSheets } from "./render/heroSheets";
 import { loadHeroSlam } from "./render/heroSlam";
 import { asset } from "./asset";
 import { loadHeroArt } from "./render/heroSprite";
@@ -60,6 +61,7 @@ export function loadArt() {
   loadHeroHeal();
   loadHeroReload();
   loadHeroSlip();
+  loadHeroSheets();
   loadHeroWin();
   loadHeroIdle();
   loadFunArt();

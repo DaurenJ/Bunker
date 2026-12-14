@@ -1,3 +1,4 @@
+import { HURT_ANIM } from "./shared";
 import { PLAYER_R, clampDisk, TUNNEL_L, TUNNEL_R, TUNNEL_PILE, TUNNEL_FLOOR, CINEMA_X, CINEMA_Y, SCREEN_HALF, SCREEN_TOP, SCREEN_BOTTOM, GUNS, GUN_AMMO, GUN_CARRY, GUN_LEVEL, WEAPON_NAME_RU, isGun, type GunId, type Ally, type SimEvent } from "./shared";
 import type { PlayerState } from "./shared";
 import type { Sim } from "./core";
@@ -49,6 +50,7 @@ export const lootMethods = {
       // Над героем — «АЙ!» и минус сердце.
       this.pops.push({ x: body.x, y: body.y - 70, t: 0, text: this.lang === "en" ? "OUCH! −♥" : "АЙ! −♥", hue: 5, rot: (this.rng() - 0.5) * 0.3, big: false });
       this.maybeKnock();
+      this.hurtAnim = HURT_ANIM;
     }
     // После потери сердца — дольше неуязвим, чтобы толпа не сняла все три разом.
     body.iframes = body === this.player ? HURT_IFRAMES : 0.95;

@@ -1,3 +1,4 @@
+import { CAR_IN } from "./shared";
 import { SHIP_READY } from "../stages";
 import type { EnemyKind } from "../types";
 import { citySolids, generateCity, roadAt } from "../city";
@@ -783,12 +784,17 @@ export const locationsMethods = {
         p.vy = 0;
       }
     } else if (e.stage === "board") {
-      if (e.t > 0.2) this.heroHidden = true;
-      car.heroDoor = e.t < 0.55;
+      // Садится по кадрам (herocarin): тянется к двери, открывает, заносит ногу, ныряет внутрь, машет.
+      p.vx = 0;
+      p.vy = 0;
+      car.heroDoor = e.t > 0.12 && e.t < CAR_IN * 0.85;
+      if (e.t > CAR_IN) {
+        this.heroHidden = true;
+        p.x = car.x;
+        p.y = car.y;
+      }
       if (exitGate) exitGate.open = Math.min(1, exitGate.open + dt * 1.2);
-      p.x = car.x;
-      p.y = car.y;
-      if (e.t > 0.7) {
+      if (e.t > CAR_IN + 0.15) {
         e.stage = "leave";
         e.t = 0;
         e.bx = car.x;
@@ -1002,8 +1008,17 @@ export const locationsMethods = {
         this.heroHidden = false;
       }
     } else if (ride.stage === "out") {
+      // Выходит по кадрам посадки задом наперёд: машет, вылезает, ставит ногу — и только потом идёт.
+      if (ride.t < CAR_IN) {
+        car.door = ride.t < CAR_IN * 0.85;
+        p.x = car.x - 48;
+        p.y = car.y + 6;
+        p.vx = 0;
+        p.vy = 0;
+        return;
+      }
       // Дверь открыта, пока герой выходит, потом захлопывается.
-      car.door = ride.t < 0.6;
+      car.door = false;
       const tx = car.x - 48;
       const ty = car.y + 6;
       const d = Math.hypot(tx - p.x, ty - p.y) || 1;
@@ -1019,7 +1034,7 @@ export const locationsMethods = {
         p.facing = Math.atan2(ty - p.y, tx - p.x);
         p.animT += dt * 14;
       }
-      if (d < 8 || ride.t > 1.3) {
+      if (d < 8 || ride.t > CAR_IN + 1.3) {
         car.door = false;
         if (ride.where === "field") {
           ride.stage = "door";
