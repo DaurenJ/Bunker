@@ -101,6 +101,30 @@ export const enemiesMethods = {
           e.lx = undefined;
           e.ly = undefined;
         }
+        // Последние зомби уровня: если за 6 с ни на шаг не приблизились (застряли за чем-то) — переносим
+        // за край экрана рядом с героем; искать их по карте не приходится.
+        if (this.lastFew && !e.boss && !e.prize && e.kind !== "ape" && !this.heroHidden && !e.bridge) {
+          const d = Math.hypot(e.x - pl.x, e.y - pl.y);
+          if (e.best === undefined || d < e.best - 30) {
+            e.best = d;
+            e.idleT = 0;
+          } else e.idleT = (e.idleT ?? 0) + dt;
+          if ((e.idleT ?? 0) > 6 && d > 160) {
+            const q = this.offscreenPoint();
+            e.x = q.x;
+            e.y = q.y;
+            e.vx = 0;
+            e.vy = 0;
+            e.best = undefined;
+            e.idleT = 0;
+            e.stuckT = 0;
+            e.lx = undefined;
+            e.ly = undefined;
+          }
+        } else {
+          e.best = undefined;
+          e.idleT = 0;
+        }
       }
       let fx = ax - e.x;
       let fy = ay - e.y;
