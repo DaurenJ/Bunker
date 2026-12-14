@@ -1,4 +1,5 @@
 // Отрисовка мира. Здесь только точка входа renderWorld; слои лежат в render/*.ts.
+import { SUN } from "./render/common";
 import { drawCat, drawCrows, drawPigeons } from "./render/fun";
 import { drawGagFx, drawPeels } from "./render/gags";
 import { Sim } from "./world";
@@ -44,6 +45,8 @@ export function renderWorld(
   dpr: number,
 ) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Низкое солнце на улице днём — длинные косые тени (render/common: sunShadow).
+  SUN.on = !sim.attract && !sim.tunnel && !sim.ship && (sim.street || !sim.indoors) && sim.light < 0.35 && sim.biome === "day";
   // В городе весь экран закрывают непрозрачные куски земли — лишняя заливка не нужна.
   if (!(sim.street && sim.city)) {
     ctx.fillStyle = "#4d5a32";

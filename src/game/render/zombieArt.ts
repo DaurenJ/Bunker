@@ -1,6 +1,7 @@
 // Обычный зомби из нарисованных кадров (вид сбоку, лицом вправо; влево — отражение).
 // Кадр: [x, y, w, h, центрX, земляY] в пикселях атласа.
 import { asset } from "../asset";
+import { sunShadow } from "./common";
 
 type Frame = readonly [number, number, number, number, number, number];
 type Anim = "idle" | "walk" | "run" | "attack" | "hurt" | "death" | "roar" | "swell" | "spit" | "scream" | "call";
@@ -112,10 +113,7 @@ export function drawZombie1(ctx: CanvasRenderingContext2D, kind: string, e: Z, t
   const pace = e.speed || 78;
   const seed = (e.x * 0.37 + e.y * 0.11) % 7;
   // Тень.
-  ctx.fillStyle = "rgba(10, 10, 8, 0.3)";
-  ctx.beginPath();
-  ctx.ellipse(e.x, e.y + 2, e.r * 0.62, e.r * 0.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  sunShadow(ctx, e.x, e.y + 2, e.r * 0.62, e.r * 0.2, 0.32);
   const feet = e.y + e.r * 0.25;
   const alpha = e.hide ? 0.45 : 1;
   if (kind === "bomber" && (e.mark ?? 0) > 0.02) {
