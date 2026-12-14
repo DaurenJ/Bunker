@@ -417,11 +417,14 @@ function JournalPanel({ lang, found, onBack }: { lang: Lang; found: string[]; on
   );
 }
 
+/** Постоянный пустой список: новый [] в селекторе каждый раз давал бесконечный перерендер. */
+const NO_FINDS: string[] = [];
+
 export function SettingsOverlay({ onBack, onHowTo, onStory }: { onBack: () => void; onHowTo?: () => void; onStory?: () => void }) {
   const lang = useGameStore((s) => s.meta.settings.lang);
   const settings = useGameStore((s) => s.meta.settings);
   const patch = useGameStore((s) => s.patchSettings);
-  const found = useGameStore((s) => s.meta.finds ?? []);
+  const found = useGameStore((s) => s.meta.finds) ?? NO_FINDS;
   const [journal, setJournal] = useState(false);
   if (journal) return <JournalPanel lang={lang} found={found} onBack={() => setJournal(false)} />;
   return (
