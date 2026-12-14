@@ -19,7 +19,7 @@ export const CARD: Record<string, { name: L; desc: L }> = {
 export const CARD_CAP: Record<string, number> = {};
 
 // Баланс по прогонам бота (4 прохода): поле с машиной (4) было тяжелее поздних уровней — легче; 9 и 10 почти без урона — плотнее.
-export const WAVE_BUDGET = [26, 28, 24, 22, 32, 46, 40, 44, 43, 42, 48, 44];
+export const WAVE_BUDGET = [26, 28, 24, 22, 32, 46, 36, 44, 43, 42, 48, 44];
 
 export function waveBudget(stage: number) {
   return WAVE_BUDGET[Math.min(WAVE_BUDGET.length, Math.max(1, stage)) - 1] ?? 36;

@@ -323,9 +323,9 @@ export const bossMethods = {
     b.seq += 1;
     b.cd = b.hp < b.maxHp * 0.5 ? 7 : 9;
     if (b.seq % 2 === 1) {
-      // Прыжок на героя (с упреждением): кольцо на месте приземления.
-      const tx = p.x + p.vx * 0.5;
-      const ty = p.y + p.vy * 0.5;
+      // Прыжок туда, где герой сейчас: кольцо на месте приземления — кто не стоит на месте, успевает уйти.
+      const tx = p.x;
+      const ty = p.y;
       const at = this.reachable(tx, ty);
       this.leap = { sx: b.x, sy: b.y, tx: at.x, ty: at.y, t: 0 };
       b.atk = 21;
