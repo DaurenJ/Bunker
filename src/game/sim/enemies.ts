@@ -701,6 +701,7 @@ export const enemiesMethods = {
         e.swing = BOSS_SWING;
         e.bite = 9;
         this.pop(e.x, e.y - e.r * 2.5, ["ЗАМАХ!", "А НУ!", "ЩАС!"], ["WINDUP!", "HERE IT COMES!", "BRACE!"]);
+        events.push({ type: "sfx", name: "whoosh" });
       } else if (canScratch && hunt && !toCar) {
         e.bite = e.boss ? 0.62 : 0.46;
         hunt.vx += fx * (e.boss ? 40 : 86);

@@ -110,6 +110,7 @@ export const funMethods = {
           g.vx = Math.cos(a) * 190;
           g.vy = Math.sin(a) * 150;
           g.fly = 0.001;
+          events.push({ type: "sfx", name: "flap" });
           g.t = 0;
         }
         continue;
@@ -138,17 +139,17 @@ export const funMethods = {
       c.t += dt;
       if (c.stop > 0) {
         c.stop -= dt;
-        if (c.stop <= 0) this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+        if (c.stop <= 0) { this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true); events.push({ type: "sfx", name: "meow" }); }
       } else {
         c.x += c.vx * dt * (c.stopped ? 1.5 : 1);
         c.y = c.y0 + Math.sin(c.t * 3.2) * 26;
         if (!c.stopped && (c.x - p.x) * Math.sign(c.vx) > 150) {
           c.stopped = true;
           c.stop = 1.1;
-          this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+          { this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true); events.push({ type: "sfx", name: "meow" }); }
         }
       }
-      if (c.t > 0.4 && c.t - dt <= 0.4) this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true);
+      if (c.t > 0.4 && c.t - dt <= 0.4) { this.pop(c.x, c.y - 40, MEOW, MEOW_EN, true); events.push({ type: "sfx", name: "meow" }); }
       // Несколько зомби кричат «КИСА!».
       if (Math.floor(c.t / 0.7) !== Math.floor((c.t - dt) / 0.7)) {
         const z = this.enemies.find((e) => e.alive && !e.boss && (e.catT ?? 0) > 0 && this.rng() < 0.5);

@@ -642,6 +642,16 @@ export class PulsarEngine {
         if (ev.name === "alarm") this.audio.alarm();
         if (ev.name === "apeComing") this.audio.apeComing();
         if (ev.name === "wind") this.audio.wind();
+        if (ev.name === "meow") this.audio.meow();
+        if (ev.name === "giggle") this.audio.giggle(!!ev.big);
+        if (ev.name === "pant") this.audio.pant();
+        if (ev.name === "dirt") this.audio.dirt();
+        if (ev.name === "whoosh") this.audio.whoosh();
+        if (ev.name === "heal") this.audio.heal();
+        if (ev.name === "victory") this.audio.victory();
+        if (ev.name === "flap") this.audio.flap();
+        if (ev.name === "door") this.audio.door();
+        if (ev.name === "engine") this.audio.engineStart();
         if (ev.name === "zgroan") this.audio.zGroan(ev.vol, ev.big);
         if (ev.name === "zhurt") this.audio.zHurt(ev.vol);
         if (ev.name === "zdie") this.audio.zDie(ev.vol, ev.big);
@@ -919,7 +929,7 @@ export class PulsarEngine {
       const x0 = BUNKER_L - 40 + hw;
       const x1 = BUNKER_R + 40 - hw;
       const y0 = BUNKER_T - 90 + hh;
-      const y1 = BUNKER_B + 140 - hh;
+      const y1 = BUNKER_B + 100 - hh;
       tx = x0 < x1 ? Math.max(x0, Math.min(x1, tx)) : (BUNKER_L + BUNKER_R) / 2;
       ty = y0 < y1 ? Math.max(y0, Math.min(y1, ty)) : (BUNKER_T + BUNKER_B) / 2;
     }

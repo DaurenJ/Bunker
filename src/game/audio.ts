@@ -1254,6 +1254,155 @@ export class AudioSys {
     this.vowel(t + 0.16, 0.18, 420, 360, 0.07, 2300);
   }
 
+  /** Шум с фильтром в момент t (общий буфер шума, без новых массивов). */
+  private noiseAt(t: number, dur: number, gain: number, f0: number, f1: number, q: number, type: BiquadFilterType = "bandpass") {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const n = this.noiseSrc();
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + Math.min(0.03, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    n.connect(f);
+    f.connect(g);
+    g.connect(this.sfx);
+    n.start(t, Math.random() * 2);
+    n.stop(t + dur + 0.02);
+    n.onended = () => {
+      n.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+  }
+
+  /** Тон, скользящий по частоте (короткий «голос» или удар). */
+  private tone(t: number, dur: number, from: number, to: number, gain: number, type: OscillatorType = "sine") {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + Math.min(0.02, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
+  /** Кот: «мя-а-у» — гласная вверх и вниз. */
+  meow() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("meow", 0.6)) return;
+    const t = this.now();
+    this.vowel(t, 0.16, 520, 760, 0.07, 1500);
+    this.vowel(t + 0.15, 0.32, 760, 430, 0.08, 1100);
+  }
+
+  /** Тень: тихое жуткое хихиканье «хи-хи-хи» (или громкий хохот после выпада). */
+  giggle(loud = false) {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("giggle", 0.8)) return;
+    const t = this.now();
+    const n = loud ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const at = t + i * (loud ? 0.13 : 0.11);
+      const base = (loud ? 260 : 420) - i * (loud ? 14 : 20);
+      this.vowel(at, 0.09, base * 1.15, base, loud ? 0.08 : 0.045, loud ? 900 : 1700);
+      this.noiseAt(at, 0.06, loud ? 0.05 : 0.03, 2600, 1800, 2);
+    }
+  }
+
+  /** Босс выдохся: тяжёлое дыхание «ххх… ххх…». */
+  pant() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("pant", 1.2)) return;
+    const t = this.now();
+    for (let i = 0; i < 3; i++) {
+      this.noiseAt(t + i * 0.42, 0.24, 0.08, 900, 600, 1.2);
+      this.noiseAt(t + i * 0.42 + 0.22, 0.18, 0.05, 700, 500, 1.2);
+    }
+  }
+
+  /** Зомби лезет из-под земли: глухой толчок и осыпающаяся земля. */
+  dirt() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("dirt", 0.15)) return;
+    const t = this.now();
+    this.tone(t, 0.18, 110, 45, 0.16);
+    this.noiseAt(t, 0.45, 0.06, 1200, 300, 0.8, "lowpass");
+    this.noiseAt(t + 0.15, 0.25, 0.03, 2500, 1500, 1.5);
+  }
+
+  /** Замах босса или прыжок: свист рассекаемого воздуха. */
+  whoosh() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("whoosh", 0.25)) return;
+    const t = this.now();
+    this.noiseAt(t, 0.35, 0.12, 400, 2200, 2.5);
+  }
+
+  /** Аптечка: мягкий восходящий перезвон. */
+  heal() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("heal", 0.4)) return;
+    const t = this.now();
+    [523, 659, 784, 1047].forEach((f, i) => this.blip(t + i * 0.07, f, 0.22, this.sfx, 0.045));
+    this.noiseAt(t + 0.05, 0.4, 0.015, 6000, 9000, 1.5);
+  }
+
+  /** Босс повержен: короткие фанфары. */
+  victory() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("victory", 1.5)) return;
+    const t = this.now();
+    const notes: [number, number, number][] = [[392, 0, 0.12], [523, 0.12, 0.12], [659, 0.24, 0.12], [784, 0.36, 0.45]];
+    for (const [f, at, d] of notes) {
+      this.tone(t + at, d + 0.05, f, f, 0.07, "square");
+      this.tone(t + at, d + 0.05, f * 2, f * 2, 0.025, "triangle");
+    }
+  }
+
+  /** Голуби и вороны взлетают: хлопанье крыльев. */
+  flap() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("flap", 0.5)) return;
+    const t = this.now();
+    for (let i = 0; i < 6; i++) this.noiseAt(t + i * 0.06 + Math.random() * 0.02, 0.05, 0.05, 1400, 900, 1.5);
+  }
+
+  /** Дверь машины захлопнулась. */
+  door() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("door", 0.4)) return;
+    const t = this.now();
+    this.tone(t, 0.12, 180, 70, 0.22);
+    this.noiseAt(t, 0.1, 0.08, 1800, 600, 1.2);
+    this.blip(t + 0.03, 900, 0.03, this.sfx, 0.03);
+  }
+
+  /** Двигатель бульдозера завёлся: чихание стартера и низкий рёв. */
+  engineStart() {
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.zGate("engine", 2)) return;
+    const t = this.now();
+    for (let i = 0; i < 4; i++) this.tone(t + i * 0.12, 0.09, 90, 60, 0.12, "sawtooth");
+    this.tone(t + 0.5, 1.1, 55, 95, 0.12, "sawtooth");
+    this.noiseAt(t + 0.5, 1.0, 0.05, 300, 500, 1, "lowpass");
+  }
+
   wind() {
     this.unlock();
     const t = this.now();

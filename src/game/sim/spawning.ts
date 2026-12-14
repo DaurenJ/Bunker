@@ -535,6 +535,7 @@ export const spawningMethods = {
     const v = this.view;
     if (!boss && !this.indoors && v && Math.abs(slot.x - v.x) < v.hw - 10 && Math.abs(slot.y - v.y) < v.hh - 10 && slot.kind !== "ape" && slot.kind !== "block") {
       slot.rise = RISE_TIME;
+      this.dirtSfx = true;
       this.burst(slot.x, slot.y, 8, 110, 86, 60, 0.5, 110);
     }
     return slot;
