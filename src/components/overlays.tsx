@@ -149,18 +149,7 @@ export function MainMenu({
 
       <div className="relative my-auto flex flex-col items-center py-6 text-center short:py-1">
         <h1 className="title-fire rise-in mt-2 font-display text-[44px] uppercase leading-[0.95] sm:text-7xl short:mt-0 short:text-[40px]" style={{ animationDelay: "60ms" }}>
-          {ru ? (
-            <>
-              Прорыв
-              <br />к бункеру
-            </>
-          ) : (
-            <>
-              Break for
-              <br />
-              the Bunker
-            </>
-          )}
+          {ru ? "Прорыв" : "Breakthrough"}
         </h1>
 
         <div className="rise-in mt-8 flex w-full max-w-xs flex-col gap-3 short:mt-3 short:gap-2" style={{ animationDelay: "180ms" }}>

@@ -3,7 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "Прорыв к бункеру";
+const APP_NAME = "Прорыв";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       {
         name: "description",
-        content: "Прорыв к бункеру. С ружьём через город, туннель и поле — до бункера.",
+        content: "Прорыв. С ружьём через город, туннель и поле — до бункера.",
       },
     ],
     links: [
