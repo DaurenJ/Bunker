@@ -184,6 +184,10 @@ export const loopMethods = {
       this.lastFew = !this.attract && this.waveSpawned >= this.waveBudget && !(this.bridgePhase > 0) && !this.convoy && n > 0 && n <= LAST_FEW;
     }
     this.stepEnemies(dt, events);
+    if (this.dirtSfx) {
+      this.dirtSfx = false;
+      events.push({ type: "sfx", name: "dirt" });
+    }
     if (this.spitCue) {
       this.spitCue = false;
       events.push({ type: "sfx", name: "spit" });

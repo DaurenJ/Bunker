@@ -642,6 +642,16 @@ export class PulsarEngine {
         if (ev.name === "alarm") this.audio.alarm();
         if (ev.name === "apeComing") this.audio.apeComing();
         if (ev.name === "wind") this.audio.wind();
+        if (ev.name === "meow") this.audio.meow();
+        if (ev.name === "giggle") this.audio.giggle(!!ev.big);
+        if (ev.name === "pant") this.audio.pant();
+        if (ev.name === "dirt") this.audio.dirt();
+        if (ev.name === "whoosh") this.audio.whoosh();
+        if (ev.name === "heal") this.audio.heal();
+        if (ev.name === "victory") this.audio.victory();
+        if (ev.name === "flap") this.audio.flap();
+        if (ev.name === "door") this.audio.door();
+        if (ev.name === "engine") this.audio.engineStart();
         if (ev.name === "zgroan") this.audio.zGroan(ev.vol, ev.big);
         if (ev.name === "zhurt") this.audio.zHurt(ev.vol);
         if (ev.name === "zdie") this.audio.zDie(ev.vol, ev.big);

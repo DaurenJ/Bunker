@@ -776,6 +776,7 @@ export const locationsMethods = {
       // Герой подходит — водительская дверь открыта.
       car.heroDoor = d < 46;
       if (d < 10 || e.t > 12) {
+        events.push({ type: "sfx", name: "door" });
         e.stage = "board";
         e.t = 0;
         p.vx = 0;

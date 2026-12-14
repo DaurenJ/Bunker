@@ -553,7 +553,8 @@ export type SimEvent =
   | { type: "sfx"; name: "shot"; gun?: "pistol" | "auto" | "shotgun" | "thud" | "blaster" }
   | { type: "sfx"; name: "boss"; cry?: string }
   | { type: "sfx"; name: "zgroan" | "zhurt" | "zdie" | "zbite"; vol: number; big: boolean }
-  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" | "slip" | "alarm" | "sneeze" | "preSneeze" }
+  | { type: "sfx"; name: "hit" | "explode" | "nade" | "launch" | "toss" | "pickup" | "levelup" | "hurt" | "ape" | "rocket" | "dash" | "dodge" | "stagger" | "wind" | "zap" | "spit" | "pulse" | "ring" | "slam" | "boing" | "apeComing" | "slip" | "alarm" | "sneeze" | "preSneeze" | "meow" | "pant" | "dirt" | "whoosh" | "heal" | "victory" | "flap" | "door" | "engine" }
+  | { type: "sfx"; name: "giggle"; big?: boolean }
   | { type: "levelup"; slot: number; cards: DraftCard[] }
   | { type: "gameover"; stats: RunStats }
   | { type: "offerEnd"; slot: number }

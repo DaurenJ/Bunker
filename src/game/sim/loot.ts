@@ -359,6 +359,7 @@ export const lootMethods = {
                 hero.hp = Math.min(hero.maxHp, hero.hp + gain);
                 this.floatBig("+1 ♥", hero.x, hero.y - 84, 255, 90, 110);
                 this.healT = 0.9;
+                events.push({ type: "sfx", name: "heal" });
               }
               hero.eat = 0;
               hero.meal = 0;

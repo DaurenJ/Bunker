@@ -103,6 +103,7 @@ export const bossMethods = {
       this.banner = this.lang === "en" ? `${nm.toUpperCase()} DEFEATED` : `${nm.toUpperCase()} ${nm === "Тень" ? "ПОВЕРЖЕНА" : "ПОВЕРЖЕН"}`;
       this.bannerT = 2.4;
       this.winT = 1.8;
+      events.push({ type: "sfx", name: "victory" });
       return;
     }
     if (b.kind === "howler") {
@@ -213,6 +214,7 @@ export const bossMethods = {
           e.seq = 0;
           e.cd = 0;
           this.pop(e.x, e.y - e.r * 2.6, PANT, PANT_EN, true);
+          events.push({ type: "sfx", name: "pant" });
         } else {
           e.atk = 1;
           e.atkT = rage ? 0.42 : 0.6;
@@ -314,6 +316,7 @@ export const bossMethods = {
         b.weak = 1.8;
         b.freeze = 1.4;
         this.pop(b.x + 40, b.y - b.r * 3.4, BACK, BACK_EN);
+        events.push({ type: "sfx", name: "pant" });
       }
       return true;
     }
@@ -331,6 +334,7 @@ export const bossMethods = {
       b.atk = 21;
       b.atkT = LEAP_AIM;
       this.pop(b.x, b.y - b.r * 2.6, LEAP, LEAP_EN, true);
+      events.push({ type: "sfx", name: "whoosh" });
       return true;
     }
     // Клич: стая рядом злеет и бежит быстрее.
@@ -407,6 +411,7 @@ export const bossMethods = {
         b.freeze = 1.3;
         b.bite = 2.3;
         this.pop(b.x, b.y - b.r * 2.6, LAUGH, LAUGH_EN, true);
+        events.push({ type: "sfx", name: "giggle", big: true });
       }
       return;
     }
@@ -428,6 +433,7 @@ export const bossMethods = {
       b.atk = 31;
       b.atkT = 0.65;
       this.pop(b.x, b.y - b.r * 2.4, GIGGLE, GIGGLE_EN);
+      events.push({ type: "sfx", name: "giggle" });
     }
   },
 

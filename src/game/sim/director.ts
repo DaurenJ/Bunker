@@ -78,6 +78,7 @@ export const directorMethods = {
         this.storyBossDown();
         // Герой радуется победе (длительность — как у анимации herowin).
         this.winT = 1.8;
+        events.push({ type: "sfx", name: "victory" });
         if (this.stageN >= STAGE_COUNT) {
           this.cleared = true;
           this.finishGrade();
@@ -651,6 +652,7 @@ export const directorMethods = {
         this.tunnelFix = 0;
         this.task = null;
         this.dozer.moving = true;
+        events.push({ type: "sfx", name: "engine" });
         this.banner = "БУЛЬДОЗЕР РАСЧИЩАЕТ ЗАВАЛ!";
         this.bannerT = 2.4;
         events.push({ type: "sfx", name: "levelup" });
