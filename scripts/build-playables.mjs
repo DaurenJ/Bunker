@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, "..");
 const out = join(root, "dist-playables");
 const zip = join(root, "playables.zip");
 
-await build({ configFile: join(root, "playables/vite.config.ts"), build: { minify: false } });
+await build({ configFile: join(root, "playables/vite.config.ts") });
 
 // В игру попадают только нужные файлы из public (без PWA, og-картинок и служебного).
 cpSync(join(root, "public/sprites"), join(out, "sprites"), { recursive: true });

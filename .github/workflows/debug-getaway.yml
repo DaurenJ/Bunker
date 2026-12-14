@@ -1,4 +1,4 @@
-# Временная проверка (ветка debug-getaway): проходит город в браузере и пишет ошибки в лог.
+# Временная проверка (ветка debug-getaway2): чистая сборка под Playables + проверка, потом бот проходит игру.
 name: Debug getaway freeze
 on:
   push:
@@ -6,11 +6,7 @@ on:
 jobs:
   repro:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [1]
-    timeout-minutes: 55
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,8 +15,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build:playables
-      - run: |
+      - name: Release build
+        run: npm run build:playables
+      - name: Playables check
+        run: |
+          npx vite preview --config playables/vite.config.ts > preview.log 2>&1 &
+          sleep 6
+          node scripts/check-playables.mjs || true
+          kill %1 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playables-release
+          path: playables.zip
+      - name: Bot playthrough
+        run: |
+          sed -i '75a\        (window as any).__engine = engine; (window as any).__store = useGameStore;' src/components/game-app.tsx
+          npm run build:playables
           npx vite preview --config playables/vite.config.ts > preview.log 2>&1 &
           sleep 6
           node scripts/repro-getaway.mjs
