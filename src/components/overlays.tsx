@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, BookOpen, CalendarCheck, Film, Home, Lock, Maximize, Minimize, Play, RotateCcw, Settings as Cog, Sparkles, Trophy, Wrench } from "lucide-react";
 import { PASSIVE_COPY, WEAPON_COPY, soft, t, type Lang } from "@/game/copy";
+import { baseLang, LOCALES } from "@/game/i18n";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { clipSize } from "@/game/world";
 import { useGameStore } from "@/game/store";
@@ -439,18 +440,19 @@ export function SettingsOverlay({ onBack, onHowTo, onStory }: { onBack: () => vo
         <Toggle label={t("fps", lang)} on={!!settings.fps} onChange={(v) => patch({ fps: v })} />
         <div className="flex items-center justify-between">
           <span className="font-cond text-sm uppercase tracking-wider text-fg">{t("lang", lang)}</span>
-          <div className="flex rounded-xl bg-black/40 p-1">
-            {(["ru", "en"] as Lang[]).map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => patch({ lang: l })}
-                className={cn("h-8 rounded-lg px-4 font-cond text-xs font-bold uppercase tracking-wider transition-colors", settings.lang === l ? "bg-accent text-accent-fg" : "text-muted")}
-              >
-                {l}
-              </button>
+          <select
+            data-notr=""
+            aria-label="Language"
+            value={settings.loc ?? settings.lang}
+            onChange={(e) => patch({ lang: baseLang(e.target.value), loc: e.target.value })}
+            className="h-9 max-w-[52%] rounded-xl border border-white/10 bg-black/40 px-3 font-cond text-sm font-bold tracking-wider text-fg outline-none"
+          >
+            {LOCALES.map((l) => (
+              <option key={l.code} value={l.code} className="bg-[#1a1612] text-fg">
+                {l.name}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
       </div>
       <button type="button" className="btn-ghost mt-3 !h-11 w-full !text-xs" onClick={() => setJournal(true)}>

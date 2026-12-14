@@ -1,3 +1,4 @@
+import { tx } from "../i18n";
 import { liveText } from "../copy";
 import { Sim, SLAM_AIR, QUAKE_LIFE } from "../world";
 import { paintTurret } from "../bunker";
@@ -549,7 +550,7 @@ export function drawFloaters(ctx: CanvasRenderingContext2D, sim: Sim) {
     const crit = f.big || (f.r === 255 && f.g === 214);
     const pop = age < 0.12 ? 1 + (1 - age / 0.12) * (crit ? 0.9 : 0.5) : 1;
     const size = f.big ? 17 : crit ? 19 : 14;
-    const text = f.big ? (liveText(f.text, sim.lang) ?? f.text) : f.text;
+    const text = tx(f.big ? (liveText(f.text, sim.lang) ?? f.text) : f.text);
     const sp = floatSprite(text, size, crit ? 4 : 3, `rgb(${f.r},${f.g},${f.b})`);
     ctx.globalAlpha = Math.min(1, f.life * 3);
     const w = sp.w * pop;

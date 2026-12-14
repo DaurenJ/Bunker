@@ -13,6 +13,8 @@ await build({ configFile: join(root, "playables/vite.config.ts") });
 
 // В игру попадают только нужные файлы из public (без PWA, og-картинок и служебного).
 cpSync(join(root, "public/sprites"), join(out, "sprites"), { recursive: true });
+// Переводы: каждый язык — свой файл, скачивается только у игрока, который его выбрал.
+cpSync(join(root, "public/lang"), join(out, "lang"), { recursive: true });
 
 function size(dir) {
   let n = 0;
