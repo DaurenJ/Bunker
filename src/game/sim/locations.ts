@@ -684,11 +684,12 @@ export const locationsMethods = {
         sT = s;
       }
     }
-    sT = Math.max(sT, s0 + 30);
+    void sT;
     for (const e of this.enemies) e.alive = false;
     for (const ci of car.covers) if (this.covers[ci]) this.covers[ci]!.alive = false;
     p.iframes = 99;
-    this.ending = { stage: "arrive", t: 0, s: s0, v: 0, sT, out: 0 };
+    // Машина ждёт на месте: герой сам идёт к ней, садится — и только тогда она трогается.
+    this.ending = { stage: "walk", t: 0, s: s0, v: 0, sT: s0, out: 0 };
   },
 
 
@@ -774,7 +775,7 @@ export const locationsMethods = {
       }
       // Герой подходит — водительская дверь открыта.
       car.heroDoor = d < 46;
-      if (d < 10 || e.t > 7) {
+      if (d < 10 || e.t > 12) {
         e.stage = "board";
         e.t = 0;
         p.vx = 0;
@@ -789,6 +790,9 @@ export const locationsMethods = {
       if (e.t > 0.7) {
         e.stage = "leave";
         e.t = 0;
+        e.bx = car.x;
+        e.by = car.y;
+        e.ba = car.ang;
         events.push({ type: "sfx", name: "levelup" });
       }
     } else {
@@ -796,6 +800,15 @@ export const locationsMethods = {
       e.v = Math.min(780, e.v + 360 * dt);
       e.s += e.v * dt;
       place(e.s);
+      // Первую секунду выруливает со своего места на полосу, без рывка.
+      if (e.bx !== undefined && e.by !== undefined && e.ba !== undefined && e.t < 1) {
+        const k = e.t * e.t * (3 - 2 * e.t);
+        car.x = e.bx + (car.x - e.bx) * k;
+        car.y = e.by + (car.y - e.by) * k;
+        let da = car.ang - e.ba;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        car.ang = e.ba + da * k;
+      }
       car.drive = Math.min(1, e.v / 520);
       car.heroDoor = false;
       p.x = car.x;

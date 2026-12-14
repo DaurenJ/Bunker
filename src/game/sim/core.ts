@@ -160,7 +160,7 @@ export class Sim {
   tunnel = false;
 
   /** После города: машина подъезжает, герой садится и уезжает. */
-  ending: { stage: "arrive" | "walk" | "board" | "leave"; t: number; s: number; v: number; sT: number; out: number } | null = null;
+  ending: { stage: "arrive" | "walk" | "board" | "leave"; t: number; s: number; v: number; sT: number; out: number; /** Где машина стояла, когда герой сел: с этого места плавно выруливает на полосу. */ bx?: number; by?: number; ba?: number } | null = null;
 
   heroHidden = false;
 
