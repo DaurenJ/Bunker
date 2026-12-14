@@ -41,7 +41,7 @@ export function sunShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r
   const L = rx * SUN.len;
   ctx.fillStyle = `rgba(30, 20, 40, ${alpha * 0.85})`;
   ctx.beginPath();
-  ctx.ellipse(x + SUN.dx * L * 0.5, y + SUN.dy * L * 0.3, L * 0.55 + rx * 0.35, ry * 1.05, SUN_ANG, 0, Math.PI * 2);
+  ctx.ellipse(x + SUN.dx * L * 0.5, y + SUN.dy * L * 0.3, L * 0.55 + rx * 0.35, Math.max(ry * 1.05, rx * 0.42), SUN_ANG, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = `rgba(20, 14, 24, ${alpha * 0.75})`;
   ctx.beginPath();
