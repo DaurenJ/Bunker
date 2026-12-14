@@ -2,6 +2,7 @@
 // Кадр: [x, y, w, h, центрX, земляY]; масштаб как у HERO8.
 import { asset, keepDecoded, type Pic } from "../asset";
 import { HERO8_PX } from "./heroArt";
+import { sunShadow } from "./common";
 
 type Fr = readonly (readonly [number, number, number, number, number, number])[];
 const SHEETS: Record<"hurt" | "faint" | "car", { src: string; frames: Fr }> = {
@@ -43,11 +44,8 @@ export function drawHeroSheet(ctx: CanvasRenderingContext2D, k: HeroSheet, f: nu
   const frames = SHEETS[k].frames;
   const fr = frames[Math.max(0, Math.min(frames.length - 1, Math.floor(f)))]!;
   const s = 1 / HERO8_PX;
+  sunShadow(ctx, x, y - 2, shadow, 8, 0.3);
   ctx.save();
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath();
-  ctx.ellipse(x, y - 2, shadow, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
   ctx.translate(x, y);
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(pic, fr[0], fr[1], fr[2], fr[3], -fr[4] * s, -fr[5] * s, fr[2] * s, fr[3] * s);

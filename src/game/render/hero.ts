@@ -15,7 +15,7 @@ import { drawCivilianSprite, drawGearSprite, drawHeroSprite, drawRadioSprite } f
 import { GEAR_TIME, RADIO_TIME } from "../sim/shared";
 
 const PILOT_COLORS = ["#3d7dff", "#3dce6e", "#f0c84a", "#e24b3c"];
-import { shadow } from "./common";
+import { shadow, sunShadow } from "./common";
 
 // ───── Состояние анимации героя (раньше heroRig.ts) ─────
 // Скелет и «физика» героя: шаг, наклоны, пружины рюкзака, шарф, пыль из-под ног.
@@ -476,13 +476,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
         if (f === 4) squash = Math.max(0, (sim.slamPost - 0.42) / 0.12) * 0.12;
       }
       if (f === 0) squash = -0.08 * Math.sin((k / 0.15) * Math.PI);
-      ctx.save();
       const sh = 1 - lift / 140;
-      ctx.fillStyle = `rgba(0,0,0,${0.3 * sh})`;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 20 * sh, 8 * sh, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, 20 * sh, 8 * sh, 0.3 * sh);
       drawHeroSlam(ctx, f, p.x, p.y, lift, flip, squash);
       return;
     }
@@ -494,35 +489,20 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     // Босс повержен: если герой стоит — радуется и танцует; побежал — сразу обычный бег.
     if (sim.winT > 0 && sim.slamT <= 0 && !runs && heroWinReady() && p.alive && !p.dying) {
       const i = Math.min(WIN_SEQ.length - 1, Math.floor(((WIN_TIME - sim.winT) / WIN_TIME) * WIN_SEQ.length));
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, 20, 8, 0.3);
       drawHeroWin(ctx, WIN_SEQ[i]!, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
     // Долго стоит, а зомби рядом нет — скучает: косится по сторонам, зевает, чешет каску.
     if (sim.idleT > IDLE_AFTER && sim.healT <= 0 && !runs && heroIdleReady() && p.alive && !p.dying) {
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, 20, 8, 0.3);
       drawHeroIdle(ctx, idleFrame(sim.idleT - IDLE_AFTER), p.x, p.y, 0, false);
       return;
     }
     // Аптечка: если герой стоит — клеит пластырь и показывает палец; побежал — сразу обычный бег.
     if (sim.healT > 0 && sim.slamT <= 0 && !runs && heroHealReady() && p.alive && !p.dying) {
       const f = Math.min(5, Math.floor(((HEAL_TIME - sim.healT) / HEAL_TIME) * 6));
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, 20, 8, 0.3);
       drawHeroHeal(ctx, f, p.x, p.y, 0, Math.cos(p.facing) < -0.2);
       return;
     }
@@ -534,12 +514,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     // Меняет батарейку в бластере (стоя; побежал — обычный бег).
     if (sim.swapT > 0 && sim.slamT <= 0 && sim.healT <= 0 && !runs && heroReloadReady() && p.alive && !p.dying && sim.heroSlip <= 0) {
       const f = Math.min(5, Math.floor(((SWAP_TIME - sim.swapT) / SWAP_TIME) * 6));
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, 20, 8, 0.3);
       drawHeroReload(ctx, f, p.x, p.y, Math.cos(p.facing) < -0.2);
       return;
     }
@@ -550,12 +525,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
       const e = SLIP_TIME - sim.heroSlip;
       const f = slipFrame(e);
       const sq = f === 2 ? Math.max(0, 1 - (e - SLIP_AT[2]) / 0.12) * 0.12 : 0;
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, f >= 2 && f <= 3 ? 34 : 22, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      sunShadow(ctx, p.x, p.y - 2, f >= 2 && f <= 3 ? 34 : 22, 8, 0.3);
       drawHeroSlip(ctx, f, p.x, p.y, sim.heroSlipDir < 0, sq);
       return;
     }
