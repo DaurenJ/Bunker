@@ -545,6 +545,14 @@ export const enemiesMethods = {
         ty *= 0.15;
       }
       if (e.weak && e.weak > 0) e.weak = Math.max(0, e.weak - dt);
+      // Вылезает из земли: стоит на месте и не кусает.
+      if (e.rise && e.rise > 0) {
+        e.rise = Math.max(0, e.rise - dt);
+        tx = 0;
+        ty = 0;
+        e.cruise = 0;
+        e.bite = Math.max(e.bite, 0.2);
+      }
       // Босс готовит приём (прыжок, выпад) — стоит на месте.
       if (e.freeze && e.freeze > 0) {
         e.freeze = Math.max(0, e.freeze - dt);

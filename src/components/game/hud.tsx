@@ -343,6 +343,8 @@ const Finale = memo(function Finale() {
 
 const Banner = memo(function Banner() {
   const banner = useGameStore((s) => s.hud.banner);
+  // Полоска здоровья босса стоит там же, где надпись: при боссе надпись опускаем ниже, чтобы не налезали.
+  const boss = useGameStore((s) => s.hud.bossMax > 0 && s.hud.bossHp > 0);
   const [shown, setShown] = useState<{ text: string; id: number } | null>(null);
   const last = useRef<string | null>(null);
   useEffect(() => {
@@ -357,7 +359,7 @@ const Banner = memo(function Banner() {
   if (!shown) return null;
   return (
     // Надпись сверху, под панелью уровня: центр экрана (герой и зомби вокруг) остаётся открытым.
-    <div className="pointer-events-none absolute inset-x-0 top-[23%] flex justify-center px-4 sm:top-[18%] short:top-[24%]">
+    <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-4 ${boss ? "top-[31%] sm:top-[24%] short:top-[31%]" : "top-[23%] sm:top-[18%] short:top-[24%]"}`}>
       <div key={shown.id} className="banner-in text-center">
         <div className="mx-auto mb-1 h-px w-36 bg-gradient-to-r from-transparent via-accent to-transparent" />
         <p className="title-fire font-display text-lg uppercase leading-tight opacity-90 sm:text-2xl">{shown.text}</p>
