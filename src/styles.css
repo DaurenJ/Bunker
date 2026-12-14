@@ -10,6 +10,19 @@
 @import "@fontsource/oswald/latin-700.css";
 @import "@fontsource/oswald/cyrillic-500.css";
 @import "@fontsource/oswald/cyrillic-700.css";
+/* Буквы других языков (казахские Ә Ғ Қ Ң Ө Ү Һ, турецкие Ş Ğ İ и т.п.): файлы качаются,
+   только когда такие буквы реально есть на экране, русскому и английскому ничего не добавляют. */
+@import "@fontsource/oswald/cyrillic-ext-500.css";
+@import "@fontsource/oswald/cyrillic-ext-700.css";
+@import "@fontsource/oswald/latin-ext-500.css";
+@import "@fontsource/oswald/latin-ext-700.css";
+@import "@fontsource/roboto/cyrillic-ext-400.css";
+@import "@fontsource/roboto/cyrillic-ext-500.css";
+@import "@fontsource/roboto/cyrillic-ext-700.css";
+@import "@fontsource/roboto/latin-ext-400.css";
+@import "@fontsource/roboto/latin-ext-500.css";
+@import "@fontsource/roboto/latin-ext-700.css";
+@import "@fontsource/russo-one/latin-ext-400.css";
 @import "tailwindcss";
 
 /* Низкий экран (широкие пропорции 21:9, 32:9, телефон лёжа): компактная раскладка. */
@@ -529,3 +542,13 @@ input[type="range"].range-game::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .grade-in, .grade-letter { animation: none; }
 }
+
+/* Казахский: в Russo One нет букв Ә Ғ Қ Ң Ө Ү Һ, браузер подставлял их из другого шрифта
+   и слова выглядели «лоскутными». Для казахского заголовки целиком набираются Oswald — в нём есть все буквы. */
+html[lang="kk"] {
+  --font-display: "Oswald", "Roboto", ui-sans-serif, system-ui, sans-serif;
+}
+html[lang="kk"] :is(h1, h2, h3, .font-display, .btn-game) {
+  font-weight: 700;
+}
+

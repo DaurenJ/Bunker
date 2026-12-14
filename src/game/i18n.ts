@@ -32,6 +32,11 @@ export function pickLocale(code: string): string {
   return "en";
 }
 
+/** Шрифт крупных надписей на холсте. В Russo One нет казахских букв — для казахского берём Oswald. */
+export function displayFont(px: number): string {
+  return cur === "kk" ? `700 ${px}px Oswald, Roboto, sans-serif` : `400 ${px}px "Russo One", Roboto, sans-serif`;
+}
+
 /** Базовый язык текстов в коде игры для выбранного языка. */
 export function baseLang(code: string): "ru" | "en" {
   return code === "ru" ? "ru" : "en";
@@ -90,6 +95,7 @@ export async function loadLocale(code: string): Promise<boolean> {
     return true;
   }
   if (cur === code && exact) return true;
+  if (code === "kk" && typeof document !== "undefined") void document.fonts?.load?.("700 16px Oswald", "ӘҒҚҢӨҮҺ").catch(() => undefined);
   try {
     const [keys, vals] = await Promise.all([
       fetch(asset("lang/keys.json")).then((r) => r.json() as Promise<string[]>),
