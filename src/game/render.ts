@@ -1,5 +1,5 @@
 // Отрисовка мира. Здесь только точка входа renderWorld; слои лежат в render/*.ts.
-import { drawCat, drawPigeons } from "./render/fun";
+import { drawCat, drawCrows, drawPigeons } from "./render/fun";
 import { drawGagFx, drawPeels } from "./render/gags";
 import { Sim } from "./world";
 import { drawWeather, lightningAt, weatherAt } from "./weather";
@@ -13,6 +13,7 @@ import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawFinds } from "./render/storyArt";
 import { drawPops } from "./render/comic";
 import { drawGulls } from "./render/gulls";
+import { drawFlyers } from "./render/flyers";
 import { drawEnemyBullets, drawFriendBullets } from "./render/bullets";
 import { drawEnemies } from "./render/zombie";
 import { drawCovers } from "./render/props";
@@ -124,6 +125,7 @@ export function renderWorld(
   drawParticles(ctx, sim);
   drawFloaters(ctx, sim);
   drawGulls(ctx, sim, t);
+  drawCrows(ctx, sim, t);
   drawPops(ctx, sim);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -170,4 +172,5 @@ export function renderWorld(
     ctx.fillRect(0, 0, w, h);
   }
   drawPointers(ctx, sim, cam, w, h, t);
+  drawFlyers(ctx, sim, cam, w, h);
 }

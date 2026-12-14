@@ -124,3 +124,52 @@ export function drawSneeze(ctx: CanvasRenderingContext2D, sim: Sim) {
   const shake = sim.sneezeT > 0 ? Math.sin(performance.now() * 0.06) * 1.2 : 0;
   cell(ctx, pics.sneeze!, SNEEZE[f]!, p.x + shake, p.y, 1 / HERO8_PX, Math.cos(p.facing) < 0);
 }
+
+// Вороны: атлас 4×2 (верхний ряд — машет крыльями, нижний — парит).
+let crowPic: HTMLImageElement | null = null;
+let crowAsked = false;
+export function drawCrows(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
+  if (!sim.crows.length) return;
+  if (!crowAsked && typeof Image !== "undefined") {
+    crowAsked = true;
+    const im = new Image();
+    im.onload = () => (crowPic = im);
+    im.src = asset("sprites/crow.webp");
+  }
+  const pic = crowPic;
+  if (!pic) return;
+  const cw = pic.width / 4;
+  const ch = pic.height / 2;
+  for (const [i, c] of sim.crows.entries()) {
+    if (!c.alive) continue;
+    const flying = c.fly > 0;
+    // Сидит: крылья сложены (кадр 2), подпрыгивает и клюёт; летит: взмахи, потом парит.
+    let fx = 2;
+    let fy = 0;
+    if (flying) {
+      if (c.fly < 1.2 || Math.sin(c.t * 2 + i) > 0.3) fx = Math.floor(c.t * 14 + i) % 4;
+      else {
+        fx = Math.floor(c.t * 3 + i) % 4;
+        fy = 1;
+      }
+    }
+    const size = flying ? 46 : 34;
+    const hop = flying ? 0 : Math.max(0, Math.sin(c.t * 3 + i * 1.7)) * 4;
+    const alpha = flying ? Math.max(0, Math.min(1, (4.5 - c.fly) / 0.8)) : 1;
+    ctx.globalAlpha = alpha * 0.25;
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, size * 0.28 * (1 / (1 + c.z / 160)), size * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.save();
+    ctx.translate(c.x, c.y - c.z - hop - size * 0.4);
+    const left = flying ? c.vx < 0 : Math.sin(c.t * 0.7 + i) < 0;
+    if (left) ctx.scale(-1, 1);
+    // Клюёт: наклон вперёд.
+    if (!flying && Math.sin(c.t * 2.3 + i) > 0.8) ctx.rotate(0.35);
+    ctx.drawImage(pic, fx * cw, fy * ch, cw, ch, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}

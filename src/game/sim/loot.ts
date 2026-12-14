@@ -8,6 +8,13 @@ import type { WeaponId } from "../types";
 const HURT_IFRAMES = 2;
 
 export const lootMethods = {
+  /** Значок подобранного летит в HUD (рисует render/flyers). */
+  addFlyer(this: Sim, k: 0 | 1 | 2, x: number, y: number): void {
+    if (this.attract) return;
+    if (this.flyers.length > 24) this.flyers.shift();
+    this.flyers.push({ k, x, y, at: this.player.time });
+  },
+
 
   hurtPlayer(this: Sim, dmg: number, events: SimEvent[], fromX?: number, fromY?: number): void {
     this.hurtBody(this.player, dmg, events, fromX, fromY);
@@ -159,6 +166,7 @@ export const lootMethods = {
         if (dd < 64) {
           d.alive = false;
           this.grantGun(d.kind);
+          if (p === this.player) this.addFlyer(2, d.x, d.y);
           events.push({ type: "sfx", name: "pickup" });
           break;
         }
@@ -359,6 +367,7 @@ export const lootMethods = {
                 hero.hp = Math.min(hero.maxHp, hero.hp + gain);
                 this.floatBig("+1 ♥", hero.x, hero.y - 84, 255, 90, 110);
                 this.healT = 0.9;
+                this.addFlyer(1, g.x, g.y);
                 events.push({ type: "sfx", name: "heal" });
               }
               hero.eat = 0;
@@ -401,6 +410,7 @@ export const lootMethods = {
         g.alive = false;
         const slot = p === this.player ? 0 : "slot" in p ? p.slot : 0;
         this.addXp(g.val, events, slot);
+        if (p === this.player) this.addFlyer(0, g.x, g.y);
         events.push({ type: "sfx", name: "pickup" });
       }
     }

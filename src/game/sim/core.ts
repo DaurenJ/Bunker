@@ -352,6 +352,11 @@ export class Sim {
   knockT = 0;
   knockCd = 0;
   pigeons: Pigeon[] = [];
+  /** Вороны на поле: сидят стайками, взлетают, когда подходит герой. */
+  crows: { x: number; y: number; z: number; vx: number; vy: number; fly: number; t: number; alive: boolean }[] = [];
+  crowT = 4;
+  /** Подобранное летит в свой значок наверху экрана: 0 — опыт, 1 — сердце, 2 — оружие; at — время подбора. */
+  flyers: { k: 0 | 1 | 2; x: number; y: number; at: number }[] = [];
   cat: Cat | null = null;
   /** Чих: до следующего (с) и сколько ещё «а-а…» перед ним. */
   sneezeIn = 20;

@@ -1,3 +1,4 @@
+import { BUNKER_X, BUNKER_Y } from "./shared";
 import type { Sim } from "./core";
 import type { SimEvent } from "./shared";
 import { stageDef } from "../stages";
@@ -35,6 +36,58 @@ export const funMethods = {
     if (this.rng() > 0.45) return;
     this.knockT = KNOCK_TIME;
     this.knockCd = KNOCK_CD;
+  },
+
+  /** Вороны на поле: стайки по 3–5 подальше от героя; кто подошёл ближе 210 — вся стайка взлетает. */
+  stepCrows(this: Sim, dt: number, events: SimEvent[]): void {
+    const p = this.player;
+    const field = !this.street && !this.indoors && !this.tunnel && !this.ship && !this.attract;
+    if (!field) {
+      if (this.crows.length) this.crows = [];
+      return;
+    }
+    this.crowT -= dt;
+    if (this.crowT <= 0 && !this.crows.some((c) => c.alive)) {
+      this.crowT = 22 + this.rng() * 10;
+      this.crows = [];
+      for (let f = 0; f < 3; f++) {
+        let at: { x: number; y: number } | null = null;
+        for (let i = 0; i < 10 && !at; i++) {
+          const a = this.rng() * Math.PI * 2;
+          const d = 380 + this.rng() * 420;
+          const x = p.x + Math.cos(a) * d;
+          const y = p.y + Math.sin(a) * d;
+          if (Math.hypot(x, y) < this.arenaR() - 120 && Math.hypot(x - BUNKER_X, y - BUNKER_Y) > 260) at = { x, y };
+        }
+        if (!at) continue;
+        const n = 3 + Math.floor(this.rng() * 3);
+        for (let i = 0; i < n; i++) this.crows.push({ x: at.x + (this.rng() - 0.5) * 90, y: at.y + (this.rng() - 0.5) * 60, z: 0, vx: 0, vy: 0, fly: 0, t: this.rng() * 5, alive: true });
+      }
+    }
+    for (const c of this.crows) {
+      if (!c.alive) continue;
+      c.t += dt;
+      if (c.fly === 0) {
+        const scare = Math.hypot(p.x - c.x, p.y - c.y) < 210 || this.missileBooms.some((b) => Math.hypot(b.x - c.x, b.y - c.y) < 320);
+        if (!scare) continue;
+        // Взлетает вся стайка разом.
+        for (const o of this.crows) {
+          if (!o.alive || o.fly > 0 || Math.hypot(o.x - c.x, o.y - c.y) > 160) continue;
+          const a = Math.atan2(o.y - p.y, o.x - p.x) + (this.rng() - 0.5) * 1.1;
+          const sp = 230 + this.rng() * 90;
+          o.vx = Math.cos(a) * sp;
+          o.vy = Math.sin(a) * sp * 0.8;
+          o.fly = 0.001 + this.rng() * 0.15;
+        }
+        events.push({ type: "sfx", name: "flap" });
+        continue;
+      }
+      c.fly += dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.z = Math.min(320, c.z + (c.fly < 0.4 ? 260 : 120) * dt);
+      if (c.fly > 4.5) c.alive = false;
+    }
   },
 
   /** Голуби — стайками на улицах города. */

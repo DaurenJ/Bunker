@@ -3,6 +3,9 @@ import { gagAfter, gagPose } from "./gags";
 import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
 import { BOSS_SWING, RISE_TIME, SWING_REACH } from "../sim/shared";
+
+/** Пауза между укусами обычного зомби (как в enemies.ts). */
+const BITE_CD = 0.46;
 import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { drawZombie1, drawZombie1Corpse, drawZombieFrame, drawZombiePile, zombieArtFor } from "./zombieArt";
@@ -2749,10 +2752,48 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
       ctx.clip();
       ctx.translate(0, (1 - k) * e.r * 3.2);
     }
+    // Укус: короткий выпад к герою (вперёд и назад), перед следующим — отклоняется, «заряжается».
+    let lunge = false;
+    const bdx = px - e.x;
+    const bdy = py - e.y;
+    const bd = Math.hypot(bdx, bdy) || 1;
+    if (!e.boss && (e.bite ?? 0) > 0 && (e.bite ?? 0) <= BITE_CD && bd < e.r + PLAYER_R + 26) {
+      const el = BITE_CD - (e.bite ?? 0);
+      let k = el < 0.07 ? el / 0.07 : el < 0.3 ? 1 - (el - 0.07) / 0.23 : 0;
+      k = k * (2 - k);
+      if ((e.bite ?? 0) < 0.12) k = -0.35 * (1 - (e.bite ?? 0) / 0.12);
+      if (k !== 0) {
+        lunge = true;
+        ctx.save();
+        ctx.translate((bdx / bd) * k * e.r * 0.6, (bdy / bd) * k * e.r * 0.4 - Math.max(0, k) * e.r * 0.15);
+      }
+    }
     const posed = gagPose(ctx, e, t);
     drawZombie(ctx, e, t, px, py, lod);
     if (e.hat) drawHat(ctx, e, t);
     if (posed) ctx.restore();
+    if (lunge) {
+      ctx.restore();
+      // Щелчок челюстей у героя: две белые дуги смыкаются.
+      const el = BITE_CD - (e.bite ?? 0);
+      if (el < 0.14) {
+        const q = el / 0.14;
+        const cx = e.x + (bdx / bd) * (bd - PLAYER_R * 0.6);
+        const cy = e.y + (bdy / bd) * (bd - PLAYER_R * 0.6) - PLAYER_R * 1.4;
+        const gap = (1 - q) * 9;
+        ctx.save();
+        ctx.globalAlpha = 1 - q * 0.6;
+        ctx.strokeStyle = "#fff6e6";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy - gap, 9, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy + gap, 9, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (rising >= 0) ctx.restore();
     if (e.fall || e.dance) gagAfter(ctx, e, t);
   }
