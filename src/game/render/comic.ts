@@ -1,6 +1,7 @@
 // Мультяшные надписи над убитыми зомби («БАМ!», «ПИУ-У-У!»): выскакивают с пружинкой, чуть поднимаются, гаснут.
 import type { Sim } from "../world";
 import { POP_LIFE } from "../sim/comic";
+import { tx } from "../i18n";
 
 /** Заливка надписей: жёлтый, оранжевый, розовый, голубой, лаймовый. */
 const FILL = ["#ffe14a", "#ff9a3c", "#ff6fb0", "#6fd8ff", "#b6f05a", "#ff3b3b"];
@@ -71,9 +72,10 @@ export function drawPops(ctx: CanvasRenderingContext2D, sim: Sim): void {
     }
     ctx.lineWidth = size * 0.22;
     ctx.strokeStyle = "#1b1410";
-    ctx.strokeText(p.text, 0, 0);
+    const txt = tx(p.text);
+    ctx.strokeText(txt, 0, 0);
     ctx.fillStyle = FILL[p.hue] ?? FILL[0]!;
-    ctx.fillText(p.text, 0, 0);
+    ctx.fillText(txt, 0, 0);
     ctx.restore();
   }
   ctx.restore();

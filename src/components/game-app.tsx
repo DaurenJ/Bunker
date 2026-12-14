@@ -20,6 +20,7 @@ import { t } from "@/game/copy";
 import { FpsMeter } from "@/components/game/fps-meter";
 import { Prologue } from "@/components/prologue";
 import { yt, ytFirstFrame, ytGameReady } from "@/game/yt";
+import { attachDomTranslate, loadLocale, pickLocale } from "@/game/i18n";
 
 // Переводчик браузера заменяет текст на свои узлы <font>. React потом пытается убрать или
 // вставить узел рядом с уже заменённым и падает. Здесь такие случаи просто пропускаются.
@@ -252,11 +253,14 @@ export function GameApp() {
   const inRun = screen === "playing" || screen === "paused" || screen === "levelup";
   const showFps = useGameStore((s) => !!s.meta.settings.fps);
 
-  // Язык страницы = язык игры. Если у игрока система на другом языке (корейский, немецкий…),
-  // браузер сам предложит перевести игру или переведёт её автоматически — без лишних файлов в сборке.
+  // Старые сохранения без выбора языка: английский заменяем на язык системы, если перевод есть.
+  const loc = useGameStore((s) => s.meta.settings.loc ?? (s.meta.settings.lang === "en" && typeof navigator !== "undefined" ? pickLocale(navigator.language) : s.meta.settings.lang));
+  // Свой язык игрока: словарь скачивается только у него и переводит интерфейс и надписи в игре.
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    document.documentElement.lang = loc;
+    void loadLocale(loc);
+  }, [loc]);
+  useEffect(() => attachDomTranslate(document.body), []);
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-bg touch-none" onContextMenu={(e) => e.preventDefault()}>

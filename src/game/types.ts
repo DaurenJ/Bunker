@@ -131,6 +131,8 @@ export type Settings = {
   /** Счётчик кадров в углу экрана. */
   fps?: boolean;
   lang: "ru" | "en";
+  /** Выбранный язык интерфейса (ru, en, de, ko…). Нет — берётся lang. */
+  loc?: string;
 };
 
 export type Life = {

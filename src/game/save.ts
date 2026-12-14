@@ -1,3 +1,4 @@
+import { baseLang } from "./i18n";
 import type { DraftCard, Meta, Settings, WeaponId } from "./types";
 import type { Biome, StagePhase } from "./stages";
 import { cleanAchievements, cleanLife, EMPTY_LIFE } from "./achievements";
@@ -340,7 +341,9 @@ export function bootSave(): Promise<void> {
     }
     if (fresh) {
       try {
-        memMeta.settings.lang = await ytLanguage();
+        const loc = await ytLanguage();
+        memMeta.settings.lang = baseLang(loc);
+        memMeta.settings.loc = loc;
         if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
           memMeta.settings.reducedMotion = true;
         }

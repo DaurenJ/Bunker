@@ -1,3 +1,4 @@
+import { tx } from "../i18n";
 // Граффити краской из баллончика на асфальте: в городе вдоль дорог, в туннеле у стен.
 // Каждая надпись рисуется один раз в свой холст (с подтёками и размытым ореолом), потом только копируется.
 import type { Sim } from "../world";
@@ -121,7 +122,7 @@ export function drawGraffiti(ctx: CanvasRenderingContext2D, sim: Sim, l: number,
   const words = sim.lang === "en" ? EN : RU;
   for (const g of tags) {
     if (g.x < l - 200 || g.x > r + 200 || g.y < t - 60 || g.y > b + 60) continue;
-    const c = tagCanvas(words[g.text]!, PAINT[g.color]!);
+    const c = tagCanvas(tx(words[g.text]!), PAINT[g.color]!);
     if (!c) continue;
     ctx.save();
     ctx.translate(g.x, g.y);

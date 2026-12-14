@@ -1,3 +1,4 @@
+import { pickLocale } from "./i18n";
 type Yt = {
   IN_PLAYABLES_ENV?: boolean;
   game?: {
@@ -63,8 +64,8 @@ export function ytSendScore(value: number): void {
   void send({ value: n }).catch(() => {});
 }
 
-/** Язык интерфейса для нового игрока: из YouTube, иначе из браузера. Русскоязычные коды дают «ru», остальные «en». */
-export async function ytLanguage(): Promise<"ru" | "en"> {
+/** Язык интерфейса для нового игрока: из YouTube, иначе из системы. Нет перевода — английский. */
+export async function ytLanguage(): Promise<string> {
   let code = "";
   try {
     code = (await yt()?.system?.getLanguage?.()) ?? "";
@@ -72,5 +73,5 @@ export async function ytLanguage(): Promise<"ru" | "en"> {
     code = "";
   }
   if (!code && typeof navigator !== "undefined") code = navigator.language ?? "";
-  return /^(ru|uk|be|kk|ky|uz)/i.test(code) ? "ru" : "en";
+  return pickLocale(code);
 }
