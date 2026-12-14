@@ -704,5 +704,5 @@ export const LAST_FEW = 4;
 /** Сколько зомби вылезает из земли, если появился на виду (с). */
 export const RISE_TIME = 0.7;
 /** Батарейка бластера: столько выстрелов, потом герой меняет её (SWAP_TIME с не стреляет). */
-export const BATT_SHOTS = 26;
+export const BATT_SHOTS = 30;
 export const SWAP_TIME = 0.9;

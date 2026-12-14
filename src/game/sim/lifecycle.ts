@@ -1,6 +1,6 @@
 import type { WeaponId, WeaponLoadout } from "../types";
 import { waveBudget } from "../upgrades";
-import { magFor, mulberry32, type Enemy, type Bullet, type Particle } from "./shared";
+import { BATT_SHOTS, magFor, mulberry32, type Enemy, type Bullet, type Particle } from "./shared";
 import type { Sim } from "./core";
 
 // Создание пулов, сброс забега, снаряжение
@@ -274,7 +274,7 @@ export const lifecycleMethods = {
     this.slamT = 0;
     this.slamPost = 0;
     this.healT = 0;
-    this.batt = 26;
+    this.batt = BATT_SHOTS;
     this.swapT = 0;
     this.winT = 0;
     this.idleT = 0;
