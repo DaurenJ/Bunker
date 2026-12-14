@@ -706,3 +706,7 @@ export const RISE_TIME = 0.7;
 /** Батарейка бластера: столько выстрелов, потом герой меняет её (SWAP_TIME с не стреляет). */
 export const BATT_SHOTS = 30;
 export const SWAP_TIME = 0.9;
+/** Анимация ранения (с). */
+export const HURT_ANIM = 0.45;
+/** Посадка в машину / выход из неё по кадрам herocarin (с). */
+export const CAR_IN = 1.1;
