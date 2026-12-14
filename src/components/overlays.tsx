@@ -323,42 +323,42 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
   const ru = lang === "ru";
   const rows: { k: string; ru: string; en: string }[] = coarse
     ? [
-        { k: "👆", ru: "Ведите пальцем по экрану — герой бежит. Стик появляется там, где вы коснулись.", en: "Drag anywhere to run. The stick appears where you touch." },
-        { k: "👆👆", ru: "Двойное касание — рывок-уворот сквозь толпу.", en: "Double-tap to dash through the crowd." },
-        { k: "💥", ru: "Две кнопки справа — способности: залп ракет и удар о землю. Перезаряжаются сами.", en: "Two right buttons are abilities: rocket salvo and ground slam. They recharge." },
-        { k: "🔫", ru: "Оружие на земле — подберите: герой стреляет им, пока есть патроны.", en: "Pick up guns from the ground: you fire them until the ammo runs out." },
+        { k: "👆", ru: "Веди пальцем по экрану — герой бежит. Стик появляется там, где коснулся. Стреляет герой сам.", en: "Drag anywhere to run. The stick appears where you touch. Shooting is automatic." },
+        { k: "👆👆", ru: "Двойное касание — рывок сквозь толпу.", en: "Double-tap to dash through the crowd." },
+        { k: "🚀", ru: "Кнопка справа — залп ракет. Перезаряжается сама.", en: "The right button fires a rocket salvo. It recharges by itself." },
+        { k: "💥", ru: "Если зомби окружили, герой сам бьёт о землю и раскидывает их.", en: "When zombies surround you, the hero slams the ground by himself and knocks them back." },
+        { k: "🔫", ru: "Оружие на земле — подбери: стреляешь им, пока есть патроны.", en: "Pick up guns from the ground: you fire them until the ammo runs out." },
       ]
     : [
-        { k: "WASD", ru: "Движение (или стрелки, или геймпад).", en: "Move (or arrows, or a gamepad)." },
-        { k: "Space", ru: "Рывок-уворот сквозь толпу.", en: "Dash through the crowd." },
-        { k: "E R", ru: "Способности: залп ракет, удар о землю.", en: "Abilities: rocket salvo, ground slam." },
-        { k: "Esc", ru: "Пауза.", en: "Pause." },
+        { k: "WASD", ru: "Движение (или стрелки, или геймпад). Стреляет герой сам.", en: "Move (or arrows, or a gamepad). Shooting is automatic." },
+        { k: "Space", ru: "Рывок сквозь толпу (или Shift).", en: "Dash through the crowd (or Shift)." },
+        { k: "E", ru: "Залп ракет. Перезаряжается сам.", en: "Rocket salvo. It recharges by itself." },
+        { k: "💥", ru: "Если зомби окружили, герой сам бьёт о землю и раскидывает их.", en: "When zombies surround you, the hero slams the ground by himself and knocks them back." },
+        { k: "Esc", ru: "Пауза (или P).", en: "Pause (or P)." },
       ];
   const tips = ru
     ? [
-        "Стрельба автоматическая — думайте о том, где стоять, а не куда целиться.",
-        "Собирайте кристаллы: на каждом уровне герой сам прокачивается — гранаты или турель.",
-        "Серия убийств увеличивает очки, а каждая 8-я — притягивает добычу.",
-        "Призовой зомби светится золотом: убейте его, чтобы войти в раж.",
-        "Погибли — не беда: забег продолжится с начала уровня, оружие сохранится.",
-        "Тратьте жетоны в «Улучшениях» — они делают каждый следующий забег сильнее.",
-        "С 2-го уровня бывают события: «Кровавая луна», «Орда», «Золотая лихорадка» — каждый забег не похож на прошлый.",
-        "Победа открывает новую угрозу: зомби сильнее, но жетонов и очков больше.",
-        "Заходите каждый день: награда за вход растёт, а три задания и сундук дают много жетонов.",
+        "Думай, где стоять, а не куда целиться: стрельба автоматическая.",
+        "Смотри на задание вверху экрана: бензин, колесо, мост. Значки у края экрана показывают, куда идти.",
+        "Перед ударом босс замахивается, кричит, и вокруг него загорается круг — отбеги, и удар пройдёт мимо.",
+        "За убийства растёт уровень героя: он сам прокачивается — гранаты или турель.",
+        "Каждые 8 убийств подряд притягивают добычу. Золотой призовой зомби даёт раж.",
+        "Погиб — не беда: забег продолжится с начала уровня, оружие сохранится.",
+        "С 2-го уровня бывают события: «Кровавая луна», «Орда», «Золотая лихорадка». Победа открывает новую угрозу.",
+        "Трать жетоны в «Улучшениях» и заходи каждый день: награда за вход растёт, а задания дают ещё жетоны.",
       ]
     : [
-        "Shooting is automatic — focus on where to stand, not where to aim.",
-        "Collect crystals: each hero level upgrades you automatically — grenades or the turret.",
-        "Kill streaks boost your score, and every 8th pulls in the loot.",
-        "The golden prize zombie sends you into a frenzy when killed.",
+        "Think about where to stand, not where to aim: shooting is automatic.",
+        "Watch the objective at the top: fuel, tire, bridge. Icons at the screen edge show where to go.",
+        "Before a hit the boss winds up, shouts, and a circle lights up around him — step away and it misses.",
+        "Kills raise the hero's level: he upgrades by himself — grenades or the turret.",
+        "Every 8 kills in a row pull in the loot. The golden prize zombie sends you into a frenzy.",
         "Died? The run resumes from the stage start with your weapons intact.",
-        "Spend tokens on Upgrades — they make every next run stronger.",
-        "From stage 2, events like Blood Moon, The Horde or Gold Rush make every run different.",
-        "A win unlocks a new threat: tougher zombies, but more tokens and score.",
-        "Come back daily: the login reward grows, and three tasks plus a chest pay out lots of tokens.",
+        "From stage 2, events like Blood Moon, The Horde or Gold Rush appear. A win unlocks a new threat.",
+        "Spend tokens on Upgrades and come back daily: the login reward grows, and tasks pay out more tokens.",
       ];
   return (
-    <Panel>
+    <Panel dim>
       <Title>{ru ? "Как играть" : "How to play"}</Title>
       <div className="w-full space-y-2">
         {rows.map((r, i) => (
@@ -373,7 +373,7 @@ export function HowToOverlay({ onBack, coarse }: { onBack: () => void; coarse: b
           <Sparkles className="size-3.5" />
           {ru ? "Советы" : "Tips"}
         </div>
-        <ul className="space-y-1.5 text-[13px] leading-snug text-muted">
+        <ul className="space-y-1.5 text-[13px] leading-snug text-fg/85">
           {tips.map((tip, i) => (
             <li key={i} className="flex gap-2">
               <span className="mt-[7px] size-1 shrink-0 rounded-full bg-accent" />
