@@ -4,6 +4,7 @@ import { SLAM_AIR } from "../world";
 import { drawHeroSlam, heroSlamReady } from "./heroSlam";
 import { drawHeroHeal, heroHealReady, HEAL_TIME } from "./heroHeal";
 import { drawHeroReload, heroReloadReady } from "./heroReload";
+import { drawHeroSlip, heroSlipReady, slipFrame, SLIP_AT } from "./heroSlip";
 import { SWAP_TIME } from "../sim/shared";
 import { drawHeroWin, heroWinReady, WIN_SEQ, WIN_TIME } from "./heroWin";
 import { drawHeroIdle, heroIdleReady, idleFrame, IDLE_AFTER } from "./heroIdle";
@@ -515,6 +516,20 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     }
     // Поскользнулся на банане: ноги уезжают вперёд, взлетает, шлёпается на спину (сплющивание, отскок),
     // лежит со звёздочками и дёргает ногой, потом рывком встаёт с перехлёстом.
+    if (sim.heroSlip > 0 && lift <= 0 && p.alive && !p.dying && heroSlipReady()) {
+      // Нарисованные кадры (лист heroslip); в момент шлепка — короткое сплющивание.
+      const e = SLIP_TIME - sim.heroSlip;
+      const f = slipFrame(e);
+      const sq = f === 2 ? Math.max(0, 1 - (e - SLIP_AT[2]) / 0.12) * 0.12 : 0;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, f >= 2 && f <= 3 ? 34 : 22, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawHeroSlip(ctx, f, p.x, p.y, sim.heroSlipDir < 0, sq);
+      return;
+    }
     if (sim.heroSlip > 0 && lift <= 0 && p.alive && !p.dying) {
       const e = SLIP_TIME - sim.heroSlip;
       const dir = sim.heroSlipDir;

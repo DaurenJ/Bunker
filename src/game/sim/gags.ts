@@ -80,7 +80,8 @@ export const gagMethods = {
       const was = this.heroSlip;
       this.heroSlip = Math.max(0, this.heroSlip - dt);
       // Шлепок о землю: пыль, тряска, звук.
-      const hit = SLIP_TIME - 0.26;
+      // Шлепок о землю — когда в листе heroslip начинается кадр удара спиной (0.3 с).
+      const hit = SLIP_TIME - 0.3;
       if (was > hit && this.heroSlip <= hit) {
         this.burst(p.x - this.heroSlipDir * 18, p.y, 12, 170, 150, 120, 0.5, 130);
         this.kick(1.8, 2.6);
