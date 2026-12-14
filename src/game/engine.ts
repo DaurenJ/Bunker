@@ -129,6 +129,7 @@ export class PulsarEngine {
       if (this.mode === "play" && screen === "paused" && !useGameStore.getState().achieveOpen && this.input.poll().pause) this.pauseToggle();
       this.followCam(dt, settings.reducedMotion);
       this.stepAtmosphere(now, screen !== "paused" && !this.sim.frozen);
+      this.applyGrade();
       if (screen !== "paused") {
         try {
           renderWorld(
@@ -898,6 +899,28 @@ export class PulsarEngine {
     if (this.hitstopCd > 0) return;
     this.hitstop = Math.max(this.hitstop, d);
     this.hitstopCd = 0.5;
+  }
+
+  /**
+   * «Сочная» картинка, как на обложке: насыщеннее и контрастнее. Делает это видеокарта при выводе холста
+   * (CSS-фильтр), а не пересчёт каждого пикселя в игре. Меняется, только когда сменилось место.
+   */
+  private gradeKey = "";
+  private applyGrade() {
+    const s = this.sim;
+    const where = s.tunnel ? "tunnel" : s.street ? "city" : s.indoors ? "bunker" : s.biome === "day" ? "field" : "night";
+    const key = this.mode === "play" ? where : "menu";
+    if (key === this.gradeKey) return;
+    this.gradeKey = key;
+    const F: Record<string, string> = {
+      city: "saturate(1.22) contrast(1.07) brightness(1.02)",
+      field: "saturate(1.28) contrast(1.06) brightness(1.03)",
+      tunnel: "saturate(1.15) contrast(1.1)",
+      bunker: "saturate(1.15) contrast(1.08)",
+      night: "saturate(1.12) contrast(1.1)",
+      menu: "saturate(1.2) contrast(1.06)",
+    };
+    this.canvas.style.filter = F[key] ?? "";
   }
 
   private followCam(dt: number, reduced: boolean) {

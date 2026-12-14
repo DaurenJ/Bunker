@@ -1013,7 +1013,7 @@ export const locationsMethods = {
         car.door = ride.t < CAR_IN * 0.85;
         const spot = carDoorSpot(car.x, car.y, car.ang);
         p.x = spot.x;
-        p.y = spot.y;
+        p.y = spot.y + 18;
         p.vx = 0;
         p.vy = 0;
         return;
