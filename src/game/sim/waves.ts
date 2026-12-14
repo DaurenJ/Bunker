@@ -168,7 +168,7 @@ export const wavesMethods = {
       // Рывок: чуть быстрее Трёхглавого, но не намного — раньше (×1.5) от него было не уйти.
       boss.speed *= 1.05;
       boss.r *= 0.88;
-      this.ringBossAdds(boss, "dart", 2, 70);
+      // Стаю он зовёт сам («АТУ ЕГО!»), лишние бегуны при появлении — перебор (прогоны бота).
     } else if (this.stageN === 9) {
       this.ringBossAdds(boss, "spitter", 6, 90);
     } else if (this.stageN === 10) {

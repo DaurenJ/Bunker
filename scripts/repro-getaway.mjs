@@ -54,7 +54,7 @@ await page.evaluate(() => {
     if (task) { [mx, my] = go(task.x, task.y, 14); mx += rx * 0.45; my += ry * 0.45; }
     else if (car) { [mx, my] = go(car.x + 40, car.y - 70, 60); mx += rx * 0.6; my += ry * 0.6; }
     else if (near) { mx = rx; my = ry; }
-    else if (dn < 1e9 && dn > 300) { mx = nx * 0.8; my = ny * 0.8; }
+    else if (dn < 1e9 && dn > 200) { mx = nx * 0.8; my = ny * 0.8; }
     else { mx = Math.sin(performance.now() / 900) * 0.3; my = Math.cos(performance.now() / 1300) * 0.3; }
     const m = Math.hypot(mx, my);
     inp.touching = m > 0.05; inp.touchX = m ? mx / Math.max(1, m) : 0; inp.touchY = m ? my / Math.max(1, m) : 0;
