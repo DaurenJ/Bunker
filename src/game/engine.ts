@@ -7,6 +7,7 @@ import { loadArt } from "./sprites";
 import { useGameStore } from "./store";
 import type { HudSnapshot, RunStats, WeaponId, WeaponLoadout } from "./types";
 import { CONVOY_Y0, CONVOY_Y1 } from "./sim/convoy";
+import { BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T } from "./sim/shared";
 import { Sim, unlocksFromRun } from "./world";
 import { STAGE_COUNT, stageDef } from "./stages";
 import { liveText } from "./copy";
@@ -908,8 +909,20 @@ export class PulsarEngine {
     this.lookX += (tlx - this.lookX) * k;
     this.lookY += (tly - this.lookY) * k;
     const hold = this.sim.camHold;
-    const tx = hold ? hold.x : p.x + this.lookX;
-    const ty = hold ? hold.y + viewH * (this.isMobile() ? 0.1 : 0.03) : p.y + viewH * (this.isMobile() ? 0.1 : 0.03) + this.lookY;
+    let tx = hold ? hold.x : p.x + this.lookX;
+    let ty = hold ? hold.y + viewH * (this.isMobile() ? 0.1 : 0.03) : p.y + viewH * (this.isMobile() ? 0.1 : 0.03) + this.lookY;
+    // В бункере камера не уходит за стены: иначе пол-экрана — чёрная пустота за картой.
+    const sm = this.sim;
+    if (sm.indoors && !sm.street && !sm.tunnel && !sm.ship && !hold && !sm.arrival) {
+      const hw = this.canvas.width / this.dpr / Math.max(0.05, this.cam.zoom) / 2;
+      const hh = viewH / 2;
+      const x0 = BUNKER_L - 40 + hw;
+      const x1 = BUNKER_R + 40 - hw;
+      const y0 = BUNKER_T - 90 + hh;
+      const y1 = BUNKER_B + 100 - hh;
+      tx = x0 < x1 ? Math.max(x0, Math.min(x1, tx)) : (BUNKER_L + BUNKER_R) / 2;
+      ty = y0 < y1 ? Math.max(y0, Math.min(y1, ty)) : (BUNKER_T + BUNKER_B) / 2;
+    }
     const far = Math.hypot(tx - this.cam.x, ty - this.cam.y);
     if (!this.camInit || (far > 420 && !hold) || this.sim.heli || this.sim.arrival) {
       this.cam.x = tx;

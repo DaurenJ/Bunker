@@ -1,3 +1,4 @@
+import { RISE_TIME } from "./shared";
 import type { EnemyKind } from "../types";
 import { stageDef, stageScale } from "../stages";
 import { arenaShape, clampDisk, ARENA, KIND, MIN_ZOMBIE_R, type Enemy, type SimEvent } from "./shared";
@@ -446,6 +447,7 @@ export const spawningMethods = {
     slot.rally = 0;
     slot.rushHit = false;
     slot.best = undefined;
+    slot.rise = 0;
     slot.idleT = 0;
     slot.ax = 0;
     slot.ay = 0;
@@ -529,6 +531,12 @@ export const spawningMethods = {
       if (!boss && slot.kind !== "ape") slot.speed = Math.min(slot.speed, 172);
     }
     if (!loose && !boss && kind !== "ape" && !this.attract && this.phase === "wave") this.waveSpawned += 1;
+    // Появился прямо на экране (подмога босса, засада, клич) — не из воздуха: вылезает из земли с комьями.
+    const v = this.view;
+    if (!boss && !this.indoors && v && Math.abs(slot.x - v.x) < v.hw - 10 && Math.abs(slot.y - v.y) < v.hh - 10 && slot.kind !== "ape" && slot.kind !== "block") {
+      slot.rise = RISE_TIME;
+      this.burst(slot.x, slot.y, 8, 110, 86, 60, 0.5, 110);
+    }
     return slot;
   },
 

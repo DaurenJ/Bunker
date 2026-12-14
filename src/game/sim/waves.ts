@@ -29,6 +29,8 @@ export const wavesMethods = {
     this.tunnelFuel = 0;
     this.task = null;
     this.convoy = null;
+    // Босс посреди уровня (Вожак, Тень) не переходит на следующий.
+    if (this.sideBoss) this.dropSideBoss();
     this.storyStage();
     this.waveBudget = Math.round(waveBudget(n) * this.runMul().budget);
     this.waveSpawned = 0;

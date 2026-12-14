@@ -43,11 +43,6 @@ function tagCanvas(text: string, color: string): HTMLCanvasElement | null {
   g.globalAlpha = 0.9;
   g.fillText(text, w / 2, h / 2 - 6);
   g.shadowBlur = 0;
-  // Тёмная обводка, как у уличных тегов.
-  g.globalAlpha = 0.55;
-  g.lineWidth = 2;
-  g.strokeStyle = "#141014";
-  g.strokeText(text, w / 2, h / 2 - 6);
   // Подтёки краски вниз.
   const r = rnd(text.length * 977 + color.charCodeAt(1));
   g.globalAlpha = 0.8;
@@ -60,6 +55,30 @@ function tagCanvas(text: string, color: string): HTMLCanvasElement | null {
     g.arc(x + 1, h / 2 + 4 + len, 1.8, 0, Math.PI * 2);
     g.fill();
   }
+  // Краска стёрлась колёсами и ногами: выбоины по всей надписи и неровный край.
+  // Так тег читается как рисунок на асфальте, а не как всплывающая надпись игры.
+  g.globalCompositeOperation = "destination-out";
+  g.globalAlpha = 1;
+  for (let i = 0; i < (w * h) / 26; i++) {
+    const x = r() * w;
+    const y = r() * h;
+    const rr = 0.6 + r() * r() * 3.2;
+    g.globalAlpha = 0.35 + r() * 0.65;
+    g.beginPath();
+    g.arc(x, y, rr, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Пара широких потёртостей поперёк — как след шин.
+  g.globalAlpha = 0.45;
+  for (let i = 0; i < 2; i++) {
+    g.save();
+    g.translate(r() * w, h / 2);
+    g.rotate(-0.4 + r() * 0.8);
+    g.fillRect(-4 - r() * 6, -h, 8 + r() * 10, h * 2);
+    g.restore();
+  }
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
   cache.set(key, c);
   return c;
 }
@@ -110,7 +129,7 @@ export function drawGraffiti(ctx: CanvasRenderingContext2D, sim: Sim, l: number,
     // Лежит на асфальте: чуть сплюснута по высоте, полупрозрачная.
     const s = sim.tunnel ? 0.55 : 0.8;
     ctx.scale(s, s * 0.8);
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha = sim.tunnel ? 0.5 : 0.62;
     ctx.drawImage(c, -c.width / 2, -c.height / 2);
     ctx.restore();
   }

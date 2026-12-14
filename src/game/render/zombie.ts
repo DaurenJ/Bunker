@@ -2,7 +2,7 @@ import { drawHat } from "./fun";
 import { gagAfter, gagPose } from "./gags";
 import { PLAYER_R, Sim } from "../world";
 import { remainR } from "../sim/remains";
-import { BOSS_SWING, SWING_REACH } from "../sim/shared";
+import { BOSS_SWING, RISE_TIME, SWING_REACH } from "../sim/shared";
 import { shadow } from "./common";
 import { drawFire } from "./ground";
 import { drawZombie1, drawZombie1Corpse, drawZombieFrame, drawZombiePile, zombieArtFor } from "./zombieArt";
@@ -2735,10 +2735,25 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, sim: Sim, t: number) 
     // Когда зомби очень много, дальним рисуем упрощённо, чтобы не просела частота кадров.
     const far = Math.abs(e.x - px) > 300 || Math.abs(e.y - py) > 420;
     const lod = crowd > 75 || (crowd > 40 && far) ? 1 : 0;
+    // Вылезает из земли: холмик, комья, тело поднимается из-под «пола» (обрезано по линии земли).
+    const rising = e.rise && e.rise > 0 ? 1 - e.rise / RISE_TIME : -1;
+    if (rising >= 0) {
+      const k = rising * rising * (3 - 2 * rising);
+      ctx.fillStyle = "rgba(70,52,36,0.85)";
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 1, e.r * (0.9 + 0.4 * (1 - k)), e.r * 0.38, 0, 0, TAU);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(e.x - e.r * 4, e.y - e.r * 6, e.r * 8, e.r * 6 + 1);
+      ctx.clip();
+      ctx.translate(0, (1 - k) * e.r * 3.2);
+    }
     const posed = gagPose(ctx, e, t);
     drawZombie(ctx, e, t, px, py, lod);
     if (e.hat) drawHat(ctx, e, t);
     if (posed) ctx.restore();
+    if (rising >= 0) ctx.restore();
     if (e.fall || e.dance) gagAfter(ctx, e, t);
   }
   drawBossOverhead(ctx, sim, t);

@@ -546,6 +546,7 @@ export const bossMethods = {
           z.army = body.army;
           z.skin = body.skin;
           z.fromBlob = true;
+          z.rise = 0;
           z.kx += Math.cos(a) * 520;
           z.ky += Math.sin(a) * 420;
           z.flash = 0.2;
