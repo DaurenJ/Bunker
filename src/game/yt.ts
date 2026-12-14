@@ -19,7 +19,35 @@ type Yt = {
   };
 };
 
+/**
+ * Библиотека YouTube грузится и вне YouTube (itch.io, свой сайт). Внутри чужого окошка она может
+ * считать, что игра на YouTube, а ответа от YouTube не будет никогда. Если он не пришёл вовремя —
+ * дальше работаем как обычный сайт.
+ */
+let offline = false;
+export function ytGiveUp(): void {
+  offline = true;
+}
+
+/** Ждёт ответ не дольше ms; не дождались — ошибка. */
+export function ytWait<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("youtube timeout")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 export function yt(): Yt | null {
+  if (offline) return null;
   const y = (globalThis as { ytgame?: Yt }).ytgame;
   if (!y?.IN_PLAYABLES_ENV) return null;
   return y;
@@ -68,7 +96,8 @@ export function ytSendScore(value: number): void {
 export async function ytLanguage(): Promise<string> {
   let code = "";
   try {
-    code = (await yt()?.system?.getLanguage?.()) ?? "";
+    const ask = yt()?.system?.getLanguage?.();
+    code = ask ? await ytWait(ask, 2500) : "";
   } catch {
     code = "";
   }

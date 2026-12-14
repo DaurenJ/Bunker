@@ -2,7 +2,7 @@ import { baseLang } from "./i18n";
 import type { DraftCard, Meta, Settings, WeaponId } from "./types";
 import type { Biome, StagePhase } from "./stages";
 import { cleanAchievements, cleanLife, EMPTY_LIFE } from "./achievements";
-import { ytCloud, ytLanguage } from "./yt";
+import { ytCloud, ytGiveUp, ytLanguage, ytWait } from "./yt";
 import { cleanPerks } from "./perks";
 import { cleanDaily, cleanRecords, KITS, THREATS } from "./runmods";
 
@@ -308,13 +308,24 @@ export function bootSave(): Promise<void> {
   if (booted) return Promise.resolve();
   if (bootP) return bootP;
   bootP = (async () => {
-    const game = ytCloud();
+    let game = ytCloud();
     let fresh = false;
+    let cloud: string | null = null;
     if (game) {
       try {
-        const cloud = (await game.loadData()) ?? "";
+        cloud = (await ytWait(game.loadData(), 4000)) ?? "";
+      } catch (e) {
+        // Нет ответа от YouTube (например, игра на itch.io) — сохраняемся локально.
+        if (e instanceof Error && e.message === "youtube timeout") {
+          ytGiveUp();
+          game = null;
+        } else cloud = "";
+      }
+    }
+    if (game) {
+      try {
         fresh = !cloud;
-        applyCloud(cloud);
+        applyCloud(cloud ?? "");
       } catch {
         fresh = true;
         memMeta = structuredClone(DEFAULT_META);
