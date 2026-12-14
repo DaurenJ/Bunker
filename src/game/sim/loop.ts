@@ -114,6 +114,8 @@ export const loopMethods = {
     this.stepSlam(dt, events);
     this.stepGags(dt, events);
     this.stepFun(dt, events);
+    this.stepCrows(dt, events);
+    if (this.flyers.length && this.player.time - this.flyers[0]!.at > 1) this.flyers = this.flyers.filter((q) => this.player.time - q.at <= 1);
     this.stepSideBoss(dt, events);
     this.stepBlobMoods(dt, events);
     if (this.coop) {

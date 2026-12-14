@@ -138,7 +138,7 @@ const SlamCharge = memo(function SlamCharge({ cd, max, lang }: { cd: number; max
 const Hearts = memo(function Hearts({ hp, low, label }: { hp: number; low: boolean; label: string }) {
   const path = "M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z";
   return (
-    <div role="img" aria-label={label} className={cn("flex items-center gap-1", low && "pulse-soft")}>
+    <div role="img" aria-label={label} data-fly="heart" className={cn("flex items-center gap-1", low && "pulse-soft")}>
       {[0, 1, 2].map((i) => {
         const fill = Math.max(0, Math.min(1, hp * 3 - i));
         const id = `heart-clip-${i}`;
@@ -169,7 +169,7 @@ const LevelBadge = memo(function LevelBadge({ level, xp }: { level: number; xp: 
   const R = 19;
   const C = 2 * Math.PI * R;
   return (
-    <div key={bump} className={cn("relative grid size-11 shrink-0 place-items-center sm:size-12", bump ? "pop-in" : "")}>
+    <div key={bump} data-fly="xp" className={cn("relative grid size-11 shrink-0 place-items-center sm:size-12", bump ? "pop-in" : "")}>
       <svg viewBox="0 0 44 44" className="absolute inset-0 size-full -rotate-90">
         <circle cx="22" cy="22" r={R} fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.1)" strokeWidth="3.5" />
         <circle cx="22" cy="22" r={R} fill="none" stroke="url(#xpg)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${C * xp} ${C}`} opacity={xp > 0.01 ? 1 : 0} style={{ transition: "stroke-dasharray .2s" }} />
@@ -414,7 +414,7 @@ const ArmsChips = memo(function ArmsChips({ weapons, lang, onGun }: { weapons: W
   const cards = weapons.filter((w) => w.id === "nova" || w.id === "turret" || w.id === "orbit");
   return (
     <div className="flex items-center gap-1.5">
-      <div className="hud-chip flex h-9 items-center gap-1.5 rounded-xl px-2" title={WEAPON_COPY[gun?.id ?? "pulse"]?.name[lang]}>
+      <div data-fly="gun" className="hud-chip flex h-9 items-center gap-1.5 rounded-xl px-2" title={WEAPON_COPY[gun?.id ?? "pulse"]?.name[lang]}>
         <UpgradeGlyph id={gun?.id ?? "pulse"} size={22} className="text-accent-2" />
         {gun && gun.ammo != null && gun.mag ? (
           <span className="flex flex-col items-end leading-none">
