@@ -141,7 +141,7 @@ export const bossMethods = {
     pick.fall = 0;
     pick.dance = 0;
     this.pop(b.x, b.y - b.r * 2.6, GRAB, GRAB_EN);
-    b.throwCd = (b.hp < b.maxHp * 0.5 ? 2.2 : 3.4) + this.rng() * 1.2;
+    b.throwCd = (b.hp < b.maxHp * 0.5 ? 3 : 4.2) + this.rng() * 1.2;
   },
 
   /** Рывок (этап 8): кружит, целится (линия), несётся по прямой и сбивает свою же стаю, после 3–4 рывков выдыхается — бей! */
