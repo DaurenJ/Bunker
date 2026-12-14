@@ -75,8 +75,13 @@ export const progressMethods = {
     const body = slot === 0 ? this.player : (this.allies.find((a) => a.slot === slot) ?? this.player);
     const own = slot === 0 ? this.weapons : (this.allies.find((a) => a.slot === slot)?.weapons ?? this.weapons);
     const lv = own.find((w) => w.id === card.weaponId)?.level ?? card.level;
+    const en = this.lang === "en";
     const text =
-      card.weaponId === "nova" ? `ГРАНАТЫ ×2 · УР. ${lv}` : card.weaponId === "turret" ? `ТУРЕЛЬ УР. ${lv}` : "ПРОКАЧКА!";
+      card.weaponId === "nova"
+        ? en ? `GRENADES ×2 · LV ${lv}` : `ГРАНАТЫ ×2 · УР. ${lv}`
+        : card.weaponId === "turret"
+          ? en ? `TURRET LV ${lv}` : `ТУРЕЛЬ УР. ${lv}`
+          : en ? "LEVEL UP!" : "ПРОКАЧКА!";
     this.floatBig(text, body.x, body.y - 64, 255, 206, 70);
     events.push({ type: "sfx", name: "levelup" });
   },
