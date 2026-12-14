@@ -9,6 +9,8 @@ import type { Sim } from "./core";
 /** Где машина высаживает героя и откуда едет, и где встаёт у бункера. */
 export const CONVOY_Y0 = 1180;
 export const CONVOY_Y1 = 250;
+/** Последний отрезок до бункера: машина едет без остановок, новых зомби нет. */
+const HOME_STRETCH = 260;
 /** Полуширина и полудлина кузова для столкновений (машина стоит носом вверх). */
 const CAR_HW = 21;
 const CAR_HL = 40;
@@ -196,7 +198,23 @@ export const convoyMethods = {
         break;
       }
     }
-    cv.wait = cv.need ? cv.need : cling >= SWARM_N ? "swarm" : blocked ? "path" : null;
+    // Финишная прямая: бункер уже рядом — машина не встаёт из-за зомби, а проезжает сквозь них
+    // (сбивает с дороги), и новых больше не бежит. Защищать машину у самого бункера незачем.
+    const home = car.y <= CONVOY_Y1 + HOME_STRETCH;
+    if (home) {
+      for (const e of this.enemies) {
+        if (!e.alive || e.boss || e.prize) continue;
+        if (Math.abs(e.x - car.x) < CAR_HW + e.r + 10 && e.y < front + 10 && e.y > front - 60 - e.r) {
+          const side = e.x >= car.x ? 1 : -1;
+          e.kx += side * 520;
+          e.ky -= 120;
+          e.fall = 1.2;
+          e.fallDir = side;
+          this.hurtEnemy(e, e.maxHp * 0.5, car.x, car.y, events, false);
+        }
+      }
+    }
+    cv.wait = cv.need ? cv.need : home ? null : cling >= SWARM_N ? "swarm" : blocked ? "path" : null;
     if (cv.wait && cv.wait !== "fuel" && cv.wait !== "tire" && !cv.told.has(cv.wait)) {
       cv.told.add(cv.wait);
       this.banner = cv.wait === "swarm" ? "МАШИНУ ОБЛЕПИЛИ!" : "РАСЧИСТИ ДОРОГУ МАШИНЕ!";
@@ -220,6 +238,7 @@ export const convoyMethods = {
     // Баланс (прогоны бота): поток был таким, что стоило машине встать — толпа росла лавиной.
     // Пока машина стоит и ждёт героя (канистра, колесо), зомби идут реже: герою надо отойти от неё.
     const rate = (0.8 - k * 0.2) * (cv.need ? 1.5 : 1);
+    if (car.y <= CONVOY_Y1 + HOME_STRETCH) return;
     this.spawnAcc += dt;
     let alive = this.aliveEnemies();
     const cap = Math.min(this.enemyCap, 26);
