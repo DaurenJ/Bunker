@@ -202,8 +202,10 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
   const bottom = 110;
   // Цели за краем экрана: боссы, призовые зомби и канистра с бензином в поле.
   const can = sim.convoy?.can;
-  const marks: { x: number; y: number; r: number; boss: boolean; can?: boolean; task?: boolean }[] = [];
+  const marks: { x: number; y: number; r: number; boss: boolean; can?: boolean; task?: boolean; last?: boolean }[] = [];
   for (const e of sim.enemies) if (e.alive && (e.boss || e.prize)) marks.push({ x: e.x, y: e.y, r: e.r, boss: e.boss });
+  // Последние зомби уровня — тоже стрелками, чтобы не искать их по карте.
+  if (sim.lastFew) for (const e of sim.enemies) if (e.alive && !e.boss && !e.prize && e.kind !== "ape") marks.push({ x: e.x, y: e.y, r: e.r, boss: false, last: true });
   if (can) marks.push({ x: can.x, y: can.y - 14, r: 16, boss: false, can: true });
   // Задание руками (колесо в городе, бензин в туннеле): указатель на цель за краем экрана.
   if (sim.task) marks.push({ x: sim.task.x, y: sim.task.y, r: 30, boss: false, can: sim.tunnel, task: true });
@@ -226,7 +228,7 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
     const k = Math.min(kx, ky);
     const px = cx + dx * k;
     const py = cy + dy * k;
-    const color = e.boss ? "#ff4b4b" : "#ffc247";
+    const color = e.boss ? "#ff4b4b" : e.last ? "#8dff6a" : "#ffc247";
     const bob = Math.sin(t * 6) * 3;
     ctx.save();
     ctx.translate(px + dx * bob, py + dy * bob);
@@ -258,7 +260,7 @@ export function drawPointers(ctx: CanvasRenderingContext2D, sim: Sim, cam: { x: 
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
-    const label = e.boss ? "☠" : e.can ? "⛽" : e.task ? "!" : "★";
+    const label = e.boss ? "☠" : e.can ? "⛽" : e.task ? "!" : e.last ? "Z" : "★";
     const lx = px - dx * 26;
     const ly = py - dy * 26;
     ctx.strokeText(label, lx, ly);

@@ -1,3 +1,4 @@
+import { LAST_FEW } from "./shared";
 import type { Actions } from "../types";
 import { PLAYER_R, BUNKER_X, BUNKER_Y, type SimEvent } from "./shared";
 import type { Sim } from "./core";
@@ -177,6 +178,11 @@ export const loopMethods = {
 
     this.stepDirector(dt, events);
     this.stepGroans(dt, events);
+    {
+      let n = 0;
+      for (const e of this.enemies) if (e.alive && !e.boss && !e.prize && e.kind !== "ape") n++;
+      this.lastFew = !this.attract && this.waveSpawned >= this.waveBudget && !(this.bridgePhase > 0) && !this.convoy && n > 0 && n <= LAST_FEW;
+    }
     this.stepEnemies(dt, events);
     if (this.spitCue) {
       this.spitCue = false;
