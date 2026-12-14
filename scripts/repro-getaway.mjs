@@ -16,7 +16,7 @@ await page.evaluate(() => {
   setInterval(() => { const p = window.__engine.sim.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 100);
 });
 let ok = false;
-for (let i = 0; i < 40 && !ok; i++) { await page.waitForTimeout(1000); ok = await page.evaluate(() => !!window.__engine.sim.convoy); }
+await page.waitForTimeout(6000); ok = await page.evaluate(() => { const s = window.__engine.sim; s.arrival = null; s.bridgePhase = 0; if (!s.convoy) s.startConvoy(); return !!s.convoy && !!s.tunnelCar; });
 console.log("CONVOY", ok);
 await page.evaluate(() => {
   const s = window.__engine.sim; const car = s.tunnelCar;
