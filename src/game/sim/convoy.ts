@@ -217,10 +217,12 @@ export const convoyMethods = {
 
     // Зомби идут со всех сторон, а время от времени — засада впереди машины.
     const k = 1 - (car.y - CONVOY_Y1) / (CONVOY_Y0 - CONVOY_Y1);
-    const rate = 0.62 - k * 0.16;
+    // Баланс (прогоны бота): поток был таким, что стоило машине встать — толпа росла лавиной.
+    // Пока машина стоит и ждёт героя (канистра, колесо), зомби идут реже: герою надо отойти от неё.
+    const rate = (0.8 - k * 0.2) * (cv.need ? 1.5 : 1);
     this.spawnAcc += dt;
     let alive = this.aliveEnemies();
-    const cap = Math.min(this.enemyCap, 34);
+    const cap = Math.min(this.enemyCap, 26);
     while (this.spawnAcc >= rate) {
       this.spawnAcc -= rate;
       if (alive >= cap) break;
@@ -232,7 +234,7 @@ export const convoyMethods = {
     }
     cv.rushT -= dt;
     if (cv.rushT <= 0) {
-      cv.rushT = 13 + this.rng() * 4;
+      cv.rushT = 16 + this.rng() * 4;
       this.banner = "ЗАСАДА ВПЕРЕДИ!";
       this.bannerT = 1.6;
       events.push({ type: "sfx", name: "zgroan", vol: 0.8, big: true });
