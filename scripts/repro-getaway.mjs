@@ -24,10 +24,10 @@ for (const [st, w] of [[2, 6000], [7, 7000], [3, 7000]]) {
   const f = await page.evaluate(() => window.__engine.canvas.style.filter);
   console.log("FILTER", st, f);
   await shot(n++);
-  await page.evaluate(() => { window.__saved = window.__engine.canvas.style.filter; window.__engine.canvas.style.filter = "none"; });
+  await page.evaluate(() => { window.__saved = window.__engine.canvas.style.filter; window.__engine.canvas.style.filter = "none"; document.querySelector("[data-light]").style.opacity = "0"; });
   await page.waitForTimeout(200);
   await shot(n++);
-  await page.evaluate(() => { window.__engine.canvas.style.filter = window.__saved; window.__engine.sim.frozen = false; });
+  await page.evaluate(() => { window.__engine.canvas.style.filter = window.__saved; document.querySelector("[data-light]").style.opacity = "1"; window.__engine.sim.frozen = false; });
 }
 console.log("ERRORS " + errors.length + "\n" + errors.slice(0, 5).join("\n"));
 await browser.close();

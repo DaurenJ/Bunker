@@ -906,6 +906,7 @@ export class PulsarEngine {
    * (CSS-фильтр), а не пересчёт каждого пикселя в игре. Меняется, только когда сменилось место.
    */
   private gradeKey = "";
+  private lightEl: HTMLDivElement | null = null;
   private applyGrade() {
     const s = this.sim;
     const where = s.tunnel ? "tunnel" : s.street ? "city" : s.indoors ? "bunker" : s.biome === "day" ? "field" : "night";
@@ -913,14 +914,25 @@ export class PulsarEngine {
     if (key === this.gradeKey) return;
     this.gradeKey = key;
     const F: Record<string, string> = {
-      city: "saturate(1.22) contrast(1.07) brightness(1.02)",
-      field: "saturate(1.28) contrast(1.06) brightness(1.03)",
-      tunnel: "saturate(1.15) contrast(1.1)",
-      bunker: "saturate(1.15) contrast(1.08)",
-      night: "saturate(1.12) contrast(1.1)",
-      menu: "saturate(1.2) contrast(1.06)",
+      city: "saturate(1.38) contrast(1.1) brightness(1.03)",
+      field: "saturate(1.42) contrast(1.09) brightness(1.04)",
+      tunnel: "saturate(1.28) contrast(1.12)",
+      bunker: "saturate(1.28) contrast(1.1)",
+      night: "saturate(1.22) contrast(1.12)",
+      menu: "saturate(1.3) contrast(1.08)",
+    };
+    // Свет поверх (режим «мягкий свет»): тёплое закатное сверху, прохладная тень снизу — как на обложке.
+    const L: Record<string, string> = {
+      city: "linear-gradient(180deg, rgba(255,170,80,0.55) 0%, rgba(255,140,70,0.25) 45%, rgba(40,80,170,0.35) 100%)",
+      field: "linear-gradient(180deg, rgba(255,190,90,0.6) 0%, rgba(255,160,80,0.25) 50%, rgba(30,90,160,0.3) 100%)",
+      tunnel: "radial-gradient(ellipse at 50% 40%, rgba(255,150,60,0.45) 0%, rgba(255,120,40,0.15) 45%, rgba(20,30,80,0.45) 100%)",
+      bunker: "radial-gradient(ellipse at 50% 45%, rgba(255,200,120,0.4) 0%, rgba(40,60,120,0.35) 100%)",
+      night: "linear-gradient(180deg, rgba(90,120,255,0.35) 0%, rgba(255,150,80,0.15) 60%, rgba(20,30,90,0.4) 100%)",
+      menu: "",
     };
     this.canvas.style.filter = F[key] ?? "";
+    if (!this.lightEl) this.lightEl = this.canvas.parentElement?.querySelector<HTMLDivElement>("[data-light]") ?? null;
+    if (this.lightEl) this.lightEl.style.background = L[key] ?? "";
   }
 
   private followCam(dt: number, reduced: boolean) {
