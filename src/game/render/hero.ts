@@ -461,7 +461,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, sim: Sim, t: number) {
     }
     const arr = sim.arrival;
     if (arr && arr.stage === "out" && arr.t < CAR_IN && sheetReady("car") && !sim.heroHidden) {
-      drawHeroSheet(ctx, "car", 5.999 - (arr.t / CAR_IN) * 6, p.x, p.y, false);
+      const car = sim.tunnelCar;
+      drawHeroSheet(ctx, "car", 5.999 - (arr.t / CAR_IN) * 6, p.x, p.y, car ? car.x < p.x : false);
       return;
     }
     if ((sim.slamT > 0 || post) && heroSlamReady() && p.alive && !p.dying) {
