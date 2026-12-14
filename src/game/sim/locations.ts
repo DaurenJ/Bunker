@@ -729,14 +729,9 @@ export const locationsMethods = {
     } else if (e.stage === "walk") {
       // Идёт к водительской двери (там нарисована открытая дверь).
       const spot = carDoorSpot(car.x, car.y, car.ang);
-<<<<<<< Updated upstream
-      const tx = spot.x;
-      const ty = spot.y;
-=======
       // Машина в городе нарисована носом к нам: дверь на картинке ниже её точки на земле — встаём к ней.
       const tx = spot.x;
       const ty = spot.y + 22;
->>>>>>> Stashed changes
       const d = Math.hypot(tx - p.x, ty - p.y);
       const ux = d > 1 ? (tx - p.x) / d : 0;
       const uy = d > 1 ? (ty - p.y) / d : 0;
