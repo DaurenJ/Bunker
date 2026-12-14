@@ -242,6 +242,8 @@ export function GameApp() {
         className="absolute inset-0 z-0 h-full w-full touch-none"
         style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
       />
+      {/* Свет поверх мира (мягкий свет): цвет задаёт движок по месту — тёплый закат, прохладные тени. */}
+      <div data-light="" className="pointer-events-none absolute inset-0 z-[1]" style={{ mixBlendMode: "soft-light", transition: "background 0.6s" }} />
       {showFps ? <FpsMeter /> : null}
       {!mounted || !ready ? (
         <Loader lang={lang} load={load} />
