@@ -1,4 +1,4 @@
-// Отставшие зомби: стрелки и перенос застрявших.
+// Финишная прямая машины у бункера.
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "ru-RU" });
@@ -12,23 +12,24 @@ await page.waitForTimeout(2500);
 const shot = async (n) => { const b = await page.screenshot({ type: "jpeg", quality: 60 }); const s = b.toString("base64"); for (let i = 0; i < s.length; i += 4000) console.log(`SHOT${n}:` + s.slice(i, i + 4000)); };
 await page.evaluate(() => {
   const g = window.__engine; g.startRun(true); window.__store.getState().setScreen("playing");
-  const s = g.sim; s.intro = 0; s.startWave(7);
+  const s = g.sim; s.intro = 0; s.startWave(4);
   setInterval(() => { const p = window.__engine.sim.player; p.hp = p.maxHp; if (window.__store.getState().screen === "levelup") window.__engine.pick(0); }, 100);
 });
-await page.waitForTimeout(6000);
+let ok = false;
+for (let i = 0; i < 40 && !ok; i++) { await page.waitForTimeout(1000); ok = await page.evaluate(() => !!window.__engine.sim.convoy); }
+console.log("CONVOY", ok);
 await page.evaluate(() => {
-  const s = window.__engine.sim; const p = s.player;
-  for (const e of s.enemies) e.alive = false;
-  s.waveSpawned = s.waveBudget;
-  window.__stuck = [];
-  for (const [dx, dy] of [[380, -500], [-420, 600], [300, 40]]) { const e = s.spawnEnemy("wisp", false, { x: p.x + dx, y: p.y + dy }, false, true); if (e) { e.speed = 0; window.__stuck.push(e); } }
-  p.iframes = 999;
+  const s = window.__engine.sim; const car = s.tunnelCar;
+  car.y = 250 + 300; s.player.x = car.x + 120; s.player.y = car.y;
+  for (let i = 0; i < 6; i++) { const e = s.spawnEnemy("brute", false, { x: car.x + (i % 2 ? 20 : -20), y: car.y - 90 - i * 25 }, false, true); if (e) e.car = true; }
+  window.__t0 = performance.now();
 });
-for (let j = 0; j < 12; j++) {
+for (let j = 0; j < 20; j++) {
   await page.waitForTimeout(1000);
-  const m = await page.evaluate(() => { const s = window.__engine.sim; const p = s.player; return { lastFew: s.lastFew, z: window.__stuck.map((e) => e.alive ? [Math.round(e.x - p.x), Math.round(e.y - p.y), +(e.idleT || 0).toFixed(1)] : "dead") }; });
-  console.log("STR", j, JSON.stringify(m));
-  if (j === 2 || j === 8) await shot(j);
+  const m = await page.evaluate(() => { const s = window.__engine.sim; const cv = s.convoy; return { y: s.tunnelCar ? Math.round(s.tunnelCar.y) : null, wait: cv ? cv.wait : "done", text: s.objectiveText(), enemies: s.enemies.filter((e) => e.alive).length, sec: Math.round((performance.now() - window.__t0) / 1000) }; });
+  console.log("HOME", j, JSON.stringify(m));
+  if (m.wait === "done") { await shot(1); break; }
+  if (j === 3) await shot(0);
 }
 console.log("ERRORS " + errors.length + "\n" + errors.slice(0, 5).join("\n"));
 await browser.close();
