@@ -390,6 +390,8 @@ export function coversNear(covers: Cover[], x: number, y: number, reach: number,
     for (const c of covers) if (c.alive) out.push(c);
     return out;
   }
+  // Защита от зависания: сломанные или запредельные координаты укрытий рядом не имеют.
+  if (!(Math.abs(x) < 1e5 && Math.abs(y) < 1e5 && reach < 1e4)) return out;
   const g = coverGrid(covers);
   const stamp = ++coverStamp;
   const ix0 = Math.floor((x - reach) / COVER_CELL);

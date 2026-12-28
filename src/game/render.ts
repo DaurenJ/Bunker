@@ -6,9 +6,10 @@ import { Sim } from "./world";
 import { drawWeather, lightningAt, weatherAt } from "./weather";
 import { setFloraMotion, setFloraWind, setPushers } from "./flora";
 import { type Cam } from "./render/common";
-import { drawIndoorMood, drawTunnelCar, drawHeli } from "./render/scene";
-import { drawGrade, drawPointers, drawScreenFx, drawVignette } from "./render/light";
+import { drawTunnelCar, drawHeli } from "./render/scene";
+import { drawGrade, drawIndoorMood, drawPointers, drawScreenFx, drawVignette } from "./render/light";
 import { drawField } from "./render/field";
+import { fieldGroundReady } from "./render/fieldArt";
 import { drawGirl } from "./render/girlArt";
 import { drawWells, drawGems, drawDrops } from "./render/pickups";
 import { drawFinds } from "./render/storyArt";
@@ -48,7 +49,9 @@ export function renderWorld(
   // Низкое солнце на улице днём — длинные косые тени (render/common: sunShadow).
   SUN.on = !sim.attract && !sim.tunnel && !sim.ship && (sim.street || !sim.indoors) && sim.light < 0.35 && sim.biome === "day";
   // В городе весь экран закрывают непрозрачные куски земли — лишняя заливка не нужна.
-  if (!(sim.street && sim.city)) {
+  // В бункере и на поле — тоже: куски пола и земли (с водой вокруг острова) закрывают экран целиком.
+  const covered = (sim.street && sim.city) || (sim.indoors && !sim.tunnel && !sim.ship) || (!sim.indoors && !sim.tunnel && !sim.ship && fieldGroundReady(sim.ground));
+  if (!covered) {
     ctx.fillStyle = "#4d5a32";
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
@@ -138,7 +141,7 @@ export function renderWorld(
   // В поле днём края почти не затемняем: должно быть светло.
   const field = !sim.indoors && !sim.street && !sim.tunnel && sim.biome === "day";
   drawVignette(ctx, w, h, sim.attract ? 0 : field ? 0.06 : 0.22 + sim.light * 0.15);
-  if (sim.indoors && !sim.street && !sim.tunnel) drawIndoorMood(ctx, w, h);
+  drawIndoorMood(ctx, w, h, sim.indoors && !sim.street && !sim.tunnel);
   // Туннель, мотор заглох: аварийный красный свет пульсирует.
   if (sim.tunnel && sim.tunnelHold > 0 && !reduced) {
     const pulse = 0.5 + 0.5 * Math.sin(t * 5);

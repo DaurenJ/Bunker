@@ -572,6 +572,12 @@ const GRASS: Record<FloraKind, GrassSet> = {
 const CELL = 40;
 let liveKey = "";
 const liveOk = new Map<number, boolean>();
+// Готовые контуры травы: пересчитываем ~18 раз в секунду, а не каждый кадр (качание плавное — на глаз то же самое).
+// Считаем с запасом по краям, поэтому камера может сдвинуться, не дожидаясь пересчёта.
+type LiveGrass = { key: string; kind: FloraKind; at: number; l: number; t: number; r: number; b: number; dark: Path2D; mid: Path2D; lite: Path2D; blooms: { x: number; y: number; c: string }[] };
+let liveGrass: LiveGrass | null = null;
+const LIVE_PAD = 48;
+const LIVE_STEP = 0.055;
 
 /**
  * Живая трава: сплошной газон без пустых проплешин. Пучки стоят на смещённой
@@ -590,6 +596,18 @@ export function paintLiveGrass(
   cacheKey = "",
 ) {
   const set = GRASS[kind];
+  const had = liveGrass;
+  if (
+    had && cacheKey && had.key === cacheKey && had.kind === kind && Math.abs(t - had.at) < LIVE_STEP &&
+    left >= had.l && top >= had.t && right <= had.r && bottom <= had.b
+  ) {
+    fillLiveGrass(ctx, set, had);
+    return;
+  }
+  left -= LIVE_PAD;
+  top -= LIVE_PAD;
+  right += LIVE_PAD;
+  bottom += LIVE_PAD;
   // Растёт ли трава в клетке — неподвижно: шум земли и границы считаем один раз на клетку.
   if (cacheKey !== liveKey) {
     liveKey = cacheKey;
@@ -660,13 +678,18 @@ export function paintLiveGrass(
       }
     }
   }
+  liveGrass = { key: cacheKey, kind, at: t, l: left, t: top, r: right, b: bottom, dark, mid, lite, blooms };
+  fillLiveGrass(ctx, set, liveGrass);
+}
+
+function fillLiveGrass(ctx: Ctx, set: GrassSet, g: LiveGrass) {
   ctx.fillStyle = set.dark;
-  ctx.fill(dark);
+  ctx.fill(g.dark);
   ctx.fillStyle = set.mid;
-  ctx.fill(mid);
+  ctx.fill(g.mid);
   ctx.fillStyle = set.lite;
-  ctx.fill(lite);
-  for (const b of blooms) {
+  ctx.fill(g.lite);
+  for (const b of g.blooms) {
     ctx.fillStyle = b.c;
     ctx.beginPath();
     ctx.arc(b.x, b.y, 2, 0, Math.PI * 2);

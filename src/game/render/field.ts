@@ -1,6 +1,6 @@
 import { drawGraffiti } from "./graffiti";
 import { ARENA, BUNKER_B, BUNKER_L, BUNKER_R, BUNKER_T, BUNKER_X, BUNKER_Y, Sim, TURRET_REBUILD } from "../world";
-import { drawBunkerInside, paintBunker } from "../bunker";
+import { drawBunkerInside, dropBunkerRooms, paintBunker } from "../bunker";
 import { dropCityGround, dropCityProps, dropCityRim, paintCityGround, paintCityProps, paintCityRim, paintCityWalls } from "../city";
 import { paintDirt, paintLiveGrass, paintRelief } from "../flora";
 import { type Cam } from "./common";
@@ -49,6 +49,8 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
     return;
   }
   if (sim.indoors) {
+    // Земля поля в бункере не нужна: освобождаем память.
+    dropFieldGround();
     const halfW = w / zoom / 2;
     const halfH = h / zoom / 2;
     drawBunkerInside(
@@ -87,6 +89,7 @@ export function drawField(ctx: CanvasRenderingContext2D, sim: Sim, cam: Cam, w: 
   const ft = cam.y - halfH - 30;
   const fr = cam.x + halfW + 30;
   const fb = cam.y + halfH + 50;
+  dropBunkerRooms();
   // Город позади — его кэши больше не нужны.
   if (cityCached) {
     dropCityGround();
@@ -231,6 +234,10 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
   // даже в самом начале строим по времени, а не всё разом: раньше первый кадр на поле замирал.
   const canBuild = () => (warm >= 0 || first ? performance.now() - t0 < 12 : (built === 0 && !base) || performance.now() - t0 < 4);
   let missing = 0;
+  // Куски почти в размер экрана: простого сглаживания хватает, а среднее (с уменьшенными копиями) — это
+  // больше половины всего кадра на поле.
+  const sq = ctx.imageSmoothingQuality;
+  ctx.imageSmoothingQuality = "low";
   const gl = Math.floor(l / GCH);
   const gt = Math.floor(t / GCH);
   const gr = Math.floor(r / GCH);
@@ -261,6 +268,7 @@ function paintStaticGround(ctx: CanvasRenderingContext2D, sim: Sim, l: number, t
       ctx.drawImage(cv, GPAD * s, GPAD * s, GCH * s, GCH * s, cx * GCH, cy * GCH, GCH, GCH);
     }
   }
+  ctx.imageSmoothingQuality = sq;
   if (warm >= 0) {
     // Путь машины и ещё по куску запаса со всех сторон: герой выходит, камера чуть сдвигается.
     const wt = Math.floor((t - warm) / GCH) - 1;

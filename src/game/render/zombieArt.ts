@@ -1,6 +1,6 @@
 // Обычный зомби из нарисованных кадров (вид сбоку, лицом вправо; влево — отражение).
 // Кадр: [x, y, w, h, центрX, земляY] в пикселях атласа.
-import { asset } from "../asset";
+import { asset, hot } from "../asset";
 import { sunShadow } from "./common";
 
 type Frame = readonly [number, number, number, number, number, number];
@@ -73,8 +73,9 @@ function frame(kind: string, a: Anim, i: number): Frame {
 
 /** Рисует кадр ногами в (x, y). r — радиус зомби в игре, flip — смотрит влево. */
 export function drawZombieFrame(ctx: CanvasRenderingContext2D, kind: string, a: Anim, i: number, x: number, y: number, r: number, flip: boolean, alpha = 1, flash = 0): void {
-  const atlas = atlases[kind];
-  if (!atlas) return;
+  const im = atlases[kind];
+  if (!im) return;
+  const atlas = hot(im);
   const [fx, fy, fw, fh, ax, ay] = frame(kind, a, i);
   const s = (r * 2.3) / STAND;
   ctx.save();

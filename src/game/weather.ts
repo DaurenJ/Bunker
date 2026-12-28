@@ -6,7 +6,7 @@ type Ctx = CanvasRenderingContext2D;
 
 export type Weather = { rain: number; fog: number; wind: number; storm: number };
 
-import { asset } from "./asset";
+import { asset, hot } from "./asset";
 
 /** Вороны: 2 ряда по 4 кадра (взмахи, парение), клюв вправо. */
 let crowImg: HTMLImageElement | null = null;
@@ -227,7 +227,7 @@ export function drawWeather(
         ctx.globalAlpha = Math.min(1, dayK * 1.4);
         ctx.translate(bx, by);
         if (dir < 0) ctx.scale(-1, 1);
-        ctx.drawImage(crowImg, sx, sy, cell, cell, -size / 2, -size / 2, size, size);
+        ctx.drawImage(hot(crowImg), sx, sy, cell, cell, -size / 2, -size / 2, size, size);
         ctx.restore();
         continue;
       }

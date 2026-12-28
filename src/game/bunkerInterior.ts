@@ -1696,8 +1696,17 @@ function rooms(ctx: Ctx, t: number, view?: View) {
 // Комнаты бункера рисуются кодом — сотни фигур. Каждый кадр это дорого (телефон еле тянул),
 // поэтому рисуем их один раз кусками 256×256 и дальше только накладываем готовые картинки.
 const ROOM_TILE = 256;
-const ROOM_CAP = 40;
-const roomTiles = new Map<string, HTMLCanvasElement>();
+/** Весь бункер — это 6×6 кусков; запас больше, чтобы нужные куски никогда не вытесняли друг друга. */
+const ROOM_CAP = 72;
+/** Куски, в которых вообще есть бункер (стены от −520 до 520 и от −640 до 620). Дальше — просто темнота. */
+const ROOM_X0 = -3;
+const ROOM_X1 = 2;
+const ROOM_Y0 = -3;
+const ROOM_Y1 = 2;
+type RoomTile = { cv: HTMLCanvasElement; ver: string };
+const roomTiles = new Map<string, RoomTile>();
+/** Чёткость кусков: выбираем один раз. Экран на ходу меняет чёткость и зум (взрывы) — куски от этого не перестраиваем. */
+let roomQ = 0;
 /** В этом кадре стены уже нарисованы в готовых кусках — второй раз их рисовать не нужно. */
 let wallsBaked = false;
 export function bunkerWallsBaked(): boolean {
@@ -1715,59 +1724,64 @@ function roomsTiled(ctx: Ctx, t: number, view: View | undefined, under: () => vo
   }
   const walls = bunkerWallArt();
   const m = ctx.getTransform();
-  // Масштаб кусков — почти как на экране: тогда наложение идёт почти один к одному, без дорогого сглаживания.
-  const q = Math.min(2.5, Math.max(1, Math.round(Math.hypot(m.a, m.b) * 4) / 4));
+  const px = Math.hypot(m.a, m.b);
+  // Перестраиваем, только если масштаб изменился всерьёз (повернули телефон, растянули окно).
+  if (!roomQ || px > roomQ * 1.5 || px < roomQ * 0.5) roomQ = Math.min(2.5, Math.max(1, Math.round(px * 4) / 4));
+  const q = roomQ;
   const T = ROOM_TILE;
   const tx0 = Math.floor(view.x0 / T);
   const tx1 = Math.floor(view.x1 / T);
   const ty0 = Math.floor(view.y0 / T);
   const ty1 = Math.floor(view.y1 / T);
-  const key = (tx: number, ty: number) => `${tx},${ty},${q},${artVer},${walls}`;
-  let missing = 0;
-  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!roomTiles.has(key(tx, ty))) missing++;
-  if (missing > 6) {
-    // Только вошли: кусков ещё нет. Этот кадр — по-старому, а три куска готовим к следующим.
-    let budget = 3;
-    for (let ty = ty0; ty <= ty1 && budget > 0; ty++)
-      for (let tx = tx0; tx <= tx1 && budget > 0; tx++) {
-        if (roomTiles.has(key(tx, ty))) continue;
-        roomTiles.set(key(tx, ty), bakeRooms(tx, ty, q, walls));
-        budget--;
-      }
-    trimRooms();
-    under();
-    rooms(ctx, t, view);
-    roomLabels(ctx, view);
-    return false;
-  }
+  const ver = `${q},${artVer},${walls}`;
+  const inside = (tx: number, ty: number) => tx >= ROOM_X0 && tx <= ROOM_X1 && ty >= ROOM_Y0 && ty <= ROOM_Y1;
+  const bake = (tx: number, ty: number) => {
+    const tile = { cv: bakeRooms(tx, ty, q, walls), ver };
+    roomTiles.set(`${tx},${ty}`, tile);
+    return tile;
+  };
   const sq = ctx.imageSmoothingQuality;
   ctx.imageSmoothingQuality = "low";
+  const t0 = performance.now();
+  let fresh = 0;
   for (let ty = ty0; ty <= ty1; ty++)
     for (let tx = tx0; tx <= tx1; tx++) {
-      const k = key(tx, ty);
-      let cv = roomTiles.get(k);
-      if (cv) roomTiles.delete(k);
-      else cv = bakeRooms(tx, ty, q, walls);
-      roomTiles.set(k, cv);
+      if (!inside(tx, ty)) {
+        ctx.fillStyle = "#0e0c0a";
+        ctx.fillRect(tx * T, ty * T, T + 0.6, T + 0.6);
+        continue;
+      }
+      let tile = roomTiles.get(`${tx},${ty}`);
+      // Куска нет — готовим сразу (один раз на весь бункер). Устарел (догрузилась картинка) —
+      // пока показываем старый и обновляем понемногу.
+      if (!tile) {
+        tile = bake(tx, ty);
+        fresh++;
+      } else if (tile.ver !== ver && performance.now() - t0 < 4) {
+        tile = bake(tx, ty);
+        fresh++;
+      }
       // Чуть внахлёст — без волосяных щелей между кусками.
-      ctx.drawImage(cv, tx * T, ty * T, T + 0.6, T + 0.6);
+      ctx.drawImage(tile.cv, tx * T, ty * T, T + 0.6, T + 0.6);
     }
   ctx.imageSmoothingQuality = sq;
-  // Заранее — один кусок за кадр из кольца вокруг экрана, чтобы при ходьбе не ждать.
-  if (missing === 0) {
-    outer: for (let ty = ty0 - 1; ty <= ty1 + 1; ty++)
-      for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
-        if (ty >= ty0 && ty <= ty1 && tx >= tx0 && tx <= tx1) continue;
-        const k = key(tx, ty);
-        if (roomTiles.has(k)) continue;
-        // Кладём в начало очереди (самые старые выбрасываются первыми) — но не выше видимых.
-        roomTiles.set(k, bakeRooms(tx, ty, q, walls));
+  // Остальные куски бункера — по одному за кадр, чтобы при ходьбе не ждать. Готовы все — больше ничего не рисуем.
+  if (fresh === 0) {
+    outer: for (let ty = ROOM_Y0; ty <= ROOM_Y1; ty++)
+      for (let tx = ROOM_X0; tx <= ROOM_X1; tx++) {
+        if (roomTiles.get(`${tx},${ty}`)?.ver === ver) continue;
+        bake(tx, ty);
         break outer;
       }
   }
   trimRooms();
   wallsBaked = walls > 0;
   return true;
+}
+
+/** Вышли из бункера: куски больше не нужны, освобождаем память телефона. */
+export function dropBunkerRooms(): void {
+  if (roomTiles.size) roomTiles.clear();
 }
 
 function trimRooms() {
@@ -1779,7 +1793,6 @@ function trimRooms() {
 }
 
 function bakeRooms(tx: number, ty: number, q: number, walls: number): HTMLCanvasElement {
-  (globalThis as unknown as { __bakes: number }).__bakes = ((globalThis as unknown as { __bakes: number }).__bakes ?? 0) + 1;
   const T = ROOM_TILE;
   const cv = document.createElement("canvas");
   cv.width = Math.ceil(T * q);

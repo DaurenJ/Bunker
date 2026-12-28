@@ -18,3 +18,60 @@ export function keepDecoded(im: HTMLImageElement, put: (src: Pic) => void) {
     .then((): Pic | Promise<Pic> => (typeof createImageBitmap === "function" ? createImageBitmap(im) : im))
     .then(put, () => put(im));
 }
+
+// Большие листы (зомби, чайки, предметы поля): держим распакованными, только пока их рисуют.
+// Обычную картинку браузер выбрасывает из памяти и распаковывает заново прямо посреди боя — отсюда рывки,
+// а держать распакованными сразу все листы — слишком много памяти для телефона.
+type Hot = { bmp: ImageBitmap | null; busy: boolean; at: number };
+const hotPics = new Map<HTMLImageElement, Hot>();
+const HOT_IDLE = 40000;
+let hotSweep = 0;
+
+/** Распакованная копия картинки, если уже готова; иначе сама картинка (копия готовится в фоне). */
+export function hot(im: HTMLImageElement): Pic {
+  if (typeof createImageBitmap !== "function") return im;
+  const now = performance.now();
+  let h = hotPics.get(im);
+  if (!h) {
+    h = { bmp: null, busy: false, at: now };
+    hotPics.set(im, h);
+  }
+  h.at = now;
+  if (!h.bmp && !h.busy) {
+    h.busy = true;
+    const slot = h;
+    createImageBitmap(im).then(
+      (b) => {
+        slot.bmp = b;
+        slot.busy = false;
+      },
+      // Не вышло — остаёмся на обычной картинке и больше не пробуем (busy не сбрасываем).
+      () => {},
+    );
+  }
+  if (now - hotSweep > 5000) {
+    hotSweep = now;
+    for (const [k, v] of hotPics) {
+      if (!v.bmp || now - v.at < HOT_IDLE) continue;
+      v.bmp.close();
+      hotPics.delete(k);
+    }
+  }
+  return h.bmp ?? im;
+}
+
+/** Обгоревшая копия картинки: фильтр считается один раз, а не каждый кадр (на телефоне он очень тяжёлый). */
+const burntPics = new WeakMap<object, HTMLCanvasElement>();
+export function burntPic(im: Pic, filter: string): Pic | HTMLCanvasElement {
+  const hit = burntPics.get(im);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = im.width;
+  c.height = im.height;
+  const g = c.getContext("2d");
+  if (!g) return im;
+  g.filter = filter;
+  g.drawImage(im, 0, 0);
+  burntPics.set(im, c);
+  return c;
+}

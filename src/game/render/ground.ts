@@ -6,7 +6,7 @@ import { paintBush, paintFlowers, paintTree, paintTuft } from "../flora";
 import { shadow } from "./common";
 import { nearView } from "./light";
 import { drawBlaze } from "./fire";
-import { asset, keepDecoded, type Pic } from "../asset";
+import { asset, burntPic, keepDecoded, type Pic } from "../asset";
 import { SHORE_PROPS, STRIP, shorePic, waterPattern, type ShoreProp, type ShoreStrip } from "./shoreArt";
 
 // Нарисованные озёра: [картинка, центр воды X/Y и полуоси воды — доли размера картинки].
@@ -309,9 +309,7 @@ function drawCinemaArt(ctx: CanvasRenderingContext2D, x: number, y: number, burn
   const h = CIN_W * (scr.height / scr.width);
   const left = x - CIN_W / 2;
   const top = y + 14 - h;
-  if (burning) ctx.filter = "brightness(0.45) sepia(0.7)";
-  ctx.drawImage(scr, left, top, CIN_W, h);
-  ctx.filter = "none";
+  ctx.drawImage(burning ? burntPic(scr, "brightness(0.45) sepia(0.7)") : scr, left, top, CIN_W, h);
   const px = left + CIN_WHITE[0] * CIN_W;
   const py = top + CIN_WHITE[1] * h;
   const pw = (CIN_WHITE[2] - CIN_WHITE[0]) * CIN_W;
@@ -336,15 +334,14 @@ function drawCinemaArt(ctx: CanvasRenderingContext2D, x: number, y: number, burn
   // Лавки рядами, проход посередине.
   const bw = 112;
   const bh = bw * (bench.height / bench.width);
-  if (burning) ctx.filter = "brightness(0.5) sepia(0.6)";
+  const seat = burning ? burntPic(bench, "brightness(0.5) sepia(0.6)") : bench;
   for (let row = 0; row < 4; row++) {
     const by = y + 34 + row * 42;
     for (const cx of [x - 74, x + 74]) {
       shadow(ctx, cx, by + bh * 0.42, bw * 0.46, 6);
-      ctx.drawImage(bench, cx - bw / 2, by - bh / 2, bw, bh);
+      ctx.drawImage(seat, cx - bw / 2, by - bh / 2, bw, bh);
     }
   }
-  ctx.filter = "none";
   return true;
 }
 
@@ -807,6 +804,8 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
     const r0 = Math.floor((vy0 - 4) / SCH);
     const r1 = Math.floor((vy1 + 4) / SCH);
     let budget = 3;
+    const sq = ctx.imageSmoothingQuality;
+    ctx.imageSmoothingQuality = "low";
     for (let cy = r0; cy <= r1; cy++) {
       for (let cx = c0; cx <= c1; cx++) {
         const key = `${cx},${cy}`;
@@ -830,6 +829,7 @@ export function drawShore(ctx: CanvasRenderingContext2D, sim: Sim, r: number, t:
         }
       }
     }
+    ctx.imageSmoothingQuality = sq;
     // Мелочи на берегу.
     const props = shorePic("props");
     if (props) {

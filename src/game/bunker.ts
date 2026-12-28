@@ -7,7 +7,7 @@ import { fieldObj } from "./render/fieldArt";
 import { BUNKER_MOUNT_Y } from "./sim/shared";
 import { drawGunner, drawTurretGunner, turretGunnerReady } from "./render/gunnerArt";
 
-export { drawBunkerInside } from "./bunkerInterior";
+export { drawBunkerInside, dropBunkerRooms } from "./bunkerInterior";
 
 type Ctx = CanvasRenderingContext2D;
 

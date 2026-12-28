@@ -405,16 +405,6 @@ function drawWreck(ctx: CanvasRenderingContext2D, x: number, y: number, ang: num
 }
 
 
-export function drawIndoorMood(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Одна заливка вместо двух (тёплая дымка + тёмные края): на телефоне каждая — весь экран.
-  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.78);
-  g.addColorStop(0, "rgba(12, 9, 6, 0.22)");
-  g.addColorStop(1, "rgba(5, 4, 3, 0.57)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-}
-
-
 /**
  * Пробка в туннеле и бульдозер — вместе, по глубине: что ниже на экране, то ближе.
  * Машины — из того же атласа, что в городе; в воздухе — с тенью на земле, сальто и сплющиванием при падении.

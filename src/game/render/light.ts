@@ -36,6 +36,32 @@ export function drawVignette(ctx: CanvasRenderingContext2D, w: number, h: number
 }
 
 
+// Полумрак бункера — тоже слой поверх холста: заливка всего экрана градиентом каждый кадр не нужна.
+let moodEl: HTMLDivElement | null = null;
+let moodKey = "";
+export function drawIndoorMood(ctx: CanvasRenderingContext2D, w: number, h: number, on: boolean) {
+  if (!on && !moodEl) return;
+  const cv = ctx.canvas as HTMLCanvasElement;
+  if (!moodEl || moodEl.parentElement !== cv.parentElement) {
+    if (!cv.parentElement) return;
+    moodEl?.remove();
+    moodEl = document.createElement("div");
+    moodEl.setAttribute("aria-hidden", "true");
+    moodEl.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:0;display:none;";
+    cv.after(moodEl);
+    moodKey = "";
+  }
+  const key = on ? `${Math.round(w)}x${Math.round(h)}` : "off";
+  if (key === moodKey) return;
+  moodKey = key;
+  moodEl.style.display = on ? "block" : "none";
+  if (!on) return;
+  const r0 = Math.round(Math.min(w, h) * 0.32);
+  const r1 = Math.round(Math.max(w, h) * 0.78);
+  moodEl.style.background = `radial-gradient(circle ${r1}px at 50% 50%, rgba(12,9,6,0.22) ${r0}px, rgba(5,4,3,0.57) ${r1}px)`;
+}
+
+
 export function nearView(sim: Sim, x: number, y: number) {
   return Math.abs(x - sim.player.x) < 620 && Math.abs(y - sim.player.y) < 1500;
 }

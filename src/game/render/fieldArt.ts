@@ -1,5 +1,5 @@
 // Нарисованная земля поля (вид строго сверху): трава трёх видов и грязь для проплешин.
-import { asset } from "../asset";
+import { asset, burntPic, hot } from "../asset";
 
 const NAMES = ["field", "meadow", "desert", "mud", "water"] as const;
 export type FieldTex = (typeof NAMES)[number];
@@ -84,10 +84,14 @@ export function drawFieldObj(ctx: CanvasRenderingContext2D, n: FieldObj, x: numb
   ctx.translate(x, y);
   // Наклон: низ стоит, верх качается.
   ctx.transform(flip ? -1 : 1, 0, -lean / h, 1, 0, 0);
-  if (burn) ctx.filter = "brightness(0.42) sepia(0.5)";
-  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.drawImage(burn ? burntPic(im, "brightness(0.42) sepia(0.5)") : hot(im), -w / 2, -h, w, h);
   ctx.restore();
   return true;
+}
+
+/** Картинка земли загружена: ею закрывается весь экран. */
+export function fieldGroundReady(n: FieldTex): boolean {
+  return !!imgs[n];
 }
 
 const cache = new Map<string, CanvasPattern>();

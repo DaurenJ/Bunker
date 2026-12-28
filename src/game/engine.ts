@@ -92,7 +92,9 @@ export class PulsarEngine {
     const loop = (now: number) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
-      let dt = (now - this.last) / 1000;
+      // Время кадра бывает чуть раньше прошлой отметки (после долгой паузы): назад мир не крутим —
+      // от отрицательного шага скорости зомби улетали в бесконечность и игра зависала намертво.
+      let dt = Math.max(0, (now - this.last) / 1000);
       this.last = now;
       // кадр уже запланирован выше; повторный requestAnimationFrame здесь удваивал цепочки кадров на паузе YouTube
       if (this.ytHold) return;

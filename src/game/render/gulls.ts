@@ -1,5 +1,5 @@
 // Чайки над водой у моста (у «причала» острова): кружат по своим кругам в мире, видны, только когда камера рядом.
-import { asset } from "../asset";
+import { asset, hot } from "../asset";
 import { BRIDGE_X, BRIDGE_Y0 } from "../sim/shared";
 import type { Sim } from "../world";
 
@@ -26,10 +26,13 @@ export function drawGulls(ctx: CanvasRenderingContext2D, sim: Sim, t: number): v
   if (!img) return;
   const cell = img.width / 4;
   const size = 46;
+  const view = sim.view;
   for (const [i, [ox, oy, rx, ry, sp, ph]] of LOOPS.entries()) {
     const a = t * sp + ph;
     const x = BRIDGE_X + ox + Math.cos(a) * rx;
     const y = BRIDGE_Y0 + oy + Math.sin(a) * ry + Math.sin(t * 1.3 + i) * 6;
+    // За экраном не рисуем вовсе (с запасом на тень).
+    if (view && (Math.abs(x - view.x) > view.hw + 60 || Math.abs(y - view.y) > view.hh + 110)) continue;
     // Направление полёта — касательная к кругу.
     const vx = -Math.sin(a) * rx * sp;
     // Несколько взмахов, потом парит.
@@ -42,7 +45,7 @@ export function drawGulls(ctx: CanvasRenderingContext2D, sim: Sim, t: number): v
     ctx.save();
     ctx.translate(x, y);
     if (vx < 0) ctx.scale(-1, 1);
-    ctx.drawImage(img, (fr % 4) * cell, Math.floor(fr / 4) * cell, cell, cell, -size / 2, -size / 2, size, size);
+    ctx.drawImage(hot(img), (fr % 4) * cell, Math.floor(fr / 4) * cell, cell, cell, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
 }
